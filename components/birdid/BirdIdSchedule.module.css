@@ -1,0 +1,75 @@
+/* ─── Mobile ──────────────────────────────────────────────────────────────── */
+
+.section {
+  padding-top: var(--space-8); /* 64px */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7); /* 48px between header and content */
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4); /* 16px between title and disclaimer on mobile */
+}
+
+.title {
+  margin: 0;
+  /* text-h1 is 28px/32lh mobile but design uses 40px/44lh on both breakpoints */
+  font-size: var(--font-size-4xl);
+  line-height: 44px;
+}
+
+.disclaimer {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6); /* 32px between subsections on mobile */
+}
+
+.subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2); /* 8px between heading and body */
+}
+
+.subheading {
+  margin: 0;
+}
+
+.text {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* ─── Desktop (min-width: 1248px) ─────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  .section {
+    padding-top: var(--space-10); /* 96px */
+  }
+
+  .header {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .header > * {
+    flex: 1; /* each half = 50% */
+  }
+
+  /* text-h1 media query also sets 40px/44lh — same values, no conflict */
+
+  .content {
+    flex-direction: row;
+    gap: var(--space-7); /* 48px between columns */
+  }
+
+  .content > * {
+    flex: 1;
+  }
+}

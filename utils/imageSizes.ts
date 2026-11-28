@@ -11,4 +11,6 @@ export const IMAGE_SIZES = {
   pageWidth: '(min-width: 1248px) calc(100vw - 192px), calc(100vw - 32px)',
   /** One card in a 3-column grid on desktop; never narrower than it renders. */
   cardThird: '(min-width: 1248px) calc((100vw - 240px) / 3), calc(100vw - 32px)',
+  /** One card in a 2-column grid on desktop (192px gutters + 24px gap). */
+  cardHalf: '(min-width: 1248px) calc((100vw - 216px) / 2), 320px',
 } as const
