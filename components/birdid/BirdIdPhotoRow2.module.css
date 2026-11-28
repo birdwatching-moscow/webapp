@@ -1,0 +1,56 @@
+/* ─── Mobile: horizontal swipe carousel ──────────────────────────────────── */
+
+.section {
+  padding-top: var(--space-8); /* 64px */
+}
+
+.list {
+  display: flex;
+  gap: var(--space-4); /* 16px */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Override PhotoCard's default 16:9 → 4:3 to match design */
+.photo {
+  aspect-ratio: 4 / 3;
+}
+
+.item {
+  flex: 0 0 320px;
+  scroll-snap-align: start;
+}
+
+/* ─── Desktop: flex-wrap grid ─────────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  .section {
+    padding-top: var(--space-10); /* 96px */
+  }
+
+  .list {
+    flex-wrap: wrap;
+    gap: var(--space-5); /* 24px */
+    overflow-x: visible;
+    scroll-snap-type: none;
+  }
+
+  /* Photos 1–6: 3-column row (400px each at 1248px container) */
+  .item {
+    flex: 0 0 calc((100% - 2 * var(--space-5)) / 3);
+    scroll-snap-align: unset;
+  }
+
+  /* Photos 7–8: 2-column row (612px each at 1248px container) */
+  .itemLarge {
+    flex: 0 0 calc((100% - var(--space-5)) / 2);
+  }
+}

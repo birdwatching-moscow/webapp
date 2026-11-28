@@ -11,6 +11,8 @@ export type BirdIdPublicData = {
   durationHours: number | null
   difficulty: number | null
   registrationOpen: boolean
+  schedule: string | null
+  seminars: string | null
 }
 
 export async function getBirdIdPublic(): Promise<BirdIdPublicData | null> {
@@ -25,6 +27,8 @@ export async function getBirdIdPublic(): Promise<BirdIdPublicData | null> {
       durationHours: true,
       difficulty: true,
       registrationOpen: true,
+      schedule: true,
+      seminars: true,
     },
   })
 }

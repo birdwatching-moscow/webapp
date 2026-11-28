@@ -6,12 +6,12 @@ const PHOTOS = [
   {
     src: '/images/birdid/birdid-row1-1.jpg',
     alt: 'Участница курса BirdID стоит в воде с биноклем',
-    caption: 'Ольга Ерёменко, BirdID-2027',
+    caption: 'Ольга Ерёменко, BirdID-2022',
   },
   {
     src: '/images/birdid/birdid-row1-2.jpg',
     alt: 'Участники курса BirdID наблюдают птиц в поле с оптикой',
-    caption: 'Ольга Ерёменко, BirdID-2027',
+    caption: 'Ольга Ерёменко, BirdID-2022',
   },
   {
     src: '/images/birdid/birdid-row1-3.jpg',

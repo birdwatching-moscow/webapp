@@ -3,6 +3,8 @@ import { PhotoCard } from '@/components/PhotoCard/PhotoCard'
 import { BirdIdHeroInfo } from '@/components/birdid/BirdIdHeroInfo'
 import { BirdIdTextSection } from '@/components/birdid/BirdIdTextSection'
 import { BirdIdPhotoRow } from '@/components/birdid/BirdIdPhotoRow'
+import { BirdIdSchedule } from '@/components/birdid/BirdIdSchedule'
+import { BirdIdPhotoRow2 } from '@/components/birdid/BirdIdPhotoRow2'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
@@ -76,6 +78,12 @@ export default async function BirdIDPage() {
           'Занятия проходят в каждые выходные дни с 4 апреля по 7 июня в Москве, Подмосковье и его окрестностях — в парках, лесопарках, заказниках и заповедниках. В 2026 году планируется два больших выезда на три дня: в Окский заповедник и Смоленское Поозерье. Всего планируется провести 22 занятий, 4 семинара и 4 лекции. Длительность полевого занятия — около 5 часов в Москве и бесконечность на выездах. В зависимости от погодных условий длительность отдельного занятия может варьироваться.',
         ]}
       />
+
+      {birdId && (birdId.schedule || birdId.seminars) && (
+        <BirdIdSchedule schedule={birdId.schedule} seminars={birdId.seminars} />
+      )}
+
+      <BirdIdPhotoRow2 />
     </main>
   )
 }
