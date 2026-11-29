@@ -67,7 +67,7 @@ export const BookPage = async () => {
               name={author.name}
               role={author.education ?? ''}
               details={author.achievements ?? ''}
-              imageUrl={validPhotoUrl(author.photoUrl) ?? '/placeholders/photo-placeholder.png'}
+              imageUrl={validPhotoUrl(author.photoUrl) ?? undefined}
               imageAlt={author.name}
               ebirdHref={author.profileLinks[0]}
               className={styles.authorCard}

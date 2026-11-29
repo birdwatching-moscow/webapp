@@ -2,8 +2,6 @@ import { InfoIcon } from '@/components/icons/InfoIcon'
 import { AspectRatioImage } from '@/components/ui/aspect-ratio-image/AspectRatioImage'
 import styles from './ConsultationCaseCard.module.css'
 
-const IMAGE_PLACEHOLDER_SRC = '/placeholders/image-placeholder.png'
-
 type ConsultationCaseCardProps = {
   client: string
   description: string
@@ -17,7 +15,7 @@ export const ConsultationCaseCard = ({ client, description, imageUrl, info }: Co
     <div className={styles.media}>
       <AspectRatioImage
         ratio="16-9"
-        src={imageUrl ?? IMAGE_PLACEHOLDER_SRC}
+        src={imageUrl}
         alt={imageUrl ? client : ''}
         className={styles.image}
       />

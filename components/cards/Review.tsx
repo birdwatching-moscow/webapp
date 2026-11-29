@@ -9,11 +9,10 @@ export type ReviewProps = {
   className?: string
 }
 
-const DEFAULT_AUTHOR_IMAGE = '/placeholders/review-image.png'
 // Matches .photoWrapper in Review.module.css
 const AVATAR_SIZES = '80px'
 
-export const Review = ({ authorImageUrl = DEFAULT_AUTHOR_IMAGE, authorName, body, href, className }: ReviewProps) => {
+export const Review = ({ authorImageUrl, authorName, body, href, className }: ReviewProps) => {
   const cls = [styles.root, href && styles.linked, className].filter(Boolean).join(' ')
 
   const content = (

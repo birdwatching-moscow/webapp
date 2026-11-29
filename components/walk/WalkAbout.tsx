@@ -29,7 +29,7 @@ export const WalkAbout = ({ description, guide }: Props) => (
           name={guide.name}
           role={guide.education ?? ''}
           details={guide.achievements ?? ''}
-          imageUrl={validPhotoUrl(guide.photoUrl ?? '') ?? '/placeholders/photo-placeholder.png'}
+          imageUrl={validPhotoUrl(guide.photoUrl ?? '') ?? undefined}
           imageAlt={guide.name}
           ebirdHref={guide.profileLinks[0]}
           layout="horizontal"

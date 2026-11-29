@@ -79,24 +79,24 @@ export const WalkHero = ({
 
       <div className={styles.photoCol}>
       <div className={styles.photo}>
-        {coverPhotoCredit ? (
+        {coverPhotoUrl && coverPhotoCredit ? (
           <PhotoWithTextCredit
-            src={coverPhotoUrl ?? '/placeholders/image-placeholder-ratio4-3.png'}
+            src={coverPhotoUrl}
             alt={title}
             credit={coverPhotoCredit}
             sizes="(min-width: 1248px) 50vw, 100vw"
             priority
           />
-        ) : (
+        ) : coverPhotoUrl ? (
           <Image
-            src={coverPhotoUrl ?? '/placeholders/image-placeholder-ratio4-3.png'}
+            src={coverPhotoUrl}
             alt={title}
             fill
             className={styles.photoImg}
             priority
             sizes="(min-width: 1248px) 50vw, 100vw"
           />
-        )}
+        ) : null}
       </div>
       </div>
     </section>
