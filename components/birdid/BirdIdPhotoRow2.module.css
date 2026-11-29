@@ -10,13 +10,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.list::-webkit-scrollbar {
-  display: none;
 }
 
 /* Override PhotoCard's default 16:9 → 4:3 to match design */
@@ -26,7 +19,6 @@
 
 .item {
   flex: 0 0 320px;
-  scroll-snap-align: start;
 }
 
 /* ─── Desktop: flex-wrap grid ─────────────────────────────────────────────── */

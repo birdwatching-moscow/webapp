@@ -17,9 +17,9 @@ type PrivateHighlightsProps = {
 export const PrivateHighlights = ({ title, highlights, more }: PrivateHighlightsProps) => (
   <section className={styles.section} aria-label={title}>
     <h2 className={`text-h1 ${styles.title}`}>{title}</h2>
-    <ul className={styles.list}>
+    <ul className={`${styles.list} scroll-x`}>
       {highlights.map((highlight) => (
-        <li key={highlight.title} className={styles.item}>
+        <li key={highlight.title} className={`${styles.item} snap-start`}>
           <HighlightCard title={highlight.title} description={highlight.description} />
         </li>
       ))}

@@ -12,9 +12,9 @@ export const ExpeditionBirds = ({ items }: Props) => {
   return (
     <section className={styles.section} aria-label="Будем искать">
       <h2 className={`text-h1 ${styles.title}`}>Будем искать</h2>
-      <ul className={`${styles.list}${items.length <= 2 ? ` ${styles.listCentered}` : ''}`}>
+      <ul className={`${styles.list} scroll-x${items.length <= 2 ? ` ${styles.listCentered}` : ''}`}>
         {items.map((item, i) => (
-          <li key={i} className={styles.item}>
+          <li key={i} className={`${styles.item} snap-start`}>
             <div className={styles.photo}>
               <PhotoWithTextCredit
                 src={item.url}

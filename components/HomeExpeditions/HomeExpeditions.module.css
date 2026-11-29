@@ -17,10 +17,7 @@
   gap: var(--space-4);
   margin-inline: calc(-1 * var(--page-gutter));
   padding-inline: var(--page-gutter);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--page-gutter);
-  scrollbar-width: none;
 }
 
 .cards > * {
@@ -39,6 +36,7 @@
     margin-inline: 0;
     padding-inline: 0;
     overflow-x: visible;
+    scroll-snap-type: none;
   }
 
   .cards > * {

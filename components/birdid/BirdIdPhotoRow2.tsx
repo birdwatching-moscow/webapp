@@ -49,11 +49,11 @@ const SMALL_COUNT = 6
 
 export const BirdIdPhotoRow2 = () => (
   <section className={styles.section}>
-    <ul className={styles.list}>
+    <ul className={`${styles.list} scroll-x`}>
       {PHOTOS.map((photo, i) => (
         <li
           key={photo.src}
-          className={`${styles.item} ${i >= SMALL_COUNT ? styles.itemLarge : ''}`}
+          className={`${styles.item} snap-start ${i >= SMALL_COUNT ? styles.itemLarge : ''}`}
         >
           <PhotoCard
             src={photo.src}

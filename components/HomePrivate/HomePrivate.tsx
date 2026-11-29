@@ -36,7 +36,7 @@ export const HomePrivate = () => (
   <section data-testid="home-private" className={styles.section}>
     <SectionIntro title={TITLE} description={DESCRIPTION} />
 
-    <div className={styles.cards}>
+    <div className={`${styles.cards} scroll-x`}>
       {EVENT_TYPES.map((event) => (
         <InfoCard
           key={event.title}

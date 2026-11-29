@@ -5,6 +5,8 @@ import { BirdIdTextSection } from '@/components/birdid/BirdIdTextSection'
 import { BirdIdPhotoRow } from '@/components/birdid/BirdIdPhotoRow'
 import { BirdIdSchedule } from '@/components/birdid/BirdIdSchedule'
 import { BirdIdPhotoRow2 } from '@/components/birdid/BirdIdPhotoRow2'
+import { BirdIdTeam } from '@/components/birdid/BirdIdTeam'
+import { BirdIdFaq } from '@/components/birdid/BirdIdFaq'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
@@ -84,6 +86,12 @@ export default async function BirdIDPage() {
       )}
 
       <BirdIdPhotoRow2 />
+
+      {birdId && birdId.team.length > 0 && (
+        <BirdIdTeam members={birdId.team} />
+      )}
+
+      <BirdIdFaq />
     </main>
   )
 }

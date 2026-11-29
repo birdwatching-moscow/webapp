@@ -22,9 +22,9 @@ const PHOTOS = [
 
 export const BirdIdPhotoRow = () => (
   <section className={styles.section}>
-    <ul className={styles.list}>
+    <ul className={`${styles.list} scroll-x`}>
       {PHOTOS.map((photo) => (
-        <li key={photo.src} className={styles.item}>
+        <li key={photo.src} className={`${styles.item} snap-start`}>
           <PhotoCard
             src={photo.src}
             alt={photo.alt}

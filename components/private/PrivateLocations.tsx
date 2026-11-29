@@ -13,9 +13,9 @@ type PrivateLocationsProps = {
 export const PrivateLocations = ({ title, description, locations }: PrivateLocationsProps) => (
   <section className={styles.section} aria-label={title}>
     <SectionIntro title={title} description={description} />
-    <ul className={styles.list}>
+    <ul className={`${styles.list} scroll-x`}>
       {locations.map((location) => (
-        <li key={location.name} className={styles.item}>
+        <li key={location.name} className={`${styles.item} snap-start`}>
           <LocationCard
             name={location.name}
             description={location.description}

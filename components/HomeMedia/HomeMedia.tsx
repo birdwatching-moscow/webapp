@@ -27,7 +27,7 @@ export const HomeMedia = () => (
   <section data-testid="home-media" className={styles.section}>
     <h2 className={`text-h1 ${styles.title}`}>{TITLE}</h2>
 
-    <div className={styles.cards}>
+    <div className={`${styles.cards} scroll-x`}>
       {PUBLICATIONS.map((pub) => (
         <EditorialCard
           key={pub.href}

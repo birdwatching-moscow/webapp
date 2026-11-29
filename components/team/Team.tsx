@@ -1,7 +1,6 @@
 import { getTeamMembers } from '@/lib/team'
-import { TeamMemberCard } from '@/components/cards/TeamMemberCard'
+import { TeamMemberGrid } from '@/components/team/TeamMemberGrid'
 import { VoronyeGnezdoBanner } from '@/components/VoronyeGnezdoBanner/VoronyeGnezdoBanner'
-import { validPhotoUrl } from '@/utils/image'
 import styles from './Team.module.css'
 
 const HERO_DESC =
@@ -21,20 +20,7 @@ export const Team = async () => {
 
       <section className={styles.teamSection}>
         <h2 className={styles.teamTitle}>Наша команда</h2>
-        <div className={styles.teamGrid}>
-          {members.map((member) => (
-            <TeamMemberCard
-              key={member.id}
-              name={member.name}
-              role={member.education ?? ''}
-              details={member.achievements ?? ''}
-              imageUrl={validPhotoUrl(member.photoUrl) ?? '/placeholders/photo-placeholder.png'}
-              imageAlt={member.name}
-              ebirdHref={member.profileLinks[0]}
-              className={styles.teamCard}
-            />
-          ))}
-        </div>
+        <TeamMemberGrid members={members} />
       </section>
 
       <section className={styles.noticeSection}>

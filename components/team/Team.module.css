@@ -52,18 +52,6 @@
   line-height: 44px;
 }
 
-.teamGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 24px;
-}
-
-/* Override TeamCard defaults so each card fills its grid cell */
-.teamCard {
-  min-width: 0;
-  max-width: none;
-  width: 100%;
-}
 
 /* Notice section */
 
@@ -95,10 +83,6 @@
 
   .teamSection {
     padding-top: var(--space-10); /* 96px */
-  }
-
-  .teamGrid {
-    grid-template-columns: repeat(3, 1fr);
   }
 
   .noticeSection {

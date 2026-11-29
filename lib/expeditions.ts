@@ -25,6 +25,7 @@ export type ExpeditionDayRow = {
 }
 
 export type ExpeditionGuideRow = {
+  id: number
   name: string
   photoUrl: string
   education: string | null
@@ -123,7 +124,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
       includedItems: true,
       excludedItems: true,
       guides: {
-        select: { name: true, photoUrl: true, education: true, achievements: true, profileLinks: true },
+        select: { id: true, name: true, photoUrl: true, education: true, achievements: true, profileLinks: true },
         orderBy: { sortOrder: 'asc' },
       },
       days: {
@@ -158,6 +159,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
     includedItems: row.includedItems,
     excludedItems: row.excludedItems,
     guides: row.guides.map(g => ({
+      id: g.id,
       name: g.name,
       photoUrl: g.photoUrl,
       education: g.education,

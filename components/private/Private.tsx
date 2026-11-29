@@ -38,9 +38,9 @@ export const Private = () => (
 
     <section className={styles.section} aria-label="Прогулки по Москве">
       <SectionIntro title="Прогулки по Москве" description={PARKS_DESCRIPTION} />
-      <ul className={styles.swipeGrid}>
+      <ul className={`${styles.swipeGrid} scroll-x`}>
         {PREVIEW_PARKS.map((park) => (
-          <li key={park.name} className={styles.swipeItem}>
+          <li key={park.name} className={`${styles.swipeItem} snap-start`}>
             <LocationCard
               name={park.name}
               description={park.description}
@@ -79,9 +79,9 @@ export const Private = () => (
 
     <section className={styles.section} aria-label="Персональные консультации">
       <SectionIntro title="Персональные консультации" description={CONSULTATIONS_DESCRIPTION} />
-      <ul className={styles.swipeGrid}>
+      <ul className={`${styles.swipeGrid} scroll-x`}>
         {PREVIEW_TOPICS.map((topic) => (
-          <li key={topic.title} className={styles.swipeItem}>
+          <li key={topic.title} className={`${styles.swipeItem} snap-start`}>
             <PrivateTopicCard topic={topic} />
           </li>
         ))}
