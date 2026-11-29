@@ -24,7 +24,7 @@ export const HomeExpeditions = ({ expeditions }: HomeExpeditionsProps) => (
       showMoreButton={expeditions.length > 0}
       isEmpty={expeditions.length === 0}
     >
-      <div className={styles.cards}>
+      <div className={`${styles.cards} scroll-x`}>
         {expeditions.map((exp) => (
           <ExpeditionCard key={exp.id} expedition={exp} />
         ))}

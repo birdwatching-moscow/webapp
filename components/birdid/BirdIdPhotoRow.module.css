@@ -12,18 +12,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.list::-webkit-scrollbar {
-  display: none;
 }
 
 .item {
   flex: 0 0 calc(100% - var(--_peek));
-  scroll-snap-align: start;
 }
 
 /* ─── Desktop: 3-column grid ────────────────────────────────────────────────── */

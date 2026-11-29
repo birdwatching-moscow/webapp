@@ -43,18 +43,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.swipeGrid::-webkit-scrollbar {
-  display: none;
 }
 
 .swipeItem {
   flex: 0 0 calc(100% - var(--_peek));
-  scroll-snap-align: start;
 }
 
 /* ─── Stack grid: single column on mobile ──────────────────────────────────── */

@@ -15,24 +15,16 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
 }
 
 .listCentered {
   justify-content: center;
 }
 
-.list::-webkit-scrollbar {
-  display: none;
-}
-
 .item {
   flex: 1 0 0;
   min-width: 320px;
   max-width: 616px;
-  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

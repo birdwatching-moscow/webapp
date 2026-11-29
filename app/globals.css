@@ -164,6 +164,24 @@ svg {
   justify-content: center;
 }
 
+/* Horizontal swipe carousel track: hides scrollbar and enables snap.
+   Pair with display:flex and gap in the component CSS module.
+   Add .snap-start to each child item. */
+.scroll-x {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Applied to each item inside a .scroll-x track. */
+.snap-start {
+  scroll-snap-align: start;
+}
+
 /* --- Typography --- */
 
 .text-display {

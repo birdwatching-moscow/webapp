@@ -1,0 +1,35 @@
+/* ─── Mobile (base) ────────────────────────────────────────────────────────── */
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.item {
+  width: 100%;
+}
+
+.card {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+}
+
+/* ─── Desktop (min-width: 1248px) ──────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  .grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  /* 3 columns with 2 gaps of 24px between them */
+  .item {
+    width: calc((100% - 48px) / 3);
+  }
+}
