@@ -10,6 +10,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('@/lib/api/auth', () => ({
   requestLoginCode: vi.fn(),
   register: vi.fn(),
+  verifyLoginCode: vi.fn(),
 }))
 
 import { AuthFlow } from '@/components/auth/AuthFlow'
@@ -130,9 +131,8 @@ describe('AuthFlow — sign-in submission', () => {
 // ── API wiring — sign-up ─────────────────────────────────────────────────────
 
 describe('AuthFlow — sign-up submission', () => {
-  it('calls register then requestLoginCode on success, then onFlowChange("otp", email)', async () => {
+  it('calls register then onFlowChange("otp", email) without calling requestLoginCode', async () => {
     mockRegister.mockResolvedValueOnce({})
-    mockRequestLoginCode.mockResolvedValueOnce({})
     const onFlowChange = vi.fn()
 
     render(<AuthFlow {...defaultProps} flow="sign-up" onFlowChange={onFlowChange} />)
@@ -142,14 +142,13 @@ describe('AuthFlow — sign-up submission', () => {
 
     await waitFor(() => {
       expect(mockRegister).toHaveBeenCalledWith({ name: 'Иван', email: 'ivan@example.com' })
-      expect(mockRequestLoginCode).toHaveBeenCalledWith({ email: 'ivan@example.com' })
       expect(onFlowChange).toHaveBeenCalledWith('otp', 'ivan@example.com')
     })
+    expect(mockRequestLoginCode).not.toHaveBeenCalled()
   })
 
-  it('shows network error and does not call onFlowChange when requestLoginCode fails after register', async () => {
-    mockRegister.mockResolvedValueOnce({})
-    mockRequestLoginCode.mockRejectedValueOnce(new Error('Network Error'))
+  it('shows network error and does not call onFlowChange when register fails', async () => {
+    mockRegister.mockRejectedValueOnce(new Error('Network Error'))
     const onFlowChange = vi.fn()
 
     render(<AuthFlow {...defaultProps} flow="sign-up" onFlowChange={onFlowChange} />)
@@ -294,6 +293,41 @@ describe('AuthFlow — OTP back / change email', () => {
     expect(onFlowChange).toHaveBeenCalledWith('sign-in', 'user@example.com')
     expect(mockRequestLoginCode).not.toHaveBeenCalled()
     expect(mockSignIn).not.toHaveBeenCalled()
+  })
+
+  it('otp error clears after going back to sign-in and requesting a new code (screen context)', async () => {
+    mockSignIn.mockResolvedValueOnce({ error: 'CredentialsSignin' })
+    mockRequestLoginCode.mockResolvedValueOnce({})
+    const onFlowChange = vi.fn()
+
+    // Start at OTP with a wrong-code error
+    const { rerender } = render(
+      <AuthFlow {...defaultProps} flow="otp" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'WRONG1' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify }))
+    await waitFor(() => {
+      expect(screen.getByText(AUTH_ERRORS.invalidCode)).toBeInTheDocument()
+    })
+
+    // User clicks back → flow changes to sign-in
+    fireEvent.click(screen.getByText(AUTH_LABELS.loginCode.changeEmail))
+    rerender(
+      <AuthFlow {...defaultProps} flow="sign-in" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+
+    // User requests a new code
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'user@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.requestCode }))
+    await waitFor(() => {
+      expect(onFlowChange).toHaveBeenCalledWith('otp', 'user@example.com')
+    })
+
+    // Flow changes back to OTP — error must not reappear
+    rerender(
+      <AuthFlow {...defaultProps} flow="otp" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
   })
 })
 
