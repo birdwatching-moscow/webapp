@@ -3,8 +3,18 @@ import { API_ROUTES } from '@/utils/routes'
 
 const client = axios.create()
 
-export const requestLoginCode = (data: { email: string }): Promise<void> =>
-  client.post(API_ROUTES.auth.requestLoginCode, data).then(() => {})
+export const requestLoginCode = (data: { email: string }): Promise<{ csrfToken?: string }> =>
+  client.post<{ csrfToken?: string }>(API_ROUTES.auth.requestLoginCode, data).then(res => res.data)
 
-export const register = (data: { name: string; email: string }): Promise<void> =>
-  client.post(API_ROUTES.auth.register, data).then(() => {})
+export const register = (data: { name: string; email: string }): Promise<{ csrfToken?: string }> =>
+  client.post<{ csrfToken?: string }>(API_ROUTES.auth.register, data).then(res => res.data)
+
+export const verifyLoginCode = (
+  data: { email: string; code: string },
+  csrfToken: string,
+): Promise<{ next: string; challengeToken?: string }> =>
+  client
+    .post<{ next: string; challengeToken?: string }>(API_ROUTES.auth.verifyLoginCode, data, {
+      headers: { 'x-csrf-token': csrfToken },
+    })
+    .then(res => res.data)
