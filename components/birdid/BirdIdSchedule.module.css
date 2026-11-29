@@ -15,9 +15,6 @@
 
 .title {
   margin: 0;
-  /* text-h1 is 28px/32lh mobile but design uses 40px/44lh on both breakpoints */
-  font-size: var(--font-size-4xl);
-  line-height: 44px;
 }
 
 .disclaimer {
