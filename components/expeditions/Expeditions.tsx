@@ -1,6 +1,6 @@
-import Image from 'next/image'
 import { getActiveExpeditions } from '@/lib/expeditions'
 import { ExpeditionCard } from '@/components/ExpeditionCard/ExpeditionCard'
+import { VideoPlayer } from '@/components/VideoPlayer/VideoPlayer'
 import styles from './Expeditions.module.css'
 
 // .mediaContainer is capped at 329px wide on every breakpoint
@@ -14,10 +14,8 @@ export const Expeditions = async () => {
       <section className={styles.hero}>
         <div className={styles.imageWrapper}>
           <div className={styles.mediaContainer}>
-            <Image
-              src="/placeholders/vertical-videos-placeholder.png"
-              alt=""
-              fill
+            <VideoPlayer
+              posterSrc="/placeholders/vertical-videos-placeholder.png"
               sizes={HERO_IMAGE_SIZES}
               priority
               className={styles.image}

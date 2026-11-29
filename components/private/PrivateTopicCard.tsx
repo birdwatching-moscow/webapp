@@ -12,7 +12,6 @@ export const PrivateTopicCard = ({ topic }: PrivateTopicCardProps) => {
     <article className={styles.card}>
       <AspectRatioImage
         ratio="16-9"
-        src="/placeholders/image-placeholder.png"
         alt=""
       />
       <p className={`text-h2 ${styles.title}`}>{topic.title}</p>

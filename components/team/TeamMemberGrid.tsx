@@ -23,7 +23,7 @@ export const TeamMemberGrid = ({ members }: Props) => (
           name={member.name}
           role={member.education ?? ''}
           details={member.achievements ?? ''}
-          imageUrl={validPhotoUrl(member.photoUrl) ?? '/placeholders/photo-placeholder.png'}
+          imageUrl={validPhotoUrl(member.photoUrl) ?? undefined}
           imageAlt={member.name}
           ebirdHref={member.profileLinks[0]}
           className={styles.card}

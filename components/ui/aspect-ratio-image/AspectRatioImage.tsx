@@ -36,7 +36,7 @@ export const AspectRatioImage = ({ ratio, src, alt, className, sizes = DEFAULT_S
 
   return (
     <div
-      className={[cls, styles.placeholder].join(' ')}
+      className={cls}
       style={{ aspectRatio: RATIO_MAP[ratio] }}
       role="img"
       aria-label={alt}
