@@ -11,6 +11,14 @@ export type BirdIdTeamMember = {
   profileLinks: string[]
 }
 
+export type BirdIdTicketType = {
+  name: string
+  priceKopecks: number | null
+  capacity: number
+  description: string | null
+  sortOrder: number
+}
+
 export type BirdIdPublicData = {
   title: string
   formUrl: string | null
@@ -20,8 +28,12 @@ export type BirdIdPublicData = {
   durationHours: number | null
   difficulty: number | null
   registrationOpen: boolean
+  registrationDeadline: Date | null
   schedule: string | null
   seminars: string | null
+  includedInPrice: string[]
+  notIncluded: string[]
+  ticketTypes: BirdIdTicketType[]
   team: BirdIdTeamMember[]
 }
 
@@ -37,8 +49,21 @@ export async function getBirdIdPublic(): Promise<BirdIdPublicData | null> {
       durationHours: true,
       difficulty: true,
       registrationOpen: true,
+      registrationDeadline: true,
       schedule: true,
       seminars: true,
+      includedInPrice: true,
+      notIncluded: true,
+      ticketTypes: {
+        select: {
+          name: true,
+          priceKopecks: true,
+          capacity: true,
+          description: true,
+          sortOrder: true,
+        },
+        orderBy: { sortOrder: 'asc' },
+      },
       team: {
         select: {
           id: true,

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/buttons/Button'
 import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDateTime'
 import { WalkSectionGuides } from '@/app/admin/walks/_sections/WalkSectionGuides'
 import { WalkSectionTickets } from '@/app/admin/walks/_sections/WalkSectionTickets'
+import { WalkSectionStringList } from '@/app/admin/walks/_sections/WalkSectionStringList'
 import { WalkSectionDifficulty } from '@/app/admin/walks/_sections/WalkSectionDifficulty'
 import { saveBirdId } from './_actions'
 import type { BirdIdData } from './_actions'
@@ -43,6 +44,8 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
   const [difficulty,           setDifficulty]           = useState<number | null>(initial?.difficulty ?? null)
   const [schedule,             setSchedule]             = useState(initial?.schedule ?? '')
   const [seminars,             setSeminars]             = useState(initial?.seminars ?? '')
+  const [includedInPrice,      setIncludedInPrice]      = useState<string[]>(initial?.includedInPrice ?? [])
+  const [notIncluded,          setNotIncluded]          = useState<string[]>(initial?.notIncluded ?? [])
   const [registrationDeadline, setRegistrationDeadline] = useState(initial?.registrationDeadline ?? '')
   const [registrationOpen,     setRegistrationOpen]     = useState(initial?.registrationOpen ?? false)
   const [teamMemberIds,        setTeamMemberIds]        = useState<string[]>(
@@ -85,7 +88,9 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
     if (!schedule.trim())            errors.push('Примерное расписание')
     if (!seminars.trim())            errors.push('Семинары и лекции')
     if (teamMemberIds.length === 0)  errors.push('Команда курса')
-    if (!tickets.some(t => t.name.trim() && t.priceRub !== '' && t.capacity !== '')) errors.push('Хотя бы один тип билета')
+    if (!tickets.some(t => t.name.trim() && t.priceRub !== '')) errors.push('Хотя бы один тип билета')
+    if (tickets.some(t => !t.name.trim() && t.priceRub !== '')) errors.push('Название обязательно для каждого типа билета')
+    if (tickets.some(t => t.name.trim() && t.priceRub === '')) errors.push('Цена обязательна для каждого типа билета')
     if (tickets.length > 1 && tickets.some(t => t.name.trim() && !t.description.trim())) errors.push('Описание для каждого типа билета')
     return errors
   }
@@ -109,6 +114,8 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
           endsAt:               endsAt   || null,
           schedule:             schedule.trim() || null,
           seminars:             seminars.trim() || null,
+          includedInPrice:      includedInPrice.map(s => s.trim()).filter(Boolean),
+          notIncluded:          notIncluded.map(s => s.trim()).filter(Boolean),
           registrationDeadline: registrationDeadline || null,
           registrationOpen,
           teamMemberIds:        teamMemberIds.map(Number),
@@ -117,7 +124,7 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
             .map(t => ({
               name:         t.name.trim(),
               priceKopecks: t.priceRub !== '' ? Math.round(parseFloat(t.priceRub) * 100) : null,
-              capacity:     parseInt(t.capacity, 10) || 0,
+              capacity:     0,
               description:  t.description.trim() || null,
             })),
         })
@@ -250,7 +257,7 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
               value={schedule}
               onChange={e => { setSchedule(e.target.value); markDirty() }}
               rows={6}
-              placeholder="Опишите расписание занятий…"
+              placeholder="Опишите расписание занятий"
             />
           </div>
         </section>
@@ -263,10 +270,26 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
               value={seminars}
               onChange={e => { setSeminars(e.target.value); markDirty() }}
               rows={6}
-              placeholder="Опишите темы семинаров и лекций…"
+              placeholder="Опишите темы семинаров и лекций"
             />
           </div>
         </section>
+
+        <WalkSectionStringList
+          title="Включено в базовую стоимость"
+          items={includedInPrice}
+          onChange={items => { setIncludedInPrice(items); markDirty() }}
+          disabled={saving}
+          placeholder="Например: Трансфер по маршруту"
+        />
+
+        <WalkSectionStringList
+          title="Не входит в стоимость"
+          items={notIncluded}
+          onChange={items => { setNotIncluded(items); markDirty() }}
+          disabled={saving}
+          placeholder="Например: Авиаперелёт"
+        />
 
         <WalkSectionGuides
           multi
@@ -283,6 +306,8 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
           tickets={tickets}
           onChange={t => { setTickets(t); markDirty() }}
           requireAll
+          requirePriceCapacity
+          hideCapacity
         />
 
       </div>

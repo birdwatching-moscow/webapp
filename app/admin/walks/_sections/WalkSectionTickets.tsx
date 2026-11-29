@@ -7,9 +7,11 @@ interface Props {
   onChange: (tickets: TicketTypeRow[]) => void
   disabled?: boolean
   requireAll?: boolean
+  requirePriceCapacity?: boolean
+  hideCapacity?: boolean
 }
 
-export function WalkSectionTickets({ tickets, onChange, disabled, requireAll }: Props) {
+export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, requirePriceCapacity, hideCapacity }: Props) {
   function update(key: string, patch: Partial<TicketTypeRow>) {
     onChange(tickets.map(t => t.key === key ? { ...t, ...patch } : t))
   }
@@ -35,18 +37,24 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll }: 
       </h2>
 
       <div className={styles.ticketList}>
-        <div className={styles.ticketColLabels}>
-          <span className={styles.ticketColLabel}>Тип</span>
-          <span className={styles.ticketColLabel}>Цена (₽)</span>
-          <span className={styles.ticketColLabel}>Количество</span>
+        <div
+          className={styles.ticketColLabels}
+          style={hideCapacity ? { gridTemplateColumns: '1fr 120px auto' } : undefined}
+        >
+          <span className={`${styles.ticketColLabel}${requirePriceCapacity ? ` ${styles.required}` : ''}`}>Тип</span>
+          <span className={`${styles.ticketColLabel}${requirePriceCapacity ? ` ${styles.required}` : ''}`}>Цена (₽)</span>
+          {!hideCapacity && <span className={`${styles.ticketColLabel}${requirePriceCapacity ? ` ${styles.required}` : ''}`}>Количество</span>}
           <span />
         </div>
 
         {tickets.map(t => (
           <div key={t.key} className={styles.ticketCard}>
-            <div className={styles.ticketRow}>
+            <div
+              className={styles.ticketRow}
+              style={hideCapacity ? { gridTemplateColumns: '1fr 120px auto' } : undefined}
+            >
               <input
-                className={`${styles.input} ${styles.ticketName}`}
+                className={`${styles.input} ${styles.ticketName}${requirePriceCapacity && !t.name.trim() ? ` ${styles.inputError}` : ''}`}
                 value={t.name}
                 onChange={e => update(t.key, { name: e.target.value })}
                 disabled={disabled}
@@ -62,16 +70,18 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll }: 
                 disabled={disabled}
                 placeholder="Не указана"
               />
-              <input
-                className={styles.input}
-                type="number"
-                min="0"
-                step="1"
-                value={t.capacity}
-                onChange={e => update(t.key, { capacity: e.target.value })}
-                disabled={disabled}
-                placeholder="0"
-              />
+              {!hideCapacity && (
+                <input
+                  className={styles.input}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={t.capacity}
+                  onChange={e => update(t.key, { capacity: e.target.value })}
+                  disabled={disabled}
+                  placeholder="0"
+                />
+              )}
               <button
                 type="button"
                 className={styles.removeTicketBtn}

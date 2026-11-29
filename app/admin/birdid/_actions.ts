@@ -22,6 +22,8 @@ export type BirdIdInput = {
   difficulty: number | null
   schedule: string | null
   seminars: string | null
+  includedInPrice: string[]
+  notIncluded: string[]
   registrationDeadline: string | null
   registrationOpen: boolean
   teamMemberIds: number[]
@@ -39,6 +41,8 @@ export type BirdIdData = {
   difficulty: number | null
   schedule: string | null
   seminars: string | null
+  includedInPrice: string[]
+  notIncluded: string[]
   registrationDeadline: string | null
   registrationOpen: boolean
   teamMemberIds: number[]
@@ -66,6 +70,8 @@ export async function getBirdId(): Promise<BirdIdData | null> {
     difficulty:           record.difficulty,
     schedule:             record.schedule,
     seminars:             record.seminars,
+    includedInPrice:      record.includedInPrice,
+    notIncluded:          record.notIncluded,
     registrationDeadline: record.registrationDeadline ? record.registrationDeadline.toISOString().split('T')[0] : null,
     registrationOpen:     record.registrationOpen,
     teamMemberIds:        record.team.map(t => t.id),
@@ -106,6 +112,8 @@ export async function saveBirdId(input: BirdIdInput): Promise<void> {
       difficulty:           input.difficulty,
       schedule:             input.schedule,
       seminars:             input.seminars,
+      includedInPrice:      input.includedInPrice,
+      notIncluded:          input.notIncluded,
       registrationDeadline: input.registrationDeadline ? new Date(input.registrationDeadline) : null,
       registrationOpen:     input.registrationOpen,
       team:        { connect: input.teamMemberIds.map(id => ({ id })) },
@@ -122,6 +130,8 @@ export async function saveBirdId(input: BirdIdInput): Promise<void> {
       difficulty:           input.difficulty,
       schedule:             input.schedule,
       seminars:             input.seminars,
+      includedInPrice:      input.includedInPrice,
+      notIncluded:          input.notIncluded,
       registrationDeadline: input.registrationDeadline ? new Date(input.registrationDeadline) : null,
       registrationOpen:     input.registrationOpen,
       team:        { set: input.teamMemberIds.map(id => ({ id })) },
