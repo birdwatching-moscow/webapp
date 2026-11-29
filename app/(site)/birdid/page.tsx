@@ -7,6 +7,7 @@ import { BirdIdSchedule } from '@/components/birdid/BirdIdSchedule'
 import { BirdIdPhotoRow2 } from '@/components/birdid/BirdIdPhotoRow2'
 import { BirdIdTeam } from '@/components/birdid/BirdIdTeam'
 import { BirdIdFaq } from '@/components/birdid/BirdIdFaq'
+import { BirdIdPricing } from '@/components/birdid/BirdIdPricing'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
@@ -92,6 +93,16 @@ export default async function BirdIDPage() {
       )}
 
       <BirdIdFaq />
+
+      {birdId && (birdId.ticketTypes.length > 0 || birdId.includedInPrice.length > 0 || birdId.notIncluded.length > 0) && (
+        <BirdIdPricing
+          ticketTypes={birdId.ticketTypes}
+          includedInPrice={birdId.includedInPrice}
+          notIncluded={birdId.notIncluded}
+          registrationOpen={birdId.registrationOpen}
+          registrationDeadline={birdId.registrationDeadline}
+        />
+      )}
     </main>
   )
 }

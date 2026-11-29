@@ -207,6 +207,8 @@ model BirdId {
   endsAt               DateTime? @db.Timestamptz
   schedule             String?   @db.Text
   seminars             String?   @db.Text
+  includedInPrice      String[]
+  notIncluded          String[]
   registrationDeadline DateTime? @db.Timestamptz
   registrationOpen     Boolean   @default(false)
   durationDays         Int?
