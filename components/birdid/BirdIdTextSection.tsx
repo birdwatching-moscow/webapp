@@ -8,7 +8,7 @@ type Props = {
 
 export const BirdIdTextSection = ({ title, paragraphs }: Props) => (
   <section className={styles.section}>
-    <h2 className={`text-display ${styles.title}`}>{title}</h2>
+    <h2 className={`text-h1 ${styles.title}`}>{title}</h2>
     <div className={styles.body}>
       {paragraphs.map((p, i) => (
         <p key={i} className={`text-body-l ${styles.paragraph}`}>{p}</p>

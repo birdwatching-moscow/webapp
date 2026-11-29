@@ -2,15 +2,18 @@
 
 .section {
   width: 100%;
-  padding-top: var(--space-10);
+  padding-top: var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
+@media (min-width: 1248px) {
+  .section {
+    padding-top: var(--space-10);
+  }
+}
+
 .title {
-  font-family: 'Montserrat', sans-serif;
-  font-weight: 600;
-  font-size: var(--font-size-4xl);
-  line-height: 44px;
+  margin: 0;
 }

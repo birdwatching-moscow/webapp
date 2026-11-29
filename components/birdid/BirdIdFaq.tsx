@@ -57,7 +57,7 @@ export const BirdIdFaq = () => {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.title}>Важные вопросы</h2>
+      <h2 className={`text-h1 ${styles.title}`}>Важные вопросы</h2>
       <ul className={`${styles.grid} scroll-x`} ref={gridRef}>
         {ITEMS.map(({ q, a }) => (
           <li key={q} className={`${styles.card} snap-start`}>

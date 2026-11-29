@@ -11,7 +11,7 @@ export const BirdIdTeam = ({ members }: Props) => {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.title}>Наша команда</h2>
+      <h2 className={`text-h1 ${styles.title}`}>Наша команда</h2>
       <TeamMemberGrid members={members} />
     </section>
   )
