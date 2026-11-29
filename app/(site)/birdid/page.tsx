@@ -8,6 +8,9 @@ import { BirdIdPhotoRow2 } from '@/components/birdid/BirdIdPhotoRow2'
 import { BirdIdTeam } from '@/components/birdid/BirdIdTeam'
 import { BirdIdFaq } from '@/components/birdid/BirdIdFaq'
 import { BirdIdPricing } from '@/components/birdid/BirdIdPricing'
+import { BirdIdInterested } from '@/components/birdid/BirdIdInterested'
+import { BirdIdVideos } from '@/components/birdid/BirdIdVideos'
+import { CTABand } from '@/components/CTABand/CTABand'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
@@ -103,6 +106,21 @@ export default async function BirdIDPage() {
           registrationDeadline={birdId.registrationDeadline}
         />
       )}
+
+      {birdId && (
+        <BirdIdInterested
+          formUrl={birdId.formUrl}
+          registrationOpen={birdId.registrationOpen}
+        />
+      )}
+
+      <CTABand
+        title="Если у вас остались вопросы"
+        description={<>Напишите нам на почту{' '}<a href="mailto:birdwatching@mail.ru" className="text-link">birdwatching@mail.ru</a></>}
+        className={styles.contact}
+      />
+
+      <BirdIdVideos />
     </main>
   )
 }

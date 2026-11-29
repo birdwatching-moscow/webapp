@@ -25,6 +25,7 @@
   font-size: var(--font-size-lg);
   font-weight: 500;
   line-height: 1.5;
+  color: var(--color-muted-foreground);
 }
 
 /* ─── Desktop (min-width: 1248px) ─────────────────────────────────────────── */
