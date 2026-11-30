@@ -22,6 +22,29 @@ export function formatWalkDateShort(startsAt: Date, endsAt: Date | null): string
   return `${date} · ${startTime}–${endTime}`
 }
 
+export function formatTicketDateTime(startsAt: Date, endsAt: Date | null): string {
+  const dayMonth = startsAt.toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: MOS_TZ,
+  })
+  const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: MOS_TZ }).format(startsAt)
+  const startTime = startsAt.toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: MOS_TZ,
+  })
+
+  if (!endsAt) return `${dayMonth} ${year}, ${startTime}`
+
+  const endTime = endsAt.toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: MOS_TZ,
+  })
+  return `${dayMonth} ${year}, ${startTime} – ${endTime}`
+}
+
 export function formatWalkDate(startsAt: Date, endsAt: Date | null): string {
   const date = startsAt.toLocaleDateString('ru-RU', {
     day: '2-digit',

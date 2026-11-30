@@ -29,6 +29,11 @@ export type UpdateWalkFullData = {
   emailSubject?: string
   emailBody?: string
   reminderDaysBefore?: number
+  ticketDateTime?: string
+  meetingPoint?: string
+  directions?: string
+  accompaniment?: string
+  importantInfo?: string
 }
 
 export async function updateWalkFull(id: string, data: UpdateWalkFullData): Promise<void> {
@@ -55,6 +60,11 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
         emailSubject: data.emailSubject ?? null,
         emailBody: data.emailBody ?? null,
         reminderDaysBefore: data.reminderDaysBefore ?? null,
+        ticketDateTime: data.ticketDateTime ?? null,
+        meetingPoint: data.meetingPoint ?? null,
+        directions: data.directions ?? null,
+        accompaniment: data.accompaniment ?? null,
+        importantInfo: data.importantInfo ?? null,
         updatedBy: session.user.email ?? null,
       },
     }),
@@ -105,6 +115,11 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<string> 
       emailSubject: data.emailSubject ?? null,
       emailBody: data.emailBody ?? null,
       reminderDaysBefore: data.reminderDaysBefore ?? null,
+      ticketDateTime: data.ticketDateTime ?? null,
+      meetingPoint: data.meetingPoint ?? null,
+      directions: data.directions ?? null,
+      accompaniment: data.accompaniment ?? null,
+      importantInfo: data.importantInfo ?? null,
       createdBy: session.user.email ?? null,
     },
   })
@@ -214,6 +229,11 @@ export async function copyWalk(id: string): Promise<string> {
       emailSubject: walk.emailSubject,
       emailBody: walk.emailBody,
       reminderDaysBefore: walk.reminderDaysBefore,
+      ticketDateTime: walk.ticketDateTime,
+      meetingPoint: walk.meetingPoint,
+      directions: walk.directions,
+      accompaniment: walk.accompaniment,
+      importantInfo: walk.importantInfo,
       status: EventStatus.DRAFT,
     },
   })
