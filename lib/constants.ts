@@ -64,7 +64,7 @@ export const AUTH_PAGE_PATHS = ['/login', '/register'] as const
 export const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60 // 2 weeks
 export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60 // extend at most once per day
 
-export const PAYMENT_HOLD_MINUTES = 20
+export const PAYMENT_HOLD_MINUTES = 15
 
 export const SORT_ASC = { sortOrder: 'asc' } as const
 

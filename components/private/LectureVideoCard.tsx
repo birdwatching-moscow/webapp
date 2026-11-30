@@ -2,7 +2,7 @@ import { InfoIcon } from '@/components/icons/InfoIcon'
 import { AspectRatioImage } from '@/components/ui/aspect-ratio-image/AspectRatioImage'
 import styles from './LectureVideoCard.module.css'
 
-const VIDEO_PLACEHOLDER_SRC = '/placeholders/image-placeholder.png'
+const VIDEO_PLACEHOLDER_SRC = '/placeholders/image-placeholder-16-9.png'
 
 type LectureVideoCardProps = {
   title: string

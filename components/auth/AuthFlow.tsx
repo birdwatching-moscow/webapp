@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/buttons/Button'
 import { FormError } from '@/components/ui/form-error/FormError'
 import { AUTH_LABELS } from '@/lib/auth-labels'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
-import { requestLoginCode, register, verifyLoginCode } from '@/lib/api/auth'
+import { requestLoginCode, register, verifyLoginCode, verifyRegistrationCode } from '@/lib/api/auth'
 import { validateName, validateEmail } from '@/utils/validateAuthFields'
 import { useOtpInput } from '@/hooks/useOtpInput'
 import { ADMIN_2FA_PROVIDER_ID } from '@/lib/constants'
@@ -44,6 +44,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
   const [attempts, setAttempts] = useState(0)
   const [csrfToken, setCsrfToken] = useState('')
   const [challengeToken, setChallengeToken] = useState('')
+  const [cameFrom, setCameFrom] = useState<'sign-in' | 'sign-up'>('sign-in')
   const [showPasswordStep, setShowPasswordStep] = useState(false)
   const [passwordInput, setPasswordInput] = useState('')
   const [passwordError, setPasswordError] = useState('')
@@ -59,7 +60,9 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
   const handleOtpCode = async (code: string) => {
     setLoading(true)
     try {
-      const verifyData = await verifyLoginCode({ email: email!, code }, csrfToken)
+      const verifyData = cameFrom === 'sign-up'
+        ? await verifyRegistrationCode({ email: email!, code, name: nameInput }, csrfToken)
+        : await verifyLoginCode({ email: email!, code }, csrfToken)
       if (verifyData.next === 'password') {
         setChallengeToken(verifyData.challengeToken!)
         setShowPasswordStep(true)
@@ -141,8 +144,14 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
     setOtpError('idle')
     setAttempts(0)
     try {
-      const { csrfToken: token } = await requestLoginCode({ email: emailInput })
+      const { csrfToken: token, registered } = await requestLoginCode({ email: emailInput })
+      if (registered === false) {
+        // User not found — collect name before registering
+        onFlowChange('sign-up', emailInput)
+        return
+      }
       setCsrfToken(token ?? '')
+      setCameFrom('sign-in')
       onFlowChange('otp', emailInput)
     } catch {
       setFormError(AUTH_ERRORS.network)
@@ -168,6 +177,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
     try {
       const { csrfToken: token } = await register({ name: nameInput, email: emailInput })
       setCsrfToken(token ?? '')
+      setCameFrom('sign-up')
       onFlowChange('otp', emailInput)
     } catch {
       setFormError(AUTH_ERRORS.network)
@@ -213,7 +223,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
     setChallengeToken('')
     setPasswordInput('')
     setPasswordError('')
-    onFlowChange('sign-in', email ?? '')
+    onFlowChange(cameFrom, email ?? '')
   }
 
   if (flow === 'sign-in') {
@@ -306,6 +316,16 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
               {AUTH_LABELS.loginCode.requestCode}
             </Button>
           </form>
+          <Button
+            variant="outline"
+            size="sm"
+            fullWidth
+            type="button"
+            onClick={() => onFlowChange('sign-in', emailInput)}
+            className={styles.purchaseRegisterBtn}
+          >
+            Уже есть аккаунт? Войти
+          </Button>
         </div>
       )
     }

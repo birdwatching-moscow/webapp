@@ -1,6 +1,8 @@
 import Image from 'next/image'
 import { Button } from '@/components/ui/buttons/Button'
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
+import { ImageWithFallback } from '@/components/ui/image-with-fallback/ImageWithFallback'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 import { formatDurationRange } from '@/utils/formatDurationRange'
 import styles from './WalkHero.module.css'
 
@@ -84,19 +86,29 @@ export const WalkHero = ({
             src={coverPhotoUrl}
             alt={title}
             credit={coverPhotoCredit}
+            fallbackSrc={IMAGE_PLACEHOLDER['4-3']}
             sizes="(min-width: 1248px) 50vw, 100vw"
             priority
           />
         ) : coverPhotoUrl ? (
-          <Image
+          <ImageWithFallback
             src={coverPhotoUrl}
+            fallbackSrc={IMAGE_PLACEHOLDER['4-3']}
             alt={title}
             fill
             className={styles.photoImg}
             priority
             sizes="(min-width: 1248px) 50vw, 100vw"
           />
-        ) : null}
+        ) : (
+          <Image
+            src={IMAGE_PLACEHOLDER['4-3']}
+            alt={title}
+            fill
+            className={styles.photoImg}
+            sizes="(min-width: 1248px) 50vw, 100vw"
+          />
+        )}
       </div>
       </div>
     </section>

@@ -7,7 +7,10 @@ export type YooKassaNotificationEvent = 'payment.succeeded' | 'payment.canceled'
 export interface YooKassaPaymentResponse {
   id: string
   status: YooKassaPaymentStatus
-  confirmation?: { confirmation_url?: string }
+  confirmation?: {
+    confirmation_url?: string
+    confirmation_token?: string
+  }
 }
 
 export interface ReceiptItemInput {
@@ -26,7 +29,7 @@ export interface PaymentInput {
   idempotenceKey: string
   amount: { value: string; currency: 'RUB' }
   capture: true
-  confirmation: { type: 'redirect'; return_url: string }
+  confirmation: { type: 'redirect'; return_url: string } | { type: 'embedded' }
   description: string
   metadata: { orderId: string }
   receipt?: ReceiptInput
@@ -35,7 +38,8 @@ export interface PaymentInput {
 export interface PaymentResult {
   id: string
   status: YooKassaPaymentStatus
-  confirmationUrl: string
+  confirmationToken?: string
+  confirmationUrl?: string
 }
 
 export interface YooKassaClient {

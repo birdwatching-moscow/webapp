@@ -231,10 +231,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       idempotenceKey: order.id,
       amount: { value: kopecksToString(order.totalKopecks), currency: 'RUB' },
       capture: true,
-      confirmation: {
-        type: 'redirect',
-        return_url: `${env.APP_URL}/checkout/return?orderId=${order.id}`,
-      },
+      confirmation: { type: 'embedded' },
       description: buildDescription(order.id, lineItems),
       metadata: { orderId: order.id },
       receipt,
@@ -242,6 +239,9 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     await markAwaitingPayment(order.id, paymentResult.id)
 
+    if (paymentResult.confirmationToken) {
+      return NextResponse.json({ orderId: order.id, confirmationToken: paymentResult.confirmationToken })
+    }
     return NextResponse.json({ orderId: order.id, confirmationUrl: paymentResult.confirmationUrl })
   } catch (error) {
     console.error('[checkout] ЮKassa create payment failed', error)

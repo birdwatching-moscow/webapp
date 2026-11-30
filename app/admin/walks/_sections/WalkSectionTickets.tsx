@@ -24,8 +24,7 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, re
     onChange(tickets.filter(t => t.key !== key))
   }
 
-  const hasValidTicket  = tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')
-  const descRequired    = tickets.length > 1
+  const hasValidTicket = tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')
 
   return (
     <section className={styles.section}>
@@ -93,11 +92,11 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, re
               </button>
             </div>
             <input
-              className={`${styles.input}${descRequired && !t.description.trim() ? ` ${styles.inputError}` : ''}`}
+              className={styles.input}
               value={t.description}
               onChange={e => update(t.key, { description: e.target.value })}
               disabled={disabled}
-              placeholder={descRequired ? 'Описание *' : 'Описание (необязательно)'}
+              placeholder="Описание (необязательно)"
             />
           </div>
         ))}
