@@ -1,12 +1,20 @@
 import { EditorialCard } from '@/components/cards/EditorialCard'
-import { MEDIA_PUBLICATIONS } from '@/lib/mediaPublications'
+import { MEDIA_PUBLICATIONS, type MediaPublication } from '@/lib/mediaPublications'
 import styles from './MediaPublicationsList.module.css'
 
-export const MediaPublicationsList = () => (
+type Props = {
+  publications?: readonly MediaPublication[]
+  title?: string
+}
+
+export const MediaPublicationsList = ({
+  publications = MEDIA_PUBLICATIONS,
+  title = 'СМИ',
+}: Props) => (
   <section className={styles.section}>
-    <h2 className="text-h1">СМИ</h2>
+    <h2 className="text-h1">{title}</h2>
     <div className={styles.grid}>
-      {MEDIA_PUBLICATIONS.map((pub, i) => (
+      {publications.map((pub, i) => (
         <EditorialCard
           key={`${pub.logoSrc}-${i}`}
           imageUrl={pub.logoSrc}

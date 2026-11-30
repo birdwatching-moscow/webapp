@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { MediaPublicationsList } from '@/components/media/MediaPublicationsList'
+import { SCIENTIFIC_PUBLICATIONS } from '@/lib/mediaPublications'
 import styles from './media.module.css'
 
 const TITLE = 'СМИ и материалы о бердвотчинге'
@@ -16,6 +17,10 @@ export default function MediaPage() {
         <p className={styles.subtitle}>Здесь материалы для</p>
       </section>
       <MediaPublicationsList />
+      <MediaPublicationsList
+        publications={SCIENTIFIC_PUBLICATIONS}
+        title="Научные и научно-популярные журналы"
+      />
     </main>
   )
 }
