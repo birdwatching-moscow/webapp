@@ -40,7 +40,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
 
   return (
     <main className={`container ${styles.page}`}>
-        <Logo compact className={styles.brand} />
+        <Logo className={styles.brand} />
 
         <h1 className={styles.heading}>Спасибо за покупку билета на прогулку!</h1>
         <p className={`text-body-l ${styles.subheading}`}>Будем рады вас видеть!</p>

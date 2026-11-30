@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { MediaPublicationsList } from '@/components/media/MediaPublicationsList'
+import styles from './media.module.css'
 
 const TITLE = 'СМИ и материалы о бердвотчинге'
 
@@ -8,8 +10,12 @@ export const metadata: Metadata = {
 
 export default function MediaPage() {
   return (
-    <main>
-      <h1 className="text-display">{TITLE}</h1>
+    <main className="container">
+      <section className={styles.hero}>
+        <h1 className={styles.heading}>{TITLE}</h1>
+        <p className={styles.subtitle}>Здесь материалы для</p>
+      </section>
+      <MediaPublicationsList />
     </main>
   )
 }
