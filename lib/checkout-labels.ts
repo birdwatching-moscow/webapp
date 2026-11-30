@@ -9,7 +9,7 @@ export const CHECKOUT_LABELS = {
   },
 
   form: {
-    noTickets: 'Выберите хотя бы один билет',
+    noTickets: 'Выберите хотя бы один билет!',
     capacityExceeded: 'К сожалению, места закончились.',
     createOrderFailed: 'Не удалось создать заказ. Попробуйте позже.',
     networkError: 'Ошибка соединения. Попробуйте ещё раз.',

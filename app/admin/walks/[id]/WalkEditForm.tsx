@@ -121,7 +121,7 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!guideId) errors.push('Гид')
     if (!coverUrl.trim()) errors.push('URL фото')
     if (!tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')) errors.push('хотя бы один билет с названием, ценой и количеством')
-    if (tickets.length > 1 && tickets.some(t => t.name.trim() && !t.description.trim())) errors.push('описание для каждого типа билета')
+
     if (!purchaseEmailSubject.trim()) errors.push('Тема письма при покупке')
     if (!purchaseEmailBody.trim()) errors.push('Текст письма при покупке')
     return errors
@@ -345,7 +345,7 @@ export function WalkEditForm({ walk, guides }: Props) {
             className={[styles.formTab, formTab === 'tickets' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
             onClick={() => setFormTab('tickets')}
           >
-            Билеты
+            Проданные билеты
           </button>
         )}
       </nav>

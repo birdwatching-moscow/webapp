@@ -124,6 +124,10 @@ export default async function WalkPage({ params }: Props) {
           <h2 className={`text-h1 ${styles.paymentTitle}`}>Оплата</h2>
           <WalkCheckoutForm
             walkId={walk.id}
+            walkSlug={slug}
+            walkTitle={walk.title}
+            startsAt={walk.startsAt}
+            endsAt={walk.endsAt}
             priceKopecks={walk.priceKopecks}
             ticketTypes={resolvedTicketTypes}
           />

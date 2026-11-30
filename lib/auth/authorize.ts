@@ -52,6 +52,10 @@ export async function authorizeLoginCode(
 
   const { email, code } = parsed.data
 
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`[dev] authorizeLoginCode email="${email}" code="${code}"`)
+  }
+
   const user = await prisma.user.findFirst({ where: { email, deletedAt: null } })
   if (!user || user.role !== 'USER') return null
   if (user.blockedAt) throw new AccountBlockedError()

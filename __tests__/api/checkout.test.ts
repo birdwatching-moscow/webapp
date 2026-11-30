@@ -128,14 +128,14 @@ describe('POST /api/checkout — happy path', () => {
     expect(body).toMatchObject({ orderId: 'order-1', confirmationUrl: expect.any(String) })
   })
 
-  it('sets expiresAt to now + 20 minutes', async () => {
+  it('sets expiresAt to now + 15 minutes', async () => {
     await POST(makeRequest())
     const createCall = txMock.order.create.mock.calls[0][0] as {
       data: { expiresAt: Date }
     }
     const diffMs = createCall.data.expiresAt.getTime() - Date.now()
-    expect(diffMs).toBeGreaterThan(19 * 60 * 1000)
-    expect(diffMs).toBeLessThan(21 * 60 * 1000)
+    expect(diffMs).toBeGreaterThan(14 * 60 * 1000)
+    expect(diffMs).toBeLessThan(16 * 60 * 1000)
   })
 
   it('computes totalKopecks from DB walk price — not from request body', async () => {

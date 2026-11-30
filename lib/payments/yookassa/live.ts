@@ -57,7 +57,8 @@ function toPaymentResult(data: YooKassaPaymentResponse): PaymentResult {
   return {
     id: data.id,
     status: data.status,
-    confirmationUrl: data.confirmation?.confirmation_url ?? '',
+    confirmationUrl: data.confirmation?.confirmation_url,
+    confirmationToken: data.confirmation?.confirmation_token,
   }
 }
 

@@ -34,7 +34,7 @@ describe('LectureVideoCard', () => {
     render(<LectureVideoCard {...lecture} />)
     expect(screen.getByRole('img', { name: 'Видео «Как стать бердвотчером» скоро появится' })).toHaveAttribute(
       'src',
-      '/placeholders/image-placeholder.png',
+      '/placeholders/image-placeholder-16-9.png',
     )
   })
 
@@ -67,7 +67,7 @@ describe('LectureVideoCard', () => {
 
     it('falls back to the placeholder picture without a cover', () => {
       const { container } = render(<LectureVideoCard {...lecture} videoUrl={videoUrl} />)
-      expect(container.querySelector('img')).toHaveAttribute('src', '/placeholders/image-placeholder.png')
+      expect(container.querySelector('img')).toHaveAttribute('src', '/placeholders/image-placeholder-16-9.png')
     })
 
     it('no longer says the video is coming soon', () => {

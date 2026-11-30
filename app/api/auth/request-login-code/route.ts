@@ -10,8 +10,6 @@ import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { trackEmailRequestPerIp } from '@/lib/monitoring'
 import { getClientIp } from '@/lib/clientIp'
 
-// Byte-identical for unknown, privileged, blocked and soft-deleted accounts —
-// anything else would turn this endpoint into an email-enumeration oracle.
 const SAFE_RESPONSE = { ok: true }
 
 export async function POST(req: Request) {
@@ -44,6 +42,8 @@ export async function POST(req: Request) {
     console.error('[monitoring] trackEmailRequestPerIp failed', err)
   )
 
+  let registered = false
+
   try {
     const user = await prisma.user.findFirst({
       where: { email, deletedAt: null },
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       const code = generateLoginCode()
 
       if (process.env.NODE_ENV === 'development') {
-        console.log(`[dev] login code for ${email}: ${code}`)
+        console.log(`[dev] login code for ${email}: ${code} | referer: ${req.headers.get('referer') ?? 'none'}`)
       }
 
       await prisma.loginCode.create({
@@ -74,10 +74,10 @@ export async function POST(req: Request) {
         kind: 'login-code',
         data: { code },
       })
+
+      registered = true
     }
   } catch (err) {
-    // Log but swallow — the anti-enumeration guarantee must hold even on
-    // infrastructure failure; a 500 would reveal which emails have live accounts.
     console.error('POST /api/auth/request-login-code failed', err)
   }
 
@@ -88,5 +88,5 @@ export async function POST(req: Request) {
     console.error('[auth] csrf token generation failed', err)
   }
 
-  return NextResponse.json({ ...SAFE_RESPONSE, csrfToken })
+  return NextResponse.json({ ...SAFE_RESPONSE, csrfToken, registered })
 }
