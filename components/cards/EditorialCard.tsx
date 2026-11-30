@@ -28,7 +28,7 @@ export const EditorialCard = ({ imageUrl, imageAlt, title, subtitle, href, class
       </div>
       <div className={styles.text}>
         <h3 className={`text-h2 ${styles.title}`}>{title}</h3>
-        <p className={`text-body-l ${styles.subtitle}`}>{subtitle}</p>
+        {subtitle && <p className={`text-body-l ${styles.subtitle}`}>{subtitle}</p>}
       </div>
     </>
   )
