@@ -25,20 +25,10 @@ export default auth((req) => {
   const isLoggedIn = Boolean(session)
   const role = session?.user?.role
 
-  // Admin route protection — role-gated, not just auth-gated
-  if (pathname.startsWith('/admin')) {
-    if (!isLoggedIn) {
-      const loginUrl = req.nextUrl.clone()
-      loginUrl.pathname = LOGIN_PATH
-      loginUrl.searchParams.set(RETURN_URL_PARAM, pathname)
-      return NextResponse.redirect(loginUrl)
-    }
-    if (role === 'USER') {
-      return NextResponse.redirect(new URL('/', req.url))
-    }
-    if (role === 'ADMIN' && pathname.startsWith('/admin/users')) {
-      return NextResponse.redirect(new URL('/admin/walks?error=superadmin_required', req.url))
-    }
+  // Admin route protection — handled by app/admin/layout.tsx (notFound for non-admins)
+  // Only the SUPERADMIN-only sub-route is enforced here to give a cleaner redirect
+  if (pathname.startsWith('/admin/users') && isLoggedIn && role === 'ADMIN') {
+    return NextResponse.redirect(new URL('/admin/walks?error=superadmin_required', req.url))
   }
 
   const isProtected = PROTECTED_PATH_PREFIXES.some(

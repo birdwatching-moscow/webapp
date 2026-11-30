@@ -114,7 +114,7 @@ export function WalkEmailTab({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Текст письма</label>
+            <label className={[styles.label, emailSubject.trim() ? styles.required : ''].filter(Boolean).join(' ')}>Текст письма</label>
             <textarea
               className={styles.textarea}
               value={emailBody}

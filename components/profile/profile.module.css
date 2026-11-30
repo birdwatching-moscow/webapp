@@ -116,6 +116,65 @@
   }
 }
 
+/* Future walks */
+
+.futureList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.futureCard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--color-background);
+  border: var(--stroke-default) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: box-shadow 0.15s;
+}
+
+.futureCard:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.futureCardImage {
+  width: 100%;
+}
+
+.futureCardText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.futureCardDate {
+  composes: text-label from global;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted-foreground);
+}
+
+.futureCardTitle {
+  composes: text-h2 from global;
+}
+
+.futureCardSubtitle {
+  composes: text-body-l from global;
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+}
+
+@media (min-width: 1248px) {
+  .futureCard {
+    max-width: var(--size-col-3);
+  }
+}
+
 /* Support banner */
 
 .bannerSection {

@@ -9,6 +9,36 @@ export type PastWalkRow = {
   endsAt: Date | null
 }
 
+export type FutureWalkRow = {
+  ticketId: string
+  id: string
+  slug: string
+  title: string
+  subtitle: string | null
+  startsAt: Date
+  endsAt: Date | null
+  coverPhotoUrl: string
+}
+
+export async function getFutureWalksForUser(userId: string): Promise<FutureWalkRow[]> {
+  const tickets = await prisma.ticket.findMany({
+    where: {
+      userId,
+      walk: { startsAt: { gte: new Date() } },
+    },
+    select: {
+      id: true,
+      walk: {
+        select: { id: true, slug: true, title: true, subtitle: true, startsAt: true, endsAt: true, coverPhotoUrl: true },
+      },
+    },
+    orderBy: { walk: { startsAt: 'asc' } },
+    distinct: ['walkId'],
+  })
+
+  return tickets.map((t) => ({ ticketId: t.id, ...t.walk }))
+}
+
 export async function getPastWalksForUser(userId: string): Promise<PastWalkRow[]> {
   const tickets = await prisma.ticket.findMany({
     where: {

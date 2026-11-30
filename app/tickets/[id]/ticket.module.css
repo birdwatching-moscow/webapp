@@ -1,0 +1,83 @@
+.page {
+  min-height: 100dvh;
+  padding-block: var(--space-6) var(--space-10);
+  background: var(--color-background);
+}
+
+/* container class handles padding-inline */
+
+.brand {
+  display: block;
+  width: 255.96px;
+  height: 23.641px;
+  color: var(--color-foreground);
+  margin-bottom: var(--space-10);
+}
+
+.heading {
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.15;
+  margin-bottom: var(--space-2);
+}
+
+.subheading {
+  color: var(--color-muted-foreground);
+  margin-bottom: var(--space-8);
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+/* section headings use global text-h2 class */
+
+.section p {
+  color: var(--color-text-primary);
+  line-height: 1.6;
+  margin-top: var(--space-1);
+}
+
+.section p a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.btnWrapper {
+  padding-top: var(--space-8);
+  display: flex;
+}
+
+.walkBtn {
+  min-width: 260px;
+  max-width: 406px;
+  align-self: stretch;
+}
+
+.contacts {
+  margin-top: var(--space-10);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.contactsLabel {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-3);
+  display: block;
+}
+
+.contactLink {
+  display: block;
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.contactLink:hover {
+  text-decoration: underline;
+}

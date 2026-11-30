@@ -42,6 +42,11 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
         emailSubject:         walk.emailSubject,
         emailBody:            walk.emailBody,
         reminderDaysBefore:   walk.reminderDaysBefore,
+        ticketDateTime:       walk.ticketDateTime,
+        meetingPoint:         walk.meetingPoint,
+        directions:           walk.directions,
+        accompaniment:        walk.accompaniment,
+        importantInfo:        walk.importantInfo,
         ticketTypes:  walk.ticketTypes.map(t => ({
           name:         t.name,
           priceKopecks: t.priceKopecks,

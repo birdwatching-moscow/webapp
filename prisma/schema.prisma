@@ -92,6 +92,11 @@ model Walk {
   reminderDaysBefore    Int?
   purchaseEmailSubject  String?  @db.VarChar(255)
   purchaseEmailBody     String?  @db.Text
+  ticketDateTime        String?  @db.VarChar(300)
+  meetingPoint          String?  @db.Text
+  directions            String?  @db.Text
+  accompaniment         String?  @db.Text
+  importantInfo         String?  @db.Text
   publishedAt           DateTime? @db.Timestamptz
   publishedBy   String?
   createdBy     String?     @db.VarChar(254)

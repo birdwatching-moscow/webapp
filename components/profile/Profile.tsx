@@ -1,8 +1,9 @@
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { getPastWalksForUser } from '@/lib/walks'
+import { getFutureWalksForUser, getPastWalksForUser } from '@/lib/walks'
 import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { EditableName } from './EditableName'
+import { FutureWalkCard } from './FutureWalkCard'
 import { PastWalksGrid } from './PastWalksGrid'
 import styles from './profile.module.css'
 
@@ -11,10 +12,11 @@ export const Profile = async () => {
   const email = session?.user?.email ?? ''
   const userId = session?.user?.id ?? ''
 
-  const [user, pastWalks] = await Promise.all([
+  const [user, futureWalks, pastWalks] = await Promise.all([
     userId
       ? prisma.user.findUnique({ where: { id: userId }, select: { name: true } })
       : null,
+    userId ? getFutureWalksForUser(userId) : [],
     userId ? getPastWalksForUser(userId) : [],
   ])
   const name = user?.name ?? ''
@@ -38,7 +40,14 @@ export const Profile = async () => {
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Предстоящие</h2>
-            <p className={styles.emptyText}>Вы ещё не купили билет на прогулку</p>
+            {futureWalks.length > 0
+              ? <div className={styles.futureList}>
+                  {futureWalks.map((walk) => (
+                    <FutureWalkCard key={walk.id} walk={walk} />
+                  ))}
+                </div>
+              : <p className={styles.emptyText}>Вы ещё не купили билет на прогулку</p>
+            }
           </section>
 
           <section className={styles.section}>
@@ -53,8 +62,7 @@ export const Profile = async () => {
 
         <div className={styles.bannerSection}>
           <NoticeBanner
-            text="По вопросам связанной с оплатой и билетам обращайтесь в поддержку"
-            buttons={[{ label: 'Написать', href: 'mailto:birdwatching@mail.ru' }]}
+            text={<>По вопросам оплаты и билетов пишите на <a href="mailto:birdwatching@mail.ru" className="text-link">birdwatching@mail.ru</a></>}
             className={styles.noticeBanner}
           />
         </div>
