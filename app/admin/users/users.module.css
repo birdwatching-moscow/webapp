@@ -87,3 +87,94 @@
 .dangerBtn:hover {
   opacity: 0.65;
 }
+
+.emailLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+
+.emailLink:hover {
+  text-decoration-color: currentColor;
+}
+
+/* User purchases page */
+
+.backLink {
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  transition: color 0.15s;
+}
+
+.backLink:hover {
+  color: var(--color-foreground);
+}
+
+.userHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.userMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.sectionTitle {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: var(--font-size-lg);
+}
+
+.eventCell {
+  min-width: 200px;
+}
+
+.eventLine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eventLine + .eventLine {
+  margin-top: var(--space-2);
+}
+
+.totalCell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.orderPAID {
+  background: #e8f5ec;
+  color: #1f7a3b;
+}
+
+.orderPENDING,
+.orderAWAITING_PAYMENT {
+  background: #fdf3e3;
+  color: #7a4f1f;
+}
+
+.orderFAILED {
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
+  color: var(--color-error);
+}
+
+.orderEXPIRED {
+  background: color-mix(in srgb, var(--color-border) 50%, transparent);
+  color: var(--color-muted-foreground);
+}

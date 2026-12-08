@@ -6,10 +6,11 @@ import { changeUserRole, blockUser, unblockUser, deleteUser } from '@/app/admin/
 import { ConfirmActionButton } from '@/components/admin/ConfirmActionButton'
 import { RoleSelect } from '@/components/admin/RoleSelect'
 import { UsersFilters } from './UsersFilters'
-import { RegisteredAt } from './RegisteredAt'
+import { LocalDateTime } from './LocalDateTime'
 import { ExportButton } from '../walks/ExportButton'
 import { USERS_TABS, usersHref, usersExportHref } from './_tabs'
 import { buildUsersWhere, isSearchable, parseUsersTab } from '@/lib/admin/usersWhere'
+import { ROUTES } from '@/utils/routes'
 import type { Role } from '@/generated/prisma/client'
 import s from '../walks/walks.module.css'
 import styles from './users.module.css'
@@ -84,7 +85,11 @@ export default async function UsersPage({
                 const canManage = u.id !== viewerId && viewerIsSuperAdmin
                 return (
                 <tr key={u.id}>
-                  <td className={styles.emailCell}>{u.email}</td>
+                  <td className={styles.emailCell}>
+                    {u.role === 'USER'
+                      ? <Link href={`${ROUTES.admin.users}/${u.id}`} className={styles.emailLink}>{u.email}</Link>
+                      : u.email}
+                  </td>
                   <td className={s.muted}>{u.name}</td>
                   <td>
                     <span className={`${s.badge} ${styles[`role${u.role}`]}`}>{u.role}</span>
@@ -95,7 +100,7 @@ export default async function UsersPage({
                     )}
                   </td>
                   <td className={s.muted}>
-                    <RegisteredAt iso={u.createdAt.toISOString()} />
+                    <LocalDateTime iso={u.createdAt.toISOString()} />
                   </td>
                   <td className={styles.actionsCell}>
                     <div className={styles.actionsGroup}>

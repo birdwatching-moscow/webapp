@@ -10,7 +10,7 @@ interface Props {
   iso: string
 }
 
-export const RegisteredAt = ({ iso }: Props) => {
+export const LocalDateTime = ({ iso }: Props) => {
   const timeZone = useBrowserTimeZone() ?? FALLBACK_TIME_ZONE
   const date = new Date(iso)
 

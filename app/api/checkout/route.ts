@@ -134,7 +134,7 @@ async function createPendingOrderMultiType(
         quantity: li.quantity,
         unitPriceKopecks: (type.priceKopecks ?? walk.priceKopecks),
         hasBinoculars,
-        typeName: type.name,
+        ticketTypeName: type.name,
       }
     })
 
@@ -148,14 +148,14 @@ async function createPendingOrderMultiType(
         totalKopecks,
         expiresAt,
         orderItems: {
-          create: resolvedItems.map(({ typeName: _n, ...item }) => item),
+          create: resolvedItems,
         },
       } satisfies Prisma.OrderUncheckedCreateInput,
     })
 
     const orderLineItems: OrderLineItem[] = resolvedItems.map((item) => ({
       walkId,
-      title: `${walk.title} – ${item.typeName}`,
+      title: `${walk.title} – ${item.ticketTypeName}`,
       quantity: item.quantity,
       unitPriceKopecks: item.unitPriceKopecks,
     }))

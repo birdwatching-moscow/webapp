@@ -1,0 +1,108 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { prisma } from '@/lib/prisma'
+import { toPurchaseRow } from '@/lib/admin/userPurchases'
+import { ROUTES } from '@/utils/routes'
+import { LocalDateTime } from '../LocalDateTime'
+import s from '../../walks/walks.module.css'
+import styles from '../users.module.css'
+
+export default async function UserPurchasesPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+
+  const user = await prisma.user.findFirst({
+    where: { id, deletedAt: null },
+    select: { id: true, email: true, name: true, role: true, blockedAt: true, createdAt: true },
+  })
+  if (!user || user.role !== 'USER') notFound()
+
+  const orders = await prisma.order.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      createdAt: true,
+      status: true,
+      expiresAt: true,
+      totalKopecks: true,
+      paymentIssue: true,
+      orderItems: {
+        select: {
+          quantity: true,
+          unitPriceKopecks: true,
+          hasBinoculars: true,
+          ticketTypeName: true,
+          walk: { select: { id: true, title: true, startsAt: true } },
+        },
+      },
+    },
+  })
+
+  const now = new Date()
+  const rows = orders.map(o => toPurchaseRow(o, now))
+
+  return (
+    <div className={s.page}>
+      <Link href={ROUTES.admin.users} className={styles.backLink}>← Пользователи</Link>
+
+      <div className={styles.userHeader}>
+        <h1 className={s.title}>{user.name}</h1>
+        <div className={styles.userMeta}>
+          <span>{user.email}</span>
+          <span className={s.muted}>Регистрация:</span>
+          <LocalDateTime iso={user.createdAt.toISOString()} />
+          {user.blockedAt && <span className={`${s.badge} ${styles.statusBlocked}`}>Заблокирован</span>}
+        </div>
+      </div>
+
+      <h2 className={styles.sectionTitle}>Покупки</h2>
+
+      {rows.length === 0 ? (
+        <p className={s.empty}>Покупок нет</p>
+      ) : (
+        <div className={s.tableWrapper}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Событие</th>
+                <th>Билеты</th>
+                <th>Сумма</th>
+                <th>Статус</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr key={row.id}>
+                  <td><LocalDateTime iso={row.createdAt} /></td>
+                  <td className={styles.eventCell}>
+                    {row.walks.map(w => (
+                      <div key={w.id} className={styles.eventLine}>
+                        <Link href={`${ROUTES.admin.walks}/${w.id}`} className={s.nameLink}>{w.title}</Link>
+                        <span className={s.muted}><LocalDateTime iso={w.startsAt} /></span>
+                      </div>
+                    ))}
+                  </td>
+                  <td>
+                    {row.ticketLines.map((line, i) => <div key={i}>{line}</div>)}
+                  </td>
+                  <td className={styles.totalCell}>{row.total}</td>
+                  <td>
+                    <div className={styles.statusGroup}>
+                      <span className={`${s.badge} ${styles[`order${row.status}`]}`}>{row.statusLabel}</span>
+                      {row.paymentIssue && (
+                        <span className={`${s.badge} ${styles.statusBlocked}`} title={row.paymentIssue}>
+                          Требует проверки
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
