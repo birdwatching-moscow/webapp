@@ -1,18 +1,15 @@
-const MOS_TZ = 'Europe/Moscow'
-
-function fmt(d: Date): string {
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MOS_TZ })
-}
+import { MOS_TZ } from '@/lib/constants'
+import { formatDayMonth } from '@/utils/formatWalkDate'
 
 function year(d: Date): number {
   return new Date(d.toLocaleString('en-US', { timeZone: MOS_TZ })).getFullYear()
 }
 
 export function formatExpeditionDate(startsAt: Date, endsAt: Date | null): string {
-  const startFull = fmt(startsAt)
+  const startFull = formatDayMonth(startsAt)
   if (!endsAt) return `${startFull} ${year(startsAt)}`
 
-  const endFull = fmt(endsAt)
+  const endFull = formatDayMonth(endsAt)
   const endYear = year(endsAt)
 
   const sameMonth =

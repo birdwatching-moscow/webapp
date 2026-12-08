@@ -13,6 +13,7 @@ import { BirdIdVideos } from '@/components/birdid/BirdIdVideos'
 import { CTABand } from '@/components/CTABand/CTABand'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
+import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
 import styles from './page.module.css'
 
@@ -41,6 +42,14 @@ export default async function BirdIDPage() {
 
   return (
     <main className="container">
+      {birdId && !birdId.registrationOpen && (
+        <NoticeBanner
+          title="Курс закончился, это страница с информацией о прошедшем курсе"
+          text="Заполните форму и мы оповестим вас о начале нового потока."
+          className={styles.closedNotice}
+        />
+      )}
+
       <PhotoCard
         src="/images/birdid/birdid-hero.webp"
         alt="Участники курса BirdID наблюдают за птицами"
@@ -57,7 +66,6 @@ export default async function BirdIDPage() {
           durationDays={birdId.durationDays}
           durationHours={birdId.durationHours}
           difficulty={birdId.difficulty}
-          registrationOpen={birdId.registrationOpen}
         />
       )}
 
@@ -110,7 +118,6 @@ export default async function BirdIDPage() {
       {birdId && (
         <BirdIdInterested
           formUrl={birdId.formUrl}
-          registrationOpen={birdId.registrationOpen}
         />
       )}
 

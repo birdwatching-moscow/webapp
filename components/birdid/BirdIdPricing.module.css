@@ -61,7 +61,7 @@
   padding-left: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .blockListItem {
@@ -69,6 +69,10 @@
   font-style: normal;
   font-weight: 500;
   color: var(--color-foreground);
+}
+
+.blockListItem::marker {
+  font-size: 1.3em;
 }
 
 /* ─── Desktop (min-width: 1248px) ─────────────────────────────────────────── */

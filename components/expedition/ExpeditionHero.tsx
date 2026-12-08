@@ -1,19 +1,7 @@
 import { Button } from '@/components/ui/buttons/Button'
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
+import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
 import styles from './ExpeditionHero.module.css'
-
-const MOS_TZ = 'Europe/Moscow'
-
-function formatDateRange(startsAt: Date, endsAt: Date | null): string {
-  const startDay = startsAt.toLocaleDateString('ru-RU', { day: 'numeric', timeZone: MOS_TZ })
-  const startMonth = startsAt.toLocaleDateString('ru-RU', { month: 'long', timeZone: MOS_TZ })
-  const year = (endsAt ?? startsAt).toLocaleDateString('ru-RU', { year: 'numeric', timeZone: MOS_TZ })
-  if (!endsAt) return `${startDay} ${startMonth} ${year}`
-  const endDay = endsAt.toLocaleDateString('ru-RU', { day: 'numeric', timeZone: MOS_TZ })
-  const endMonth = endsAt.toLocaleDateString('ru-RU', { month: 'long', timeZone: MOS_TZ })
-  if (startMonth === endMonth) return `${startDay}–${endDay} ${startMonth} ${year}`
-  return `${startDay} ${startMonth} – ${endDay} ${endMonth} ${year}`
-}
 
 type Props = {
   title: string
@@ -42,7 +30,7 @@ export const ExpeditionHero = ({
   coverPhotoCredit,
   isSoldOut,
 }: Props) => {
-  const dateRange = formatDateRange(startsAt, endsAt)
+  const dateRange = formatExpeditionDate(startsAt, endsAt)
 
   return (
     <section className={styles.hero}>

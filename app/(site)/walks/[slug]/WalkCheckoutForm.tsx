@@ -9,6 +9,7 @@ import { CheckoutModal } from '@/components/purchase/CheckoutModal'
 import { CHECKOUT_LABELS } from '@/lib/checkout-labels'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import { HTTP_METHOD, JSON_HEADERS } from '@/lib/constants'
+import { formatWalkDateShort } from '@/utils/formatWalkDate'
 import { ROUTES, API_ROUTES } from '@/utils/routes'
 import styles from './WalkCheckoutForm.module.css'
 
@@ -16,30 +17,11 @@ const L = CHECKOUT_LABELS.form
 
 const MAX_QTY = 10
 
-const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'Europe/Moscow',
-})
-
-const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Europe/Moscow',
-})
-
-function formatWalkDate(startsAt: Date, endsAt: Date | null): string {
-  const datePart = dateFormatter.format(startsAt)
-  const startTime = timeFormatter.format(startsAt)
-  return endsAt
-    ? `${datePart} · ${startTime}–${timeFormatter.format(endsAt)}`
-    : `${datePart} · ${startTime}`
-}
-
 type TicketTypeItem = {
   id: number
   name: string
   priceKopecks: number
+  soldOut?: boolean
 }
 
 interface Props {
@@ -50,13 +32,15 @@ interface Props {
   endsAt: Date | null
   priceKopecks: number
   ticketTypes: TicketTypeItem[]
+  isSoldOut?: boolean
 }
 
 const QTY_OPTIONS: DropdownOption[] = Array.from({ length: MAX_QTY + 1 }, (_, i) => ({ label: String(i), value: i }))
 const QTY_OPTIONS_NO_ZERO: DropdownOption[] = Array.from({ length: MAX_QTY }, (_, i) => ({ label: String(i + 1), value: i + 1 }))
 
-export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt, priceKopecks, ticketTypes }: Props) {
+export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt, priceKopecks, ticketTypes, isSoldOut }: Props) {
   const hasTypes = ticketTypes.length > 0
+  const canBuy = hasTypes ? ticketTypes.some((t) => !t.soldOut) : !isSoldOut
 
   const [quantities, setQuantities] = useState<Record<number, number>>(() =>
     hasTypes
@@ -141,14 +125,18 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
               <div key={type.id} className={styles.row}>
                 <span className={styles.mobileLabel}>Тип билета</span>
                 <span className={styles.rowName}>{type.name}</span>
-                <Dropdown
-                  value={quantities[type.id] ?? 0}
-                  onChange={(v) => setQuantities((prev) => ({ ...prev, [type.id]: v }))}
-                  options={QTY_OPTIONS}
-                  className={styles.qtyDropdown}
-                  triggerClassName={styles.qtyTrigger}
-                  listClassName={styles.qtyList}
-                />
+                {type.soldOut ? (
+                  <span className={styles.soldOutText}>нет билетов</span>
+                ) : (
+                  <Dropdown
+                    value={quantities[type.id] ?? 0}
+                    onChange={(v) => setQuantities((prev) => ({ ...prev, [type.id]: v }))}
+                    options={QTY_OPTIONS}
+                    className={styles.qtyDropdown}
+                    triggerClassName={styles.qtyTrigger}
+                    listClassName={styles.qtyList}
+                  />
+                )}
                 <span className={styles.rowPrice}>{formatKopecksShort(type.priceKopecks)}</span>
               </div>
             ))
@@ -156,33 +144,42 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
             <div className={styles.row}>
               <span className={styles.mobileLabel}>Тип билета</span>
               <span className={styles.rowName}>Стандартный</span>
-              <Dropdown
-                value={simpleQty}
-                onChange={setSimpleQty}
-                options={QTY_OPTIONS_NO_ZERO}
-                className={styles.qtyDropdown}
-                triggerClassName={styles.qtyTrigger}
-                listClassName={styles.qtyList}
-              />
+              {isSoldOut ? (
+                <span className={styles.soldOutText}>нет билетов</span>
+              ) : (
+                <Dropdown
+                  value={simpleQty}
+                  onChange={setSimpleQty}
+                  options={QTY_OPTIONS_NO_ZERO}
+                  className={styles.qtyDropdown}
+                  triggerClassName={styles.qtyTrigger}
+                  listClassName={styles.qtyList}
+                />
+              )}
               <span className={styles.rowPrice}>{formatKopecksShort(priceKopecks)}</span>
             </div>
           )}
 
-          <div className={`${styles.row} ${styles.totalRow}`}>
-            <span className={styles.mobileLabel}>Итого</span>
-            <span className={styles.rowName}>Итого</span>
-            <span className={styles.rowPrice}>{formatKopecksShort(totalKopecks)}</span>
-            <span className={styles.totalQty}>
-              {totalQty > 0 ? pluralRu(totalQty, ['билет', 'билета', 'билетов']) : '—'}
-            </span>
-          </div>
+          {canBuy && (
+            <div className={`${styles.row} ${styles.totalRow}`}>
+              <span className={styles.mobileLabel}>Итого</span>
+              <span className={styles.rowName}>Итого</span>
+              <span className={styles.rowPrice}>{formatKopecksShort(totalKopecks)}</span>
+              <span className={styles.totalQty}>
+                {totalQty > 0 ? pluralRu(totalQty, ['билет', 'билета', 'билетов']) : '—'}
+              </span>
+            </div>
+          )}
         </div>
 
-        <FormError message={error} />
-
-        <button ref={submitBtnRef} type="submit" className={styles.cta}>
-          {L.buy}
-        </button>
+        {canBuy && (
+          <>
+            <FormError message={error} />
+            <button ref={submitBtnRef} type="submit" className={styles.cta}>
+              {L.buy}
+            </button>
+          </>
+        )}
       </form>
 
       <CheckoutModal
@@ -191,7 +188,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
         onProceed={handleProceed}
         walkSlug={walkSlug}
         walkTitle={walkTitle}
-        walkDate={formatWalkDate(startsAt, endsAt)}
+        walkDate={formatWalkDateShort(startsAt, endsAt)}
         tickets={ticketLines}
         totalKopecks={totalKopecks}
       />

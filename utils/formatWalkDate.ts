@@ -1,4 +1,8 @@
-const MOS_TZ = 'Europe/Moscow'
+import { MOS_TZ } from '@/lib/constants'
+
+export function formatDayMonth(date: Date): string {
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MOS_TZ })
+}
 
 export function formatWalkDateShort(startsAt: Date, endsAt: Date | null): string {
   const date = startsAt.toLocaleDateString('ru-RU', {

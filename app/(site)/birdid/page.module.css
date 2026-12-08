@@ -1,3 +1,15 @@
+.closedNotice {
+  margin-top: var(--space-8);
+  margin-bottom: var(--space-8);
+}
+
+@media (min-width: 1248px) {
+  .closedNotice {
+    margin-top: var(--space-10);
+    margin-bottom: var(--space-8);
+  }
+}
+
 .alert {
   margin-top: var(--space-8);
 }

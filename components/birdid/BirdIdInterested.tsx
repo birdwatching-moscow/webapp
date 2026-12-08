@@ -11,11 +11,10 @@ const PARAGRAPHS = [
 
 type Props = {
   formUrl: string | null
-  registrationOpen: boolean
 }
 
-export const BirdIdInterested = ({ formUrl, registrationOpen }: Props) => {
-  const showCta = registrationOpen && formUrl
+export const BirdIdInterested = ({ formUrl }: Props) => {
+  const showCta = formUrl
 
   return (
     <section className={styles.section}>

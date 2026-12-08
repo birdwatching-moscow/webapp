@@ -1,16 +1,12 @@
 import { AlertBanner } from '@/components/AlertBanner/AlertBanner'
 import { formatKopecksShort } from '@/utils/formatMoney'
+import { formatDayMonth } from '@/utils/formatWalkDate'
 import type { BirdIdPublicData } from '@/lib/birdid'
 import styles from './BirdIdPricing.module.css'
 
 export const BIRDID_PRICE_SECTION_ID = 'price'
 
 const TITLE = 'Стоимость и условия'
-const MOS_TZ = 'Europe/Moscow'
-
-function formatDeadline(date: Date): string {
-  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MOS_TZ })
-}
 
 type Props = Pick<
   BirdIdPublicData,
@@ -41,7 +37,7 @@ export const BirdIdPricing = ({
     )}
 
     {registrationOpen && registrationDeadline && (
-      <AlertBanner text={`Регистрация закрывается ${formatDeadline(registrationDeadline)}!`} className={styles.alert} />
+      <AlertBanner text={`Регистрация закрывается ${formatDayMonth(registrationDeadline)}!`} className={styles.alert} />
     )}
 
     {includedInPrice.length > 0 && (

@@ -97,16 +97,15 @@
   gap: var(--space-2);
   font-family: 'Manrope', sans-serif;
   font-weight: 500;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   line-height: 1.5;
   color: var(--color-foreground);
 }
 
 .listItem::before {
-  content: '·';
+  content: '•';
   flex-shrink: 0;
-  color: var(--color-muted-foreground);
-  margin-top: 0;
+  color: var(--color-foreground);
   line-height: 1.5;
 }
 

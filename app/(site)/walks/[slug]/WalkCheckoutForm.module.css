@@ -110,6 +110,16 @@
   max-height: none;
 }
 
+/* ─── Sold-out label ─────────────────────────────────── */
+
+.soldOutText {
+  grid-area: qty;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  align-self: center;
+}
+
 /* ─── Total row ──────────────────────────────────────── */
 /*
   Mobile:
