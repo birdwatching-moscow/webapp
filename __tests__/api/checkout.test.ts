@@ -8,6 +8,7 @@ const { authMock, checkRateLimitMock, createPaymentMock } = vi.hoisted(() => ({
 
 const txMock = {
   walk: { findMany: vi.fn() },
+  ticketType: { findMany: vi.fn() },
   ticket: { count: vi.fn() },
   orderItem: { findMany: vi.fn() },
   order: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
@@ -192,6 +193,41 @@ describe('POST /api/checkout — happy path', () => {
   it('acquires a FOR UPDATE lock on the walk row before the capacity check', async () => {
     await POST(makeRequest())
     expect(txMock.$executeRaw).toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/checkout — ticket types', () => {
+  const TYPES = [
+    { id: 1, walkId: WALK_ID, name: 'Взрослый', priceKopecks: 150000 },
+    { id: 2, walkId: WALK_ID, name: 'Детский', priceKopecks: null },
+  ]
+
+  beforeEach(() => {
+    txMock.ticketType.findMany.mockResolvedValue(TYPES)
+    // The receipt must add up, so echo back the total checkout computed
+    txMock.order.create.mockImplementation(async ({ data }: { data: { totalKopecks: number } }) => ({
+      ...ORDER, totalKopecks: data.totalKopecks,
+    }))
+  })
+
+  it('stores each ticket type name on its order item', async () => {
+    const res = await POST(makeRequest({
+      walkId: WALK_ID,
+      hasBinoculars: false,
+      lineItems: [{ ticketTypeId: 1, quantity: 2 }, { ticketTypeId: 2, quantity: 1 }],
+    }))
+    expect(res.status).toBe(200)
+    const created = txMock.order.create.mock.calls[0][0].data.orderItems.create
+    expect(created).toEqual([
+      expect.objectContaining({ ticketTypeName: 'Взрослый', quantity: 2, unitPriceKopecks: 150000 }),
+      expect.objectContaining({ ticketTypeName: 'Детский', quantity: 1, unitPriceKopecks: WALK.priceKopecks }),
+    ])
+  })
+
+  it('plain quantity checkout has no ticket type to store', async () => {
+    await POST(makeRequest())
+    const [created] = txMock.order.create.mock.calls[0][0].data.orderItems.create
+    expect(created.ticketTypeName).toBeUndefined()
   })
 })
 
