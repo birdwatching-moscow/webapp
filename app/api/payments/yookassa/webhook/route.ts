@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
+import { createAppLogger } from '@/lib/appLogger'
 import { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_FORBIDDEN } from '@/lib/constants'
 import { applyPaymentResult } from '@/lib/payments/applyPaymentResult'
 import { yookassaNotificationSchema } from '@/lib/validation/payment'
+
+const log = createAppLogger('yookassa:webhook')
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -52,18 +55,16 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   if (event === 'payment.waiting_for_capture') {
-    // Unexpected under capture: true — flag for manual review, no ticket creation.
-    console.warn('[yookassa-webhook] unexpected waiting_for_capture', { paymentId: object.id })
+    log.warn('unexpected waiting_for_capture', { paymentId: object.id })
     return NextResponse.json({ ok: true })
   }
 
   if (event === 'refund.succeeded') {
-    // Refunds are out of scope — accepted and logged only, per spec.
-    console.log('[yookassa-webhook] refund.succeeded', { id: object.id })
+    log.info('refund.succeeded', { id: object.id })
     return NextResponse.json({ ok: true })
   }
 
   // Anything else: log and acknowledge so ЮKassa stops retrying.
-  console.log('[yookassa-webhook] unhandled event', { event, id: object.id })
+  log.info('unhandled event', { event, id: object.id })
   return NextResponse.json({ ok: true })
 }

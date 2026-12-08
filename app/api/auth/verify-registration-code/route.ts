@@ -13,7 +13,10 @@ import {
   HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_UNAUTHORIZED,
 } from '@/lib/constants'
+import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+
+const log = createAppLogger('auth:verify-registration')
 
 export async function POST(req: Request) {
   const ip = getClientIp(req)
@@ -87,11 +90,11 @@ export async function POST(req: Request) {
       })
 
       sendMail({ to: email, kind: 'welcome', data: { name } }).catch((err) =>
-        console.error('[register] welcome email failed', err)
+        log.error('welcome email failed', { err })
       )
     }
   } catch (err) {
-    console.error('POST /api/auth/verify-registration-code failed', err)
+    log.error('POST /api/auth/verify-registration-code failed', { err })
     return NextResponse.json({ error: 'Internal server error' }, { status: HTTP_STATUS_INTERNAL_SERVER_ERROR })
   }
 

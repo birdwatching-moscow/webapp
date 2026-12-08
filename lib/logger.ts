@@ -122,7 +122,10 @@ const formatPretty = (record: LogRecord): string => {
   return `${head}\n${paint(ANSI.grey, stack)}`
 }
 
-const defaultSink: LogSink = (record, line) => {
+export const composeSinks = (...sinks: LogSink[]): LogSink =>
+  (record, line) => { for (const sink of sinks) sink(record, line) }
+
+export const defaultSink: LogSink = (record, line) => {
   if (record.level === 'error') console.error(line)
   else if (record.level === 'warn') console.warn(line)
   else if (record.level === 'info') console.info(line)

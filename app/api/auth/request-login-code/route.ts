@@ -8,7 +8,10 @@ import { validateRequest } from '@/lib/api/validate'
 import { checkRateLimit, checkEmailCodeRateLimit } from '@/lib/rateLimit'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { trackEmailRequestPerIp } from '@/lib/monitoring'
+import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+
+const log = createAppLogger('auth:login-code')
 
 const SAFE_RESPONSE = { ok: true }
 
@@ -39,7 +42,7 @@ export async function POST(req: Request) {
   }
 
   trackEmailRequestPerIp(ip, email).catch((err) =>
-    console.error('[monitoring] trackEmailRequestPerIp failed', err)
+    log.error('trackEmailRequestPerIp failed', { err })
   )
 
   let registered = false
@@ -78,14 +81,14 @@ export async function POST(req: Request) {
       registered = true
     }
   } catch (err) {
-    console.error('POST /api/auth/request-login-code failed', err)
+    log.error('POST /api/auth/request-login-code failed', { err })
   }
 
   let csrfToken: string | undefined
   try {
     csrfToken = generateLoginCsrfToken(email)
   } catch (err) {
-    console.error('[auth] csrf token generation failed', err)
+    log.error('csrf token generation failed', { err })
   }
 
   return NextResponse.json({ ...SAFE_RESPONSE, csrfToken, registered })

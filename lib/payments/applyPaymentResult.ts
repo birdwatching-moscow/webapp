@@ -1,7 +1,10 @@
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
+import { createAppLogger } from '@/lib/appLogger'
 import type { Prisma, OrderStatus } from '@/generated/prisma/client'
 import type { ProviderPaymentStatus } from '@/lib/payments/yookassa/types'
+
+const log = createAppLogger('payments:apply-result')
 
 export type { ProviderPaymentStatus }
 
@@ -54,7 +57,7 @@ async function sendOrderPaidMail(orderId: string, userId: string): Promise<void>
   ])
 
   if (!user) {
-    console.error('[mail] order-paid: user not found for userId', userId)
+    log.error('order-paid: user not found', { userId })
     return
   }
 

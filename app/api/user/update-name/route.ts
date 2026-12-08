@@ -3,7 +3,10 @@ import { z } from 'zod'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { validateRequest } from '@/lib/api/validate'
+import { createAppLogger } from '@/lib/appLogger'
 import { HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_INTERNAL_SERVER_ERROR } from '@/lib/constants'
+
+const log = createAppLogger('user:update-name')
 
 const updateNameSchema = z.object({
   name: z.string().min(1).max(100),
@@ -26,7 +29,7 @@ export async function PATCH(req: Request) {
       data: { name },
     })
   } catch (err) {
-    console.error('PATCH /api/user/update-name failed', err)
+    log.error('PATCH /api/user/update-name failed', { err })
     return NextResponse.json({ error: 'Internal server error' }, { status: HTTP_STATUS_INTERNAL_SERVER_ERROR })
   }
 

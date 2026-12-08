@@ -4,11 +4,14 @@ import { randomUUID } from 'crypto'
 import { auth } from '@/lib/auth'
 import { s3, S3_BUCKET } from '@/lib/s3'
 import { Role } from '@/generated/prisma/client'
+import { createAppLogger } from '@/lib/appLogger'
 import {
   HTTP_STATUS_BAD_REQUEST,
   HTTP_STATUS_UNAUTHORIZED,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
 } from '@/lib/constants'
+
+const log = createAppLogger('admin:upload')
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 const MIME_TO_EXT: Record<string, string> = {
@@ -65,7 +68,7 @@ export async function POST(request: Request) {
       })
     )
   } catch (err) {
-    console.error('[admin/upload] S3 PutObject failed', err)
+    log.error('S3 PutObject failed', { err })
     return NextResponse.json(
       { error: 'upload failed' },
       { status: HTTP_STATUS_INTERNAL_SERVER_ERROR }
