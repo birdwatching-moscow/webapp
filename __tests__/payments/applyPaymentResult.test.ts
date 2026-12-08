@@ -22,6 +22,9 @@ const { sendMailMock, prismaMock } = vi.hoisted(() => {
       user: {
         findUnique: vi.fn(),
       },
+      orderItem: {
+        findMany: vi.fn(),
+      },
       _tx: txMock,
     },
   }
@@ -64,6 +67,10 @@ beforeEach(() => {
   tx.$executeRaw.mockResolvedValue(undefined)
   sendMailMock.mockResolvedValue(undefined)
   prismaMock.user.findUnique.mockResolvedValue({ email: 'buyer@example.com' })
+  prismaMock.orderItem.findMany.mockResolvedValue([{
+    quantity: 2,
+    walk: { title: 'Тест прогулка', startsAt: new Date('2025-01-15T07:00:00Z'), location: 'Серебряный бор' },
+  }])
 })
 
 describe('applyPaymentResult — succeeded', () => {
@@ -103,7 +110,7 @@ describe('applyPaymentResult — succeeded', () => {
       expect.objectContaining({ where: { id: 'user-1' } })
     )
     expect(sendMailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'order-paid', to: 'buyer@example.com', data: { orderId: 'order-1' } })
+      expect.objectContaining({ kind: 'order-paid', to: 'buyer@example.com', data: expect.objectContaining({ orderId: 'order-1' }) })
     )
     expect(sendMailMock).not.toHaveBeenCalledWith(expect.objectContaining({ to: 'user-1' }))
   })

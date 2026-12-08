@@ -41,9 +41,7 @@ export async function POST(req: Request) {
     // Every branch returns the same response, so the form never reveals
     // whether an email is registered.
     if (existing && existing.role !== 'USER') {
-      // Admins sign in with a password on /login — /register has no password step.
-      const loginUrl = `${process.env.NEXTAUTH_URL ?? ''}/login`
-      await sendMail({ to: email, kind: 'already-registered', data: { loginUrl } })
+      // Admins sign in with a password on /login — silent no-op, same 200 response.
     } else if (existing?.blockedAt) {
       // Same as /login: a blocked account gets no code.
     } else {
