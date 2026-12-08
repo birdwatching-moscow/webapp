@@ -7,7 +7,10 @@ import { generateLoginCode, hashLoginCode } from '@/lib/login-code'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { checkRateLimit, checkEmailCodeRateLimit } from '@/lib/rateLimit'
 import { LOGIN_CODE_TTL_MS, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
+import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+
+const log = createAppLogger('auth:register')
 
 export async function POST(req: Request) {
   const ip = getClientIp(req)
@@ -65,7 +68,7 @@ export async function POST(req: Request) {
       await sendMail({ to: email, kind: 'login-code', data: { code, name: existing?.name ?? name } })
     }
   } catch (err) {
-    console.error('POST /api/auth/register failed', err)
+    log.error('POST /api/auth/register failed', { err })
     return NextResponse.json({ error: 'Internal server error' }, { status: HTTP_STATUS_INTERNAL_SERVER_ERROR })
   }
 
@@ -73,7 +76,7 @@ export async function POST(req: Request) {
   try {
     csrfToken = generateLoginCsrfToken(email)
   } catch (err) {
-    console.error('[auth] csrf token generation failed', err)
+    log.error('csrf token generation failed', { err })
   }
 
   return NextResponse.json({ ok: true, csrfToken })

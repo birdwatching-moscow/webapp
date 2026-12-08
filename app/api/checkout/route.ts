@@ -15,8 +15,11 @@ import {
   HTTP_STATUS_BAD_GATEWAY,
 } from '@/lib/constants'
 import type { Prisma } from '@/generated/prisma/client'
+import { createAppLogger } from '@/lib/appLogger'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import type { CheckoutErrorCode, WalkSnapshot, CreatedOrder, OrderLineItem } from '@/types/checkout'
+
+const log = createAppLogger('checkout')
 
 const MS_PER_MINUTE = 60 * 1000
 
@@ -244,7 +247,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     }
     return NextResponse.json({ orderId: order.id, confirmationUrl: paymentResult.confirmationUrl })
   } catch (error) {
-    console.error('[checkout] ЮKassa create payment failed', error)
+    log.error('ЮKassa create payment failed', { err: error })
     return NextResponse.json({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' }, { status: HTTP_STATUS_BAD_GATEWAY })
   }
 }

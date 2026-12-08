@@ -12,7 +12,10 @@ import {
   HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
 } from '@/lib/constants'
+import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+
+const log = createAppLogger('requests')
 
 const REQUEST_TYPE_LABEL: Record<string, string> = {
   EXPEDITION:    'Заявка на экспедицию',
@@ -74,17 +77,17 @@ export async function POST(req: Request): Promise<NextResponse> {
       to: ADMIN_EMAIL,
       kind: 'contact-request',
       data: { label, name: data.name, email: data.email, message: data.message ?? '' },
-    }).catch(err => console.error('contact-request mail failed', err))
+    }).catch(err => log.error('contact-request mail failed', { err }))
 
     sendMail({
       to: data.email,
       kind: 'contact-confirmation',
       data: { label, ...(expeditionTitle ? { expeditionTitle } : {}) },
-    }).catch(err => console.error('contact-confirmation mail failed', err))
+    }).catch(err => log.error('contact-confirmation mail failed', { err }))
 
     return NextResponse.json({ id: request.id }, { status: HTTP_STATUS_CREATED })
   } catch (err) {
-    console.error('POST /api/requests failed', err)
+    log.error('POST /api/requests failed', { err })
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: HTTP_STATUS_INTERNAL_SERVER_ERROR }

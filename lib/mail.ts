@@ -4,7 +4,7 @@ import {
   POSTBOX_DEFAULT_FROM_NAME,
 } from '@/lib/constants'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'login-code' | 'contact-request' | 'contact-confirmation'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert'
 
 interface MailTemplate {
   subject: string
@@ -235,6 +235,18 @@ function contactRequestTemplate(data: Record<string, string>): MailTemplate {
   }
 }
 
+function errorAlertTemplate(data: Record<string, string>): MailTemplate {
+  const { scope = 'unknown', msg = '', time = '', detail = '' } = data
+  const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const subject = `[${origin}] error in ${scope}: ${msg.slice(0, 60)}`
+  const lines = [`time:  ${time}`, `scope: ${scope}`, ``, msg, detail].filter(Boolean).join('\n')
+  return {
+    subject,
+    html: `<pre style="font-family:monospace;font-size:13px;white-space:pre-wrap;color:#333">${esc(lines)}</pre>`,
+    text: lines,
+  }
+}
+
 function contactConfirmationTemplate(data: Record<string, string>): MailTemplate {
   const label = data.label ?? ''
   const expeditionTitle = data.expeditionTitle ?? ''
@@ -264,11 +276,12 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'login-code':        return loginCodeTemplate(data)
     case 'contact-request':   return contactRequestTemplate(data)
     case 'contact-confirmation': return contactConfirmationTemplate(data)
+    case 'error-alert':       return errorAlertTemplate(data)
   }
 }
 
 export async function sendMail(args: {
-  to: string
+  to: string | string[]
   kind: MailKind
   data: Record<string, string>
 }): Promise<void> {
@@ -277,11 +290,12 @@ export async function sendMail(args: {
   const fromAddress = process.env.POSTBOX_FROM_ADDRESS || POSTBOX_DEFAULT_FROM_ADDRESS
   const fromName = process.env.POSTBOX_FROM_NAME || POSTBOX_DEFAULT_FROM_NAME
   const { subject, html, text } = buildTemplate(args.kind, args.data)
+  const toAddresses = Array.isArray(args.to) ? args.to : [args.to]
 
   try {
     await sesClient.send(new SendEmailCommand({
       FromEmailAddress: `"${fromName}" <${fromAddress}>`,
-      Destination: { ToAddresses: [args.to] },
+      Destination: { ToAddresses: toAddresses },
       Content: {
         Simple: {
           Subject: { Data: subject, Charset: 'UTF-8' },

@@ -1,3 +1,7 @@
+import { createAppLogger } from '@/lib/appLogger'
+
+const log = createAppLogger('security:monitoring')
+
 const ANOMALY_WINDOW_MS = 10 * 60 * 1000
 const ANOMALY_EMAIL_THRESHOLD = 5
 
@@ -21,8 +25,10 @@ export async function trackEmailRequestPerIp(ip: string, email: string): Promise
 
   entry.emails.add(email)
   if (entry.emails.size >= ANOMALY_EMAIL_THRESHOLD) {
-    console.warn(
-      `[security] anomaly: ip=${ip} requested codes for ${entry.emails.size} distinct emails in ${ANOMALY_WINDOW_MS / 60_000}min window`
-    )
+    log.warn('email-code anomaly detected', {
+      ip,
+      distinctEmails: entry.emails.size,
+      windowMinutes: ANOMALY_WINDOW_MS / 60_000,
+    })
   }
 }
