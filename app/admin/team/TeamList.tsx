@@ -3,9 +3,7 @@
 import { useState, useRef, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { reorderTeamMembers, deleteTeamMember } from './_actions'
-import { Modal } from '@/components/ui/modal/Modal'
-import { Button } from '@/components/ui/buttons/Button'
+import { reorderTeamMembers } from './_actions'
 import styles from './team.module.css'
 
 type Member = {
@@ -20,11 +18,8 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
   const [members, setMembers] = useState(initialMembers)
   const [draggingId, setDraggingId] = useState<number | null>(null)
   const [dropTargetId, setDropTargetId] = useState<number | null>(null)
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isSaving, startSaving] = useTransition()
-  const [isDeleting, startDeleting] = useTransition()
 
   const draggingIdRef = useRef<number | null>(null)
   const snapshotRef = useRef<Member[]>(initialMembers)
@@ -81,23 +76,6 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
     draggingIdRef.current = null
   }
 
-  function confirmDelete() {
-    const id = pendingDeleteId
-    setPendingDeleteId(null)
-    if (!id) return
-    setDeleteError(null)
-    startDeleting(async () => {
-      try {
-        await deleteTeamMember(id)
-        setMembers(prev => prev.filter(m => m.id !== id))
-      } catch (err) {
-        setDeleteError(err instanceof Error ? err.message : 'Ошибка при удалении')
-      }
-    })
-  }
-
-  const pendingDeleteMember = members.find(m => m.id === pendingDeleteId)
-
   if (members.length === 0) {
     return <p className={styles.empty}>Нет участников команды</p>
   }
@@ -105,7 +83,6 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
   return (
     <div>
       {saveError && <p className={styles.error}>{saveError}</p>}
-      {deleteError && <p className={styles.error}>{deleteError}</p>}
       {isSaving && <p className={styles.saving}>Сохранение порядка…</p>}
 
       <ul className={styles.list} role="list">
@@ -149,40 +126,10 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
               {m.name}
             </Link>
 
-            <div className={styles.rowActions}>
-              <button
-                onClick={() => { setDeleteError(null); setPendingDeleteId(m.id) }}
-                className={styles.dangerBtn}
-                aria-label={`Удалить ${m.name}`}
-              >
-                Удалить
-              </button>
-            </div>
           </li>
         ))}
       </ul>
 
-      <Modal
-        open={pendingDeleteId !== null}
-        onClose={() => setPendingDeleteId(null)}
-        title="Удалить участника?"
-        footer={
-          <div className={styles.modalFooter}>
-            <Button fullWidth variant="secondary" onClick={() => setPendingDeleteId(null)}>
-              Назад
-            </Button>
-            <Button fullWidth variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
-              {isDeleting ? '…' : 'Удалить'}
-            </Button>
-          </div>
-        }
-      >
-        <p className={styles.modalText}>
-          {pendingDeleteMember
-            ? `«${pendingDeleteMember.name}» будет удалён без возможности восстановления.`
-            : 'Участник будет удалён без возможности восстановления.'}
-        </p>
-      </Modal>
     </div>
   )
 }

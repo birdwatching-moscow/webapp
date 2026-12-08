@@ -1,0 +1,89 @@
+/* Page, tabs, filters and table come from ../walks/walks.module.css */
+
+.roleUSER {
+  background: color-mix(in srgb, var(--color-border) 50%, transparent);
+  color: var(--color-muted-foreground);
+}
+
+.roleADMIN {
+  background: #e3ecfd;
+  color: #1a4fb0;
+}
+
+.roleSUPERADMIN {
+  background: #f0ebfd;
+  color: #5b2fb0;
+}
+
+.statusBlocked {
+  background: color-mix(in srgb, var(--color-error) 10%, transparent);
+  color: var(--color-error);
+}
+
+/* Long addresses wrap so the date and actions columns keep their room */
+.emailCell {
+  width: 220px;
+  overflow-wrap: anywhere;
+}
+
+/* Actions cell */
+
+.actionsCell {
+  width: 1px;
+  white-space: nowrap;
+}
+
+.actionsGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-foreground);
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s;
+}
+
+.ghostBtn:hover {
+  border-color: var(--color-foreground);
+}
+
+/* Block/unblock swap labels — reserve the longer one so both buttons match */
+.blockToggle {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.blockToggle::after {
+  content: 'Разблокировать';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.dangerBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.15s;
+}
+
+.dangerBtn:hover {
+  opacity: 0.65;
+}
