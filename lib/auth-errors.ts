@@ -3,7 +3,8 @@ export const AUTH_ERRORS = {
   generic:        'Не удалось выполнить действие. Попробуйте ещё раз.',
 
   wrongCredentials: 'Неверный email или пароль.',
-  accountBlocked: 'Доступ к аккаунту ограничен. Напишите на birdwatching@mail.ru.',
+  accountBlocked:        'Доступ к аккаунту ограничен. Напишите на birdwatching@mail.ru.',
+  registrationBlocked:  'Вы не можете зарегистрироваться. Обратитесь к администратору.',
   invalidCode:      'Неверный код. Проверьте его и попробуйте ещё раз.',
   expiredCode:      'Срок действия кода истёк. Отправьте новый код.',
   invalidChallenge: 'Сессия истекла. Начните вход заново.',

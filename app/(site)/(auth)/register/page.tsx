@@ -70,6 +70,8 @@ export default function RegisterPage() {
           { error?: string; retryAfterSeconds?: number; issues?: Partial<Record<'name' | 'email', string[]>> } | null
         if (res.status === HTTP_STATUS_TOO_MANY_REQUESTS) {
           setEmailError(tooManyAttemptsMessage(retryAfterSeconds(res, data)))
+        } else if (data?.error === 'registration_blocked') {
+          setError(AUTH_ERRORS.registrationBlocked)
         } else if (data?.issues) {
           setNameError(data.issues.name?.join(', ') ?? '')
           setEmailError(data.issues.email?.join(', ') ?? '')

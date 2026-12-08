@@ -145,11 +145,19 @@ describe('POST /api/auth/register — email already registered', () => {
     expect(await existingRes.json()).toEqual(await newRes.json())
   })
 
-  it('blocked USER: sends nothing, same response (like /login)', async () => {
+  it('blocked USER: 403 registration_blocked, sends nothing', async () => {
     const res = await registerExisting({ ...EXISTING_USER, blockedAt: new Date() })
-    expect(res.status).toBe(200)
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'registration_blocked' })
     expect(prismaMock.loginCode.create).not.toHaveBeenCalled()
     expect(sendMailMock).not.toHaveBeenCalled()
+  })
+
+  it('soft-deleted accounts are ignored, so the email can register again', async () => {
+    await POST(makeReq({ email: EXISTING_USER.email, name: 'Иван' }))
+    expect(prismaMock.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ deletedAt: null }) })
+    )
   })
 
   it('ADMIN: sends nothing (admins sign in with a password on /login)', async () => {

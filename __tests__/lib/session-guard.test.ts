@@ -97,17 +97,33 @@ describe('validateAdminToken — tokens issued before the migration (no claim)',
   })
 })
 
-describe('validateAdminToken — USER sessions are not checked', () => {
-  it('USER token → returned as is, no DB query', async () => {
-    const token: JWT = { id: 'user-1', role: 'USER' }
-    expect(await validateAdminToken(token)).toEqual(token)
-    expect(prismaMock.user.findUnique).not.toHaveBeenCalled()
+describe('validateAdminToken — USER sessions are checked too', () => {
+  const USER_TOKEN: JWT = { id: 'user-1', role: 'USER', sessionVersion: 0 }
+  const USER_ROW = { sessionVersion: 0, blockedAt: null, deletedAt: null, role: 'USER' as const }
+
+  it('active USER → returned as is', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(USER_ROW)
+    expect(await validateAdminToken(USER_TOKEN)).toEqual(USER_TOKEN)
   })
 
-  it('USER token while the DB is down → still returned (no query at all)', async () => {
+  it('soft-deleted USER → null', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ ...USER_ROW, deletedAt: new Date(), sessionVersion: 1 })
+    expect(await validateAdminToken(USER_TOKEN)).toBeNull()
+  })
+
+  it('blocked USER → null', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ ...USER_ROW, blockedAt: new Date(), sessionVersion: 1 })
+    expect(await validateAdminToken(USER_TOKEN)).toBeNull()
+  })
+
+  it('USER promoted to ADMIN → null (must sign in with the admin password)', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ ...USER_ROW, role: 'ADMIN' })
+    expect(await validateAdminToken(USER_TOKEN)).toBeNull()
+  })
+
+  it('USER token while the DB is down → null (fail closed)', async () => {
     prismaMock.user.findUnique.mockRejectedValue(new Error('db down'))
-    const token: JWT = { id: 'user-1', role: 'USER' }
-    expect(await validateAdminToken(token)).toEqual(token)
+    expect(await validateAdminToken(USER_TOKEN)).toBeNull()
   })
 })
 

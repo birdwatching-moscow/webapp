@@ -6,7 +6,7 @@ import { validateRequest } from '@/lib/api/validate'
 import { generateLoginCode, hashLoginCode } from '@/lib/login-code'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { checkRateLimit, checkEmailCodeRateLimit } from '@/lib/rateLimit'
-import { LOGIN_CODE_TTL_MS, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
+import { LOGIN_CODE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
 import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
 
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     if (existing && existing.role !== 'USER') {
       // Admins sign in with a password on /login — silent no-op, same 200 response.
     } else if (existing?.blockedAt) {
-      // Same as /login: a blocked account gets no code.
+      return NextResponse.json({ error: 'registration_blocked' }, { status: HTTP_STATUS_FORBIDDEN })
     } else {
       // New email → registration code. Existing USER → a login code; the
       // stored name is kept (verify-registration-code won't overwrite it).
