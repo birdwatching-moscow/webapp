@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MAX_REQUEST_NAME, MAX_REQUEST_MESSAGE } from '@/lib/validation/requests'
+import { MAX_EMAIL } from '@/lib/constants'
 
 vi.mock('@/lib/api/requests', () => ({ submitContactRequest: vi.fn() }))
 // The modal prefills name/email from the session; these tests cover a signed-out visitor.
@@ -68,6 +69,43 @@ describe('ContactModal — over-limit field errors', () => {
     render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
     expect(nameInput()).not.toHaveAttribute('maxlength')
     expect(messageInput()).not.toHaveAttribute('maxlength')
+    expect(screen.getByPlaceholderText('Email')).not.toHaveAttribute('maxlength')
+  })
+
+  describe('email', () => {
+    const EMAIL_TOO_LONG = 'Максимум 254 символа'
+    const emailInput = () => screen.getByPlaceholderText('Email')
+    // Well-formed, so only the length rule can reject it
+    const emailOfLength = (length: number) => `${'a'.repeat(length - '@example.ru'.length)}@example.ru`
+
+    it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+      '%s form: an email over the limit shows the error and keeps the text',
+      (type) => {
+        render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
+        const tooLong = emailOfLength(MAX_EMAIL + 1)
+        fireEvent.change(emailInput(), { target: { value: tooLong } })
+        expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+        expect(emailInput()).toHaveValue(tooLong)
+      },
+    )
+
+    it('the error disappears once the email is trimmed back to the limit', () => {
+      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
+      expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL) } })
+      expect(screen.queryByText(EMAIL_TOO_LONG)).toBeNull()
+    })
+
+    it('over-limit email blocks submit and shows the error', () => {
+      vi.mocked(submitContactRequest).mockClear()
+      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      fillValidExceptName('Анна')
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
+      fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
+      expect(submitContactRequest).not.toHaveBeenCalled()
+      expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+    })
   })
 
   it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
