@@ -59,7 +59,8 @@ export const REGISTERED_PARAM = 'registered'
 
 // Routes that require a session — extend as new protected pages land
 export const LOGIN_PATH = '/login'
-export const PROTECTED_PATH_PREFIXES = ['/profile', '/tickets'] as const
+export const ADMIN_PATH_PREFIX = '/admin'
+export const PROTECTED_PATH_PREFIXES = ['/profile', '/tickets', ADMIN_PATH_PREFIX] as const
 // Pages a signed-in visitor has no business seeing
 export const AUTH_PAGE_PATHS = ['/login', '/register'] as const
 

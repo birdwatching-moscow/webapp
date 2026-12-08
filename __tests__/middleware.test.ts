@@ -75,14 +75,10 @@ describe('middleware admin route protection', () => {
     expect(location).not.toContain('/admin')
   })
 
-  it('redirects ADMIN from /admin/users to /admin/walks?error=superadmin_required', async () => {
+  it('passes ADMIN through to /admin/users', async () => {
     const req = makeReq('/admin/users', ADMIN)
     const res = await (middleware as unknown as (r: FakeReq) => Promise<Response>)(req)
-    expect(res.status).toBeGreaterThanOrEqual(300)
-    expect(res.status).toBeLessThan(400)
-    const location = res.headers.get('location') ?? ''
-    expect(location).toContain('/admin/walks')
-    expect(location).toContain('error=superadmin_required')
+    expect(res.status).toBeLessThan(300)
   })
 
   it('passes ADMIN through to /admin/walks', async () => {

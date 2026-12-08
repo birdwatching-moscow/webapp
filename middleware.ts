@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { safeRedirect } from '@/utils/safeRedirect'
-import { AUTH_PAGE_PATHS, CALLBACK_URL_PARAM, LOGIN_PATH, PROTECTED_PATH_PREFIXES, RETURN_URL_PARAM } from '@/lib/constants'
+import { isAdmin } from '@/lib/auth/permissions'
+import { ROUTES } from '@/utils/routes'
+import { ADMIN_PATH_PREFIX, AUTH_PAGE_PATHS, CALLBACK_URL_PARAM, LOGIN_PATH, PROTECTED_PATH_PREFIXES, RETURN_URL_PARAM } from '@/lib/constants'
 
 export default auth((req) => {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
@@ -23,23 +25,18 @@ export default auth((req) => {
   const { pathname } = req.nextUrl
   const session = req.auth
   const isLoggedIn = Boolean(session)
-  const role = session?.user?.role
 
-  // Admin route protection — handled by app/admin/layout.tsx (notFound for non-admins)
-  // Only the SUPERADMIN-only sub-route is enforced here to give a cleaner redirect
-  if (pathname.startsWith('/admin/users') && isLoggedIn && role === 'ADMIN') {
-    return NextResponse.redirect(new URL('/admin/walks?error=superadmin_required', req.url))
-  }
+  const isUnder = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`)
 
-  const isProtected = PROTECTED_PATH_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  )
-
-  if (isProtected && !isLoggedIn) {
+  if (!isLoggedIn && PROTECTED_PATH_PREFIXES.some(isUnder)) {
     const loginUrl = req.nextUrl.clone()
     loginUrl.pathname = LOGIN_PATH
     loginUrl.searchParams.set(RETURN_URL_PARAM, pathname)
     return NextResponse.redirect(loginUrl)
+  }
+
+  if (session && !isAdmin(session.user.role) && isUnder(ADMIN_PATH_PREFIX)) {
+    return NextResponse.redirect(new URL(ROUTES.home, req.url))
   }
 
   if (isLoggedIn && (AUTH_PAGE_PATHS as readonly string[]).includes(pathname)) {
