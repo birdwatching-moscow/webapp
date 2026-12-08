@@ -45,14 +45,35 @@ export async function applyPaymentResult(input: ApplyPaymentResultInput): Promis
 // Runs after the transaction has committed — the DB lock is already released,
 // so a slow or failing mail dispatch never extends it.
 async function sendOrderPaidMail(orderId: string, userId: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+  const [user, items] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+    prisma.orderItem.findMany({
+      where: { orderId },
+      select: { quantity: true, walk: { select: { title: true, startsAt: true, location: true } } },
+    }),
+  ])
 
   if (!user) {
     console.error('[mail] order-paid: user not found for userId', userId)
     return
   }
 
-  await sendMail({ kind: 'order-paid', to: user.email, data: { orderId } })
+  const totalTickets = items.reduce((sum, item) => sum + item.quantity, 0)
+  const data: Record<string, string> = { orderId, ticketCount: String(totalTickets) }
+
+  const walks = items.map(item => item.walk)
+  const uniqueTitles = [...new Set(walks.map(w => w.title))]
+  if (uniqueTitles.length === 1 && walks[0]) {
+    const walk = walks[0]
+    const dateFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })
+    const timeFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
+    data.eventTitle = walk.title
+    data.eventDate = dateFormatter.format(walk.startsAt)
+    data.eventTime = timeFormatter.format(walk.startsAt)
+    data.location = walk.location
+  }
+
+  await sendMail({ kind: 'order-paid', to: user.email, data })
 }
 
 async function findOrder(

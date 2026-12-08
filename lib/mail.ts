@@ -4,7 +4,7 @@ import {
   POSTBOX_DEFAULT_FROM_NAME,
 } from '@/lib/constants'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'login-code' | 'already-registered' | 'contact-request'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'login-code' | 'contact-request' | 'contact-confirmation'
 
 interface MailTemplate {
   subject: string
@@ -21,110 +21,249 @@ const sesClient = new SESv2Client({
   },
 })
 
+// ── Shared primitives ──────────────────────────────────────────────────────
+
+function appUrl(): string {
+  return (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+}
+
+const BM_ICON = `<table cellpadding="0" cellspacing="0" role="presentation"><tr>
+  <td style="vertical-align: middle; padding-right: 10px;">
+    <svg width="28" height="28" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M45.8429 11.6128C51.4829 11.6128 56.2176 12.7605 60.0464 15.0556C63.8755 17.3513 66.761 20.3246 68.6962 23.973C70.631 27.5802 71.5962 31.3955 71.5962 35.4125C71.5958 40.2894 70.3807 44.4691 67.9523 47.9529C66.3858 50.2386 64.4502 52.0392 62.1573 53.3724C65.92 54.9172 68.9412 57.2122 71.2243 60.2531C74.2711 64.2705 75.7979 68.9646 75.7979 74.3348C75.7978 79.5408 74.7464 84.0727 72.6466 87.926C70.5882 91.7783 67.5622 94.7912 63.5697 96.9635C59.6176 99.0949 54.8198 100.161 49.1802 100.161H10.8871V11.6128H45.8429ZM126.649 149.578L158.705 82.9823H170.501V171.471H158.273V110.9L129.554 171.531H123.689L94.9049 110.9V171.531H82.7419V82.9823H94.4123L126.649 149.578ZM23.9798 87.926H47.2C50.1232 87.926 52.7399 87.3715 55.0456 86.2647C57.3914 85.1583 59.2216 83.5791 60.539 81.5307C61.8975 79.4404 62.5793 76.9586 62.5795 74.0896C62.5795 71.4252 61.9841 69.0251 60.7903 66.8936C59.6374 64.7209 57.9474 63.0192 55.7241 61.7894C53.542 60.5187 50.9684 59.8828 48.0041 59.8828H23.9798V87.926ZM23.9798 47.7678H45.657C48.0448 47.7678 50.1864 47.2993 52.0802 46.3566C54.0153 45.3727 55.5372 43.9769 56.6488 42.1731C57.8016 40.3284 58.3778 38.1152 58.3778 35.5326C58.3776 32.0895 57.2254 29.2591 54.9199 27.0456C52.6144 24.8331 49.5262 23.7278 45.657 23.7278H23.9798V47.7678Z" fill="#26241f"/>
+    </svg>
+  </td>
+  <td style="vertical-align: middle;">
+    <span style="font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 15px; color: #26241f; white-space: nowrap; letter-spacing: -0.01em;">Birdwatching Moscow</span>
+  </td>
+</tr></table>`
+
+/** Full HTML email document. Rows are table rows inserted between the logo and footer. */
+function emailHtml(rows: string[]): string {
+  const url = appUrl()
+  return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600&family=Manrope:wght@500;600&display=swap');
+    body { margin: 0; padding: 0; background-color: #fffff8; }
+    table { border-collapse: collapse; }
+    @media (max-width: 600px) { .outer { padding: 24px 16px !important; } }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #fffff8;">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #fffff8;">
+    <tr>
+      <td class="outer" align="center" style="padding: 48px 24px;">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px;">
+          <tr><td style="padding-bottom: 40px; border-bottom: 1px solid #d6d5c4;">${BM_ICON}</td></tr>
+          ${rows.join('')}
+          <tr>
+            <td style="padding-top: 32px; padding-bottom: 48px; border-top: 1px solid #d6d5c4;">
+              <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 13px; color: #806870;">
+                &copy; Birdwatching Moscow &nbsp;&middot;&nbsp;
+                <a href="${url}" style="color: #806870; text-decoration: underline;">birdwatching.moscow</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+}
+
+/** Montserrat 40px heading + Manrope 600 20px muted subtitle. */
+function rowHero(heading: string, subtitle: string): string {
+  return `
+          <tr><td style="padding-top: 64px; padding-bottom: 16px;">
+            <h1 style="margin: 0; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 40px; line-height: 44px; color: #26241f;">${heading}</h1>
+          </td></tr>
+          <tr><td>
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 600; font-size: 20px; line-height: 24px; color: #806870;">${subtitle}</p>
+          </td></tr>`
+}
+
+/** Montserrat 24px section title + Manrope 500 16px body below it. */
+function rowSection(heading: string, body: string): string {
+  return `
+          <tr><td style="padding-top: 64px;">
+            <p style="margin: 0 0 8px; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 24px; line-height: 32px; color: #26241f;">${heading}</p>
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #26241f;">${body}</p>
+          </td></tr>`
+}
+
+/** Manrope 500 16px body text. */
+function rowBody(html: string, topPadding = 64): string {
+  return `
+          <tr><td style="padding-top: ${topPadding}px;">
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #26241f;">${html}</p>
+          </td></tr>`
+}
+
+/** Full-width blue CTA button. */
+function rowButton(href: string, label: string, topPadding = 64): string {
+  return `
+          <tr><td style="padding-top: ${topPadding}px; padding-bottom: 32px;">
+            <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+              <td style="border-radius: 12px; background-color: #3f4fa6;">
+                <a href="${href}" style="display: block; padding: 20px 48px; font-family: 'Manrope', Arial, sans-serif; font-weight: 600; font-size: 18px; line-height: 24px; color: #ffffff; text-decoration: none; border-radius: 12px; text-align: center;">${label}</a>
+              </td>
+            </tr></table>
+          </td></tr>`
+}
+
+/** Escape user-supplied strings before inserting into HTML. */
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/** Manrope 500 14px muted small-print text. */
+function rowNote(html: string, topPadding = 24, bottomPadding = 32): string {
+  return `
+          <tr><td style="padding-top: ${topPadding}px; padding-bottom: ${bottomPadding}px;">
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 14px; line-height: 20px; color: #806870;">${html}</p>
+          </td></tr>`
+}
+
+// ── Templates ──────────────────────────────────────────────────────────────
+
 function welcomeTemplate(data: Record<string, string>): MailTemplate {
   const name = data.name ?? ''
+  const url = appUrl()
   return {
     subject: 'Добро пожаловать в Birdwatching Moscow!',
-    html: `
-      <div>
-        <h1>Добро пожаловать, ${name}!</h1>
-        <p>Спасибо, что зарегистрировались на «Birdwatching Moscow». Теперь вы можете
-        записываться на орнитологические прогулки и экспедиции.</p>
-      </div>
-    `,
-    text: `Добро пожаловать, ${name}!\n\nСпасибо, что зарегистрировались на «Birdwatching Moscow». Теперь вы можете записываться на орнитологические прогулки и экспедиции.`,
+    html: emailHtml([
+      rowHero(`Добро пожаловать, ${esc(name)}!`, 'Рады видеть вас!'),
+      rowSection('Прогулки и экспедиции', 'Записывайтесь на орнитологические прогулки и экспедиции по наблюдению за птицами в Москве и Подмосковье. Мероприятия проходят круглый год.'),
+      rowButton(`${url}/walks`, 'Смотреть прогулки'),
+    ]),
+    text: `Добро пожаловать, ${name}!\n\nРады видеть вас в сообществе любителей птиц.\n\nЗаписывайтесь на орнитологические прогулки и экспедиции по наблюдению за птицами в Москве и Подмосковье. Мероприятия проходят круглый год.\n\nСмотреть прогулки: ${url}/walks`,
   }
 }
 
 function passwordResetTemplate(data: Record<string, string>): MailTemplate {
   const link = data.link ?? ''
   return {
-    subject: 'Сброс пароля',
-    html: `
-      <div>
-        <h1>Сброс пароля</h1>
-        <p>Вы запросили сброс пароля. Перейдите по ссылке ниже, чтобы задать новый пароль:</p>
-        <p><a href="${link}">${link}</a></p>
-        <p>Если вы не запрашивали сброс пароля, просто игнорируйте это письмо.</p>
-      </div>
-    `,
+    subject: 'Сброс пароля — Birdwatching Moscow',
+    html: emailHtml([
+      rowHero('Сброс пароля', 'Пришла заявка на смену пароля'),
+      rowBody('Перейдите по ссылке ниже, чтобы задать новый пароль. Ссылка действует 1 час.'),
+      rowButton(link, 'Задать новый пароль', 32),
+      rowNote('Если вы не запрашивали сброс пароля — просто проигнорируйте это письмо.'),
+    ]),
     text: `Вы запросили сброс пароля. Перейдите по ссылке, чтобы задать новый пароль: ${link}\n\nЕсли вы не запрашивали сброс пароля, просто игнорируйте это письмо.`,
   }
 }
 
+function ticketPlural(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 14) return 'билетов'
+  const r = n % 10
+  if (r === 1) return 'билет'
+  if (r >= 2 && r <= 4) return 'билета'
+  return 'билетов'
+}
+
 function orderPaidTemplate(data: Record<string, string>): MailTemplate {
   const orderId = data.orderId ?? ''
+  const eventTitle = data.eventTitle ?? ''
+  const eventDate = data.eventDate ?? ''
+  const eventTime = data.eventTime ?? ''
+  const location = data.location ?? ''
+  const ticketCount = parseInt(data.ticketCount ?? '1', 10)
+  const url = appUrl()
+
+  const subject = eventTitle
+    ? `Ваши билеты — «${eventTitle}»`
+    : 'Заказ оплачен — ваши билеты готовы'
+
+  const dateTimeLine = [eventDate, eventTime].filter(Boolean).join(', ')
+
+  const detailsRow = eventTitle
+    ? `<tr><td style="padding-top: 64px;">
+            <p style="margin: 0 0 8px; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 24px; line-height: 32px; color: #26241f;">${esc(eventTitle)}</p>
+            ${dateTimeLine ? `<p style="margin: 0 0 4px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(dateTimeLine)}</p>` : ''}
+            ${location ? `<p style="margin: 0 0 16px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(location)}</p>` : ''}
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; color: #26241f;">${ticketCount} ${ticketPlural(ticketCount)}</p>
+          </td></tr>`
+    : rowBody(`Вы приобрели ${ticketCount} ${ticketPlural(ticketCount)}. Билеты доступны в личном кабинете.`)
+
   return {
-    subject: 'Заказ оплачен — ваши билеты готовы',
-    html: `
-      <div>
-        <h1>Заказ оплачен</h1>
-        <p>Ваш заказ ${orderId} успешно оплачен. Билеты уже доступны в личном кабинете и почте.</p>
-      </div>
-    `,
-    text: `Ваш заказ ${orderId} успешно оплачен. Билеты уже доступны в личном кабинете и почте.`,
+    subject,
+    html: emailHtml([
+      rowHero('Заказ оплачен', esc(eventTitle) || 'Ваши билеты готовы'),
+      detailsRow,
+      rowButton(`${url}/tickets`, 'Смотреть билеты'),
+      rowNote(`Заказ: ${orderId}`, 0, 8),
+    ]),
+    text: eventTitle
+      ? `Ваш заказ оплачен.\n\n${eventTitle}${dateTimeLine ? `\n${dateTimeLine}` : ''}${location ? `\n${location}` : ''}\n${ticketCount} ${ticketPlural(ticketCount)}\n\nСмотреть билеты: ${url}/tickets`
+      : `Ваш заказ ${orderId} оплачен. Вы приобрели ${ticketCount} ${ticketPlural(ticketCount)}.\n\nСмотреть билеты: ${url}/tickets`,
   }
 }
 
 function loginCodeTemplate(data: Record<string, string>): MailTemplate {
   const code = data.code ?? ''
+  const codeRow = `
+          <tr><td style="padding-top: 64px; padding-bottom: 8px;">
+            <p style="margin: 0; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 56px; line-height: 1; letter-spacing: 0.15em; color: #26241f;">${code}</p>
+          </td></tr>`
   return {
-    subject: 'Ваш код входа',
-    html: `
-      <div>
-        <h1>Код для входа</h1>
-        <p>Введите этот код на странице входа:</p>
-        <p>${code}</p>
-        <p>Код действует 5 минут.</p>
-        <p>Если вы не запрашивали код, просто игнорируйте это письмо.</p>
-      </div>
-    `,
+    subject: `Код для входа: ${code}`,
+    html: emailHtml([
+      rowHero('Код для входа', 'Введите этот код на странице входа'),
+      codeRow,
+      rowNote('Код действует 5 минут. Если вы не запрашивали код — просто проигнорируйте это письмо.', 0),
+    ]),
     text: `Код для входа: ${code}\n\nКод действует 5 минут.\n\nЕсли вы не запрашивали код, просто игнорируйте это письмо.`,
-  }
-}
-
-function alreadyRegisteredTemplate(data: Record<string, string>): MailTemplate {
-  const loginUrl = data.loginUrl ?? '/login'
-  return {
-    subject: 'Вы уже зарегистрированы на Birdwatching Moscow',
-    html: `
-      <div>
-        <h1>Вы уже зарегистрированы</h1>
-        <p>Кто-то попытался зарегистрироваться с вашим адресом электронной почты на сайте Birdwatching Moscow.</p>
-        <p>Если это были вы — просто войдите в аккаунт по ссылке ниже:</p>
-        <p><a href="${loginUrl}">${loginUrl}</a></p>
-        <p>Если вы не делали этого запроса, проигнорируйте письмо.</p>
-      </div>
-    `,
-    text: `Кто-то попытался зарегистрироваться с вашим адресом на сайте Birdwatching Moscow.\n\nЕсли это были вы — войдите по ссылке: ${loginUrl}\n\nЕсли нет — просто проигнорируйте это письмо.`,
   }
 }
 
 function contactRequestTemplate(data: Record<string, string>): MailTemplate {
   const { label, name, email, message } = data
-  const subject = `${name} — ${label}`
-  const text = `Имя: ${name}\nПочта: ${email}\nКомментарий: ${message}`
   return {
-    subject,
-    html: `<p><b>Имя:</b> ${name}</p><p><b>Почта:</b> ${email}</p><p><b>Комментарий:</b> ${message}</p>`,
-    text,
+    subject: `${name} — ${label}`,
+    html: `<p><b>Имя:</b> ${esc(name)}</p><p><b>Почта:</b> ${esc(email)}</p><p><b>Комментарий:</b> ${esc(message)}</p>`,
+    text: `Имя: ${name}\nПочта: ${email}\nКомментарий: ${message}`,
   }
 }
 
+function contactConfirmationTemplate(data: Record<string, string>): MailTemplate {
+  const label = data.label ?? ''
+  const expeditionTitle = data.expeditionTitle ?? ''
+
+  const subject = expeditionTitle
+    ? `Ваша заявка принята — «${expeditionTitle}»`
+    : `Ваша заявка принята — ${label}`
+
+  return {
+    subject,
+    html: emailHtml([
+      rowHero('Ваша заявка принята', esc(expeditionTitle || label)),
+      rowBody('Мы свяжемся с вами по этой почте в течение 24 часов.'),
+      rowNote('Если мы не связались — напишите нам: <a href="mailto:birdwatching@mail.ru" style="color: #806870; text-decoration: underline;">birdwatching@mail.ru</a>', 8),
+    ]),
+    text: `Ваша заявка принята.\n\n${expeditionTitle || label}\n\nМы свяжемся с вами по этой почте в течение 24 часов.\n\nЕсли мы не связались — напишите нам: birdwatching@mail.ru`,
+  }
+}
+
+// ── Dispatch ───────────────────────────────────────────────────────────────
+
 function buildTemplate(kind: MailKind, data: Record<string, string>): MailTemplate {
   switch (kind) {
-    case 'welcome':
-      return welcomeTemplate(data)
-    case 'password-reset':
-      return passwordResetTemplate(data)
-    case 'order-paid':
-      return orderPaidTemplate(data)
-    case 'login-code':
-      return loginCodeTemplate(data)
-    case 'already-registered':
-      return alreadyRegisteredTemplate(data)
-    case 'contact-request':
-      return contactRequestTemplate(data)
+    case 'welcome':           return welcomeTemplate(data)
+    case 'password-reset':    return passwordResetTemplate(data)
+    case 'order-paid':        return orderPaidTemplate(data)
+    case 'login-code':        return loginCodeTemplate(data)
+    case 'contact-request':   return contactRequestTemplate(data)
+    case 'contact-confirmation': return contactConfirmationTemplate(data)
   }
 }
 

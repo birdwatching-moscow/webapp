@@ -52,7 +52,7 @@ describe('sendMail — welcome', () => {
 })
 
 describe('sendMail — password-reset', () => {
-  it('calls sesClient.send with subject "Сброс пароля" and html containing link', async () => {
+  it('calls sesClient.send with subject "Сброс пароля — Birdwatching Moscow" and html containing link', async () => {
     await sendMail({
       to: 'user@example.com',
       kind: 'password-reset',
@@ -61,7 +61,7 @@ describe('sendMail — password-reset', () => {
 
     expect(sesClientSendSpy).toHaveBeenCalledTimes(1)
     const input = sesClientSendSpy.mock.calls[0][0] as SesInput
-    expect(input.Content.Simple.Subject.Data).toBe('Сброс пароля')
+    expect(input.Content.Simple.Subject.Data).toBe('Сброс пароля — Birdwatching Moscow')
     expect(input.Content.Simple.Body.Html.Data).toContain('https://birdwatching-moscow.ru/reset-password/abc123')
   })
 })

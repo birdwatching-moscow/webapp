@@ -43,14 +43,17 @@ export async function POST(req: Request): Promise<NextResponse> {
   const data = validation.data
 
   try {
+    let expeditionTitle: string | undefined
+
     if (data.type === RequestType.EXPEDITION && data.expeditionId) {
       const expedition = await prisma.expedition.findUnique({
         where: { id: data.expeditionId },
-        select: { id: true, status: true },
+        select: { id: true, status: true, title: true },
       })
       if (!expedition || expedition.status !== EventStatus.ACTIVE) {
         return NextResponse.json({ error: 'Expedition not found' }, { status: HTTP_STATUS_NOT_FOUND })
       }
+      expeditionTitle = expedition.title
     }
 
     const isWaitlist = data.type === RequestType.EXPEDITION && 'isWaitlist' in data && data.isWaitlist === true
@@ -65,16 +68,19 @@ export async function POST(req: Request): Promise<NextResponse> {
       },
     })
 
+    const label = REQUEST_TYPE_LABEL[data.type] ?? data.type
+
     sendMail({
       to: ADMIN_EMAIL,
       kind: 'contact-request',
-      data: {
-        label:   REQUEST_TYPE_LABEL[data.type] ?? data.type,
-        name:    data.name,
-        email:   data.email,
-        message: data.message ?? '',
-      },
+      data: { label, name: data.name, email: data.email, message: data.message ?? '' },
     }).catch(err => console.error('contact-request mail failed', err))
+
+    sendMail({
+      to: data.email,
+      kind: 'contact-confirmation',
+      data: { label, ...(expeditionTitle ? { expeditionTitle } : {}) },
+    }).catch(err => console.error('contact-confirmation mail failed', err))
 
     return NextResponse.json({ id: request.id }, { status: HTTP_STATUS_CREATED })
   } catch (err) {

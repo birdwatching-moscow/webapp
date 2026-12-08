@@ -152,13 +152,11 @@ describe('POST /api/auth/register — email already registered', () => {
     expect(sendMailMock).not.toHaveBeenCalled()
   })
 
-  it('ADMIN: keeps the already-registered email pointing to /login (admins sign in with a password)', async () => {
+  it('ADMIN: sends nothing (admins sign in with a password on /login)', async () => {
     const res = await registerExisting({ ...EXISTING_USER, role: 'ADMIN' })
     expect(res.status).toBe(200)
     expect(prismaMock.loginCode.create).not.toHaveBeenCalled()
-    expect(sendMailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'already-registered', to: EXISTING_USER.email })
-    )
+    expect(sendMailMock).not.toHaveBeenCalled()
   })
 })
 
