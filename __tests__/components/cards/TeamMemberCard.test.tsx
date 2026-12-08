@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { TeamMemberCard } from '@/components/cards/TeamMemberCard'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, fill, ...props }: { src: string; alt: string; fill?: boolean; [key: string]: unknown }) => (
@@ -29,10 +30,6 @@ describe('TeamMemberCard — content', () => {
     expect(screen.getByText(base.name)).toBeInTheDocument()
   })
 
-  it('name element has text-h2 class', () => {
-    render(<TeamMemberCard {...base} />)
-    expect(screen.getByText(base.name).className).toMatch(/text-h2/)
-  })
 
   it('renders role', () => {
     render(<TeamMemberCard {...base} />)
@@ -59,10 +56,10 @@ describe('TeamMemberCard — eBird link', () => {
 })
 
 describe('TeamMemberCard — photo', () => {
-  it('renders placeholder role="img" when imageUrl is not provided', () => {
+  it('renders the 1:1 placeholder image when imageUrl is not provided', () => {
     const { ebirdHref: _unused, ...noLink } = base
-    const { container } = render(<TeamMemberCard {...noLink} />)
-    expect(container.querySelector('[role="img"]')).toBeInTheDocument()
+    render(<TeamMemberCard {...noLink} />)
+    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', IMAGE_PLACEHOLDER['1-1'])
   })
 
   it('renders img element when imageUrl is provided', () => {

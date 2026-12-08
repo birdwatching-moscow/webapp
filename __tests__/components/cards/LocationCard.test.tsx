@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { LocationCard } from '@/components/cards/LocationCard'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, fill, ...props }: { src: string; alt: string; fill?: boolean; [key: string]: unknown }) => (
@@ -48,9 +49,9 @@ describe('LocationCard — content', () => {
 })
 
 describe('LocationCard — image', () => {
-  it('renders placeholder role="img" when imageUrl is not provided', () => {
-    const { container } = render(<LocationCard {...base} />)
-    expect(container.querySelector('[role="img"]')).toBeInTheDocument()
+  it('renders the 16:9 placeholder image when imageUrl is not provided', () => {
+    render(<LocationCard {...base} />)
+    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', IMAGE_PLACEHOLDER['16-9'])
   })
 
   it('renders img element when imageUrl is provided', () => {

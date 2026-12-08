@@ -3,6 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MAX_REQUEST_NAME, MAX_REQUEST_MESSAGE } from '@/lib/validation/requests'
 
 vi.mock('@/lib/api/requests', () => ({ submitContactRequest: vi.fn() }))
+// The modal prefills name/email from the session; these tests cover a signed-out visitor.
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }))
 
 import { ContactModal } from '@/components/ContactModal/ContactModal'
 import { submitContactRequest } from '@/lib/api/requests'

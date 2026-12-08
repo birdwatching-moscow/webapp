@@ -34,11 +34,11 @@ afterEach(() => {
 })
 
 describe('sendMail — login-code', () => {
-  it('calls sesClient.send with subject "Ваш код входа"', async () => {
+  it('calls sesClient.send with the code in the subject', async () => {
     await sendMail({ to: 'user@example.com', kind: 'login-code', data: { code: 'ABCD2F' } })
     expect(sesClientSendSpy).toHaveBeenCalledTimes(1)
     const input = sesClientSendSpy.mock.calls[0][0] as SesInput
-    expect(input.Content.Simple.Subject.Data).toBe('Ваш код входа')
+    expect(input.Content.Simple.Subject.Data).toBe('Код для входа: ABCD2F')
   })
 
   it('html contains the code verbatim', async () => {
