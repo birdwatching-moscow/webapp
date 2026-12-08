@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MAX_REQUEST_NAME, MAX_REQUEST_MESSAGE } from '@/lib/validation/requests'
+import { MAX_EMAIL } from '@/lib/constants'
 
 vi.mock('@/lib/api/requests', () => ({ submitContactRequest: vi.fn() }))
 // The modal prefills name/email from the session; these tests cover a signed-out visitor.
@@ -44,10 +45,120 @@ describe('ContactModal — no character counters', () => {
     },
   )
 
-  it('fields still cap input length', () => {
+})
+
+describe('ContactModal — over-limit field errors', () => {
+  const NAME_TOO_LONG    = 'Максимум 50 символов'
+  const MESSAGE_TOO_LONG = 'Максимум 2000 символов'
+
+  const nameInput    = () => screen.getByPlaceholderText('Имя')
+  const messageInput = () => screen.getByPlaceholderText('Комментарий')
+
+  const fillValidExceptName = (name: string) => {
+    fireEvent.change(nameInput(), { target: { value: name } })
+    fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'anna@example.com' } })
+    fireEvent.change(messageInput(), { target: { value: 'Вопрос' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+  }
+
+  it('name limit is 50 characters', () => {
+    expect(MAX_REQUEST_NAME).toBe(50)
+  })
+
+  it('does not silently cut long text: name and message have no maxlength', () => {
     render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
-    expect(screen.getByPlaceholderText('Имя')).toHaveAttribute('maxlength', String(MAX_REQUEST_NAME))
-    expect(screen.getByPlaceholderText('Комментарий')).toHaveAttribute('maxlength', String(MAX_REQUEST_MESSAGE))
+    expect(nameInput()).not.toHaveAttribute('maxlength')
+    expect(messageInput()).not.toHaveAttribute('maxlength')
+    expect(screen.getByPlaceholderText('Email')).not.toHaveAttribute('maxlength')
+  })
+
+  describe('email', () => {
+    const EMAIL_TOO_LONG = 'Максимум 254 символа'
+    const emailInput = () => screen.getByPlaceholderText('Email')
+    // Well-formed, so only the length rule can reject it
+    const emailOfLength = (length: number) => `${'a'.repeat(length - '@example.ru'.length)}@example.ru`
+
+    it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+      '%s form: an email over the limit shows the error and keeps the text',
+      (type) => {
+        render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
+        const tooLong = emailOfLength(MAX_EMAIL + 1)
+        fireEvent.change(emailInput(), { target: { value: tooLong } })
+        expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+        expect(emailInput()).toHaveValue(tooLong)
+      },
+    )
+
+    it('the error disappears once the email is trimmed back to the limit', () => {
+      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
+      expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL) } })
+      expect(screen.queryByText(EMAIL_TOO_LONG)).toBeNull()
+    })
+
+    it('over-limit email blocks submit and shows the error', () => {
+      vi.mocked(submitContactRequest).mockClear()
+      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      fillValidExceptName('Анна')
+      fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
+      fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
+      expect(submitContactRequest).not.toHaveBeenCalled()
+      expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
+    })
+  })
+
+  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+    '%s form: a name over the limit shows the error and keeps the text',
+    (type) => {
+      render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
+      const tooLong = 'а'.repeat(MAX_REQUEST_NAME + 1)
+      fireEvent.change(nameInput(), { target: { value: tooLong } })
+      expect(screen.getByText(NAME_TOO_LONG)).toBeInTheDocument()
+      expect(nameInput()).toHaveValue(tooLong)
+    },
+  )
+
+  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+    '%s form: a message over the limit shows the error and keeps the text',
+    (type) => {
+      render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
+      const tooLong = 'а'.repeat(MAX_REQUEST_MESSAGE + 1)
+      fireEvent.change(messageInput(), { target: { value: tooLong } })
+      expect(screen.getByText(MESSAGE_TOO_LONG)).toBeInTheDocument()
+      expect(messageInput()).toHaveValue(tooLong)
+    },
+  )
+
+  it('the error disappears once the text is trimmed back to the limit', () => {
+    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    fireEvent.change(nameInput(), { target: { value: 'а'.repeat(MAX_REQUEST_NAME + 1) } })
+    fireEvent.change(messageInput(), { target: { value: 'а'.repeat(MAX_REQUEST_MESSAGE + 1) } })
+    expect(screen.getByText(NAME_TOO_LONG)).toBeInTheDocument()
+    expect(screen.getByText(MESSAGE_TOO_LONG)).toBeInTheDocument()
+    fireEvent.change(nameInput(), { target: { value: 'а'.repeat(MAX_REQUEST_NAME) } })
+    fireEvent.change(messageInput(), { target: { value: 'а'.repeat(MAX_REQUEST_MESSAGE) } })
+    expect(screen.queryByText(NAME_TOO_LONG)).toBeNull()
+    expect(screen.queryByText(MESSAGE_TOO_LONG)).toBeNull()
+  })
+
+  it('over-limit name blocks submit and shows the error', () => {
+    vi.mocked(submitContactRequest).mockClear()
+    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    fillValidExceptName('а'.repeat(MAX_REQUEST_NAME + 1))
+    fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
+    expect(submitContactRequest).not.toHaveBeenCalled()
+    expect(screen.getByText(NAME_TOO_LONG)).toBeInTheDocument()
+  })
+
+  it('over-limit message blocks submit and shows the error', () => {
+    vi.mocked(submitContactRequest).mockClear()
+    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    fillValidExceptName('Анна')
+    fireEvent.change(messageInput(), { target: { value: 'а'.repeat(MAX_REQUEST_MESSAGE + 1) } })
+    fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
+    expect(submitContactRequest).not.toHaveBeenCalled()
+    expect(screen.getByText(MESSAGE_TOO_LONG)).toBeInTheDocument()
   })
 })
 

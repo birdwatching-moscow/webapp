@@ -8,6 +8,7 @@ const E2E_USER_ID = process.env.E2E_USER_ID
 const E2E_USER_EMAIL = process.env.E2E_USER_EMAIL
 const AUTH_SECRET = process.env.AUTH_SECRET
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000'
+const DEFAULT_SESSION_VERSION = 0
 
 setup('authenticate as test user', async ({ page }) => {
   if (!E2E_USER_ID || !E2E_USER_EMAIL || !AUTH_SECRET) {
@@ -21,8 +22,18 @@ setup('authenticate as test user', async ({ page }) => {
     ? '__Secure-authjs.session-token'
     : 'authjs.session-token'
 
+  // Same claims a real login puts in the token (auth.config.ts jwt callback).
+  // lib/auth/sessionGuard.ts rejects a token whose id/role/sessionVersion
+  // don't match the DB row, so the E2E user must be a USER whose sessionVersion
+  // is E2E_USER_SESSION_VERSION (default 0 — never reset, blocked or deleted).
   const token = await encode({
-    token: { sub: E2E_USER_ID, email: E2E_USER_EMAIL },
+    token: {
+      sub: E2E_USER_ID,
+      email: E2E_USER_EMAIL,
+      id: E2E_USER_ID,
+      role: 'USER',
+      sessionVersion: Number(process.env.E2E_USER_SESSION_VERSION ?? DEFAULT_SESSION_VERSION),
+    },
     secret: AUTH_SECRET,
     salt: cookieName,
   })

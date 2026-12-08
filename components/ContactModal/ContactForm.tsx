@@ -78,6 +78,12 @@ export const TYPE_CONFIG: Record<ContactFormType, TypeConfig> = {
 const MINUTE_FORMS: [string, string, string] = ['минуту', 'минуты', 'минут']
 const SECONDS_PER_MINUTE = 60
 const DEFAULT_RETRY_MINUTES = 10
+const SYMBOL_FORMS: [string, string, string] = ['символ', 'символа', 'символов']
+
+// No maxLength on name/email/message: the browser would silently cut pasted text.
+// Over-limit text stays in the field and this error explains what to fix.
+const tooLongError = (value: string, max: number): string =>
+  value.length > max ? CONTACT_FORM_LABELS.tooLong(pluralRu(max, SYMBOL_FORMS)) : ''
 
 type Props = {
   type: ContactFormType
@@ -109,9 +115,9 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
 
   const validate = () => {
     const errors = {
-      name:    validateName(name)    ?? '',
-      email:   validateEmail(email)  ?? '',
-      message: message.trim() ? '' : CONTACT_FORM_LABELS.messageRequired,
+      name:    validateName(name) ?? tooLongError(name, MAX_REQUEST_NAME),
+      email:   validateEmail(email) ?? tooLongError(email, MAX_EMAIL),
+      message: message.trim() ? tooLongError(message, MAX_REQUEST_MESSAGE) : CONTACT_FORM_LABELS.messageRequired,
       consent: consent ? '' : CONTACT_FORM_LABELS.consentRequired,
     }
     setFieldErrors(errors)
@@ -188,10 +194,13 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
           id="contact-name"
           name="name"
           value={name}
-          onChange={e => { setName(e.target.value); setFieldErrors(prev => ({ ...prev, name: '' })) }}
+          onChange={e => {
+            const value = e.target.value
+            setName(value)
+            setFieldErrors(prev => ({ ...prev, name: tooLongError(value, MAX_REQUEST_NAME) }))
+          }}
           placeholder="Имя"
           autoComplete="name"
-          maxLength={MAX_REQUEST_NAME}
           error={fieldErrors.name}
         />
         <Input
@@ -199,10 +208,13 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
           name="email"
           type="email"
           value={email}
-          onChange={e => { setEmail(e.target.value); setFieldErrors(prev => ({ ...prev, email: '' })) }}
+          onChange={e => {
+            const value = e.target.value
+            setEmail(value)
+            setFieldErrors(prev => ({ ...prev, email: tooLongError(value, MAX_EMAIL) }))
+          }}
           placeholder="Email"
           autoComplete="email"
-          maxLength={MAX_EMAIL}
           error={fieldErrors.email}
         />
         <div className={styles.textareaWrap}>
@@ -210,11 +222,16 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
             id="contact-message"
             name="message"
             value={message}
-            onChange={e => { setMessage(e.target.value); setFieldErrors(prev => ({ ...prev, message: '' })) }}
+            onChange={e => {
+              const value = e.target.value
+              setMessage(value)
+              setFieldErrors(prev => ({ ...prev, message: tooLongError(value, MAX_REQUEST_MESSAGE) }))
+            }}
             placeholder={messagePlaceholder}
             rows={4}
+            aria-invalid={fieldErrors.message ? 'true' : undefined}
+            aria-describedby={fieldErrors.message ? 'contact-message-error' : undefined}
             className={[styles.textarea, fieldErrors.message ? styles.textareaInvalid : ''].filter(Boolean).join(' ')}
-            maxLength={MAX_REQUEST_MESSAGE}
           />
           {fieldErrors.message && (
             <p id="contact-message-error" role="alert" className={styles.textareaError}>

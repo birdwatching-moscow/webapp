@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { emailField } from '@/lib/validation/fields'
+import { MAX_NAME } from '@/lib/constants'
 
-export const MAX_REQUEST_NAME    = 100
+export const MAX_REQUEST_NAME    = MAX_NAME
 export const MAX_REQUEST_MESSAGE = 2000
 
 const baseName    = z.string().min(1).max(MAX_REQUEST_NAME)
