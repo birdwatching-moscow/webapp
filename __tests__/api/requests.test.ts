@@ -242,6 +242,26 @@ describe('POST /api/requests — required field validation', () => {
     }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
+
+  it('returns 400 when name exceeds 50 chars', async () => {
+    const res = await POST(makePost({
+      type: 'QUESTION',
+      name: 'А'.repeat(51),
+      email: 'polina@example.com',
+      message: 'Вопрос',
+    }))
+    expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
+  })
+
+  it('accepts a name of exactly 50 chars', async () => {
+    const res = await POST(makePost({
+      type: 'QUESTION',
+      name: 'А'.repeat(50),
+      email: 'polina@example.com',
+      message: 'Вопрос',
+    }))
+    expect(res.status).toBe(201)
+  })
 })
 
 // ─── SC9: PRIVATE_EVENT requires message ─────────────────────────────────────
