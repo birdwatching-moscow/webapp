@@ -29,6 +29,8 @@ export const ADMIN_CHALLENGE_TTL_MS = 10 * 60 * 1000
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
 
+export const MOS_TZ = 'Europe/Moscow'
+
 export const LOGIN_CODE_PROVIDER_ID = 'login-code'
 export const ADMIN_2FA_PROVIDER_ID = 'admin-2fa'
 

@@ -71,7 +71,7 @@ export default async function WalkPage({ params }: Props) {
         },
       },
       ticketTypes: {
-        select: { id: true, name: true, priceKopecks: true },
+        select: { id: true, name: true, priceKopecks: true, capacity: true },
         orderBy: SORT_ASC,
       },
       _count: { select: { tickets: true } },
@@ -87,6 +87,7 @@ export default async function WalkPage({ params }: Props) {
     id: t.id,
     name: t.name,
     priceKopecks: t.priceKopecks ?? walk.priceKopecks,
+    soldOut: isSoldOut || t.capacity === 0,
   }))
 
   return (
@@ -119,20 +120,19 @@ export default async function WalkPage({ params }: Props) {
         more={{ label: 'Подробнее', href: ROUTES.faq }}
       />
 
-      {!isSoldOut && (
-        <section id="payment" className={styles.paymentSection}>
-          <h2 className={`text-h1 ${styles.paymentTitle}`}>Оплата</h2>
-          <WalkCheckoutForm
-            walkId={walk.id}
-            walkSlug={slug}
-            walkTitle={walk.title}
-            startsAt={walk.startsAt}
-            endsAt={walk.endsAt}
-            priceKopecks={walk.priceKopecks}
-            ticketTypes={resolvedTicketTypes}
-          />
-        </section>
-      )}
+      <section id="payment" className={styles.paymentSection}>
+        <h2 className={`text-h1 ${styles.paymentTitle}`}>Оплата</h2>
+        <WalkCheckoutForm
+          walkId={walk.id}
+          walkSlug={slug}
+          walkTitle={walk.title}
+          startsAt={walk.startsAt}
+          endsAt={walk.endsAt}
+          priceKopecks={walk.priceKopecks}
+          ticketTypes={resolvedTicketTypes}
+          isSoldOut={isSoldOut}
+        />
+      </section>
 
       <div className={styles.certificateBand}>
         <CertificateCTABand />

@@ -1,21 +1,20 @@
 import { Button } from '@/components/ui/buttons/Button'
 import { pluralRu } from '@/utils/pluralRu'
+import { formatDayMonth } from '@/utils/formatWalkDate'
+import { MOS_TZ } from '@/lib/constants'
 import type { BirdIdPublicData } from '@/lib/birdid'
 import styles from './BirdIdHeroInfo.module.css'
 
-const MOS_TZ = 'Europe/Moscow'
-
 function formatDateRange(startsAt: Date | null, endsAt: Date | null): string | null {
   if (!startsAt) return null
-  const start = startsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MOS_TZ })
+  const start = formatDayMonth(startsAt)
   const ref = endsAt ?? startsAt
   const year = ref.toLocaleDateString('ru-RU', { year: 'numeric', timeZone: MOS_TZ })
   if (!endsAt) return `С ${start} ${year}`
-  const end = endsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: MOS_TZ })
-  return `С ${start} по ${end} ${year}`
+  return `С ${start} по ${formatDayMonth(endsAt)} ${year}`
 }
 
-type Props = Pick<BirdIdPublicData, 'title' | 'formUrl' | 'startsAt' | 'endsAt' | 'durationDays' | 'durationHours' | 'difficulty' | 'registrationOpen'>
+type Props = Pick<BirdIdPublicData, 'title' | 'formUrl' | 'startsAt' | 'endsAt' | 'durationDays' | 'durationHours' | 'difficulty'>
 
 export const BirdIdHeroInfo = ({
   title,
@@ -25,10 +24,9 @@ export const BirdIdHeroInfo = ({
   durationDays,
   durationHours,
   difficulty,
-  registrationOpen,
 }: Props) => {
   const dateRange = formatDateRange(startsAt, endsAt)
-  const showCta = registrationOpen && formUrl
+  const showCta = formUrl
 
   return (
     <section className={styles.info}>
