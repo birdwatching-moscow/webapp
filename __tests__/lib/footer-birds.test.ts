@@ -1,5 +1,25 @@
-import { describe, it, expect } from 'vitest'
-import { nameFromFilename } from '@/lib/footer-birds'
+import { describe, it, expect, vi } from 'vitest'
+import path from 'path'
+import { readdirSync } from 'fs'
+import { nameFromFilename, getRandomBirdSrc } from '@/lib/footer-birds'
+
+vi.mock('fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('fs')>()
+  return { ...actual, readdirSync: vi.fn() }
+})
+
+describe('getRandomBirdSrc', () => {
+  it('reads images from public/hero-footer-birds and serves them from /hero-footer-birds', () => {
+    vi.mocked(readdirSync).mockReturnValue(['kingfisher.png'] as never)
+    expect(getRandomBirdSrc()?.src).toBe('/hero-footer-birds/kingfisher.png')
+    expect(readdirSync).toHaveBeenCalledWith(path.join(process.cwd(), 'public', 'hero-footer-birds'))
+  })
+
+  it('returns null when the folder is missing', () => {
+    vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
+    expect(getRandomBirdSrc()).toBeNull()
+  })
+})
 
 describe('nameFromFilename', () => {
   it('removes extension', () => {
