@@ -8,6 +8,8 @@
   display: flex;
   align-items: flex-end;   /* mobile: sheet from bottom */
   justify-content: center;
+  /* Rendered in place, so it would inherit e.g. nowrap from a table cell */
+  white-space: normal;
 }
 
 /* ─── Dialog ────────────────────────────────────────────────────────────────── */
@@ -79,6 +81,7 @@
 
 .body {
   width: 100%;
+  overflow-wrap: anywhere;
   border: var(--stroke-default) solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--space-6);

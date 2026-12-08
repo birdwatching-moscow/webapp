@@ -15,10 +15,10 @@ describe('AdminLayout navigation', () => {
     expect(screen.getByText('Пользователи')).toBeDefined()
   })
 
-  it('does not show Пользователи nav item for ADMIN', async () => {
+  it('shows Пользователи nav item for ADMIN', async () => {
     authMock.mockResolvedValue({ user: { id: 'u2', role: 'ADMIN', name: 'A' } })
     render(await AdminLayout({ children: null }))
-    expect(screen.queryByText('Пользователи')).toBeNull()
+    expect(screen.getByText('Пользователи')).toBeDefined()
   })
 
   it('shows all other nav items for ADMIN', async () => {

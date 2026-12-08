@@ -29,10 +29,10 @@ describe('fill images declare sizes', () => {
     expect(container.querySelector('img')).toHaveAttribute('sizes', HERO_SIZES)
   })
 
-  it('404 images are full width on mobile and 480px on desktop', () => {
+  it('404 image is full width on mobile and 480px on desktop', () => {
     const { container } = render(<NotFound />)
     const images = container.querySelectorAll('img')
-    expect(images).toHaveLength(2)
-    images.forEach(img => expect(img).toHaveAttribute('sizes', NOT_FOUND_SIZES))
+    expect(images).toHaveLength(1)
+    expect(images[0]).toHaveAttribute('sizes', NOT_FOUND_SIZES)
   })
 })

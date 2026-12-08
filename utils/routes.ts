@@ -62,6 +62,7 @@ export const API_ROUTES = {
     upload:         (folder: string) => `/api/admin/upload?folder=${folder}`,
     walksExport:    '/api/admin/walks/export',
     requestsExport: '/api/admin/requests/export',
+    usersExport:    '/api/admin/users/export',
   },
 
   auth: {

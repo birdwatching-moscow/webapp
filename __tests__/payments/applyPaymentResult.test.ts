@@ -33,6 +33,11 @@ const { sendMailMock, prismaMock } = vi.hoisted(() => {
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/mail', () => ({ sendMail: sendMailMock }))
 
+const { logErrorMock } = vi.hoisted(() => ({ logErrorMock: vi.fn() }))
+vi.mock('@/lib/appLogger', () => ({
+  createAppLogger: () => ({ error: logErrorMock, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
+}))
+
 import { applyPaymentResult } from '@/lib/payments/applyPaymentResult'
 
 const tx = ((prismaMock as unknown as { _tx: unknown })._tx) as {
@@ -117,16 +122,16 @@ describe('applyPaymentResult — succeeded', () => {
 
   it('logs and does not throw when the buyer user record is not found', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null)
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await expect(
       applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
     ).resolves.not.toThrow()
 
     expect(sendMailMock).not.toHaveBeenCalled()
-    expect(consoleErrorSpy).toHaveBeenCalled()
-
-    consoleErrorSpy.mockRestore()
+    expect(logErrorMock).toHaveBeenCalledWith(
+      expect.stringContaining('user not found'),
+      expect.objectContaining({ userId: 'user-1' }),
+    )
   })
 
   it('is a no-op when order is already PAID (idempotent)', async () => {

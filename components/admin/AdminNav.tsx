@@ -13,12 +13,11 @@ const PRIMARY = [
 ]
 
 const SECONDARY = [
-  { label: 'Команда', href: ROUTES.admin.team },
+  { label: 'Команда',      href: ROUTES.admin.team },
+  { label: 'Пользователи', href: ROUTES.admin.users },
 ]
 
-type Props = { showUsers: boolean }
-
-export const AdminNav = ({ showUsers }: Props) => {
+export const AdminNav = () => {
   const pathname = usePathname()
 
   const link = (href: string, label: string) => (
@@ -39,7 +38,6 @@ export const AdminNav = ({ showUsers }: Props) => {
       <div className={styles.divider} />
       <div className={styles.group}>
         {SECONDARY.map(({ href, label }) => link(href, label))}
-        {showUsers && link(ROUTES.admin.users, 'Пользователи')}
       </div>
     </nav>
   )

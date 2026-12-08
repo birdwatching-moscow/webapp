@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { AspectRatioImage } from '@/components/ui/aspect-ratio-image/AspectRatioImage'
 import { IMAGE_SIZES } from '@/utils/imageSizes'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, fill, ...props }: { src: string; alt: string; fill?: boolean; [key: string]: unknown }) => (
@@ -11,19 +12,14 @@ vi.mock('next/image', () => ({
 }))
 
 describe('AspectRatioImage — no src (placeholder mode)', () => {
-  it('renders no <img> when src is not provided', () => {
-    const { container } = render(<AspectRatioImage ratio="16-9" alt="A bird" />)
-    expect(container.querySelector('img')).toBeNull()
+  it('renders the placeholder image for the ratio when src is not provided', () => {
+    render(<AspectRatioImage ratio="4-3" alt="A bird" />)
+    expect(screen.getByRole('img')).toHaveAttribute('src', IMAGE_PLACEHOLDER['4-3'])
   })
 
-  it('wrapper has role="img" when no src', () => {
+  it('placeholder keeps the alt text', () => {
     render(<AspectRatioImage ratio="16-9" alt="A bird" />)
-    expect(screen.getByRole('img')).toBeInTheDocument()
-  })
-
-  it('wrapper has aria-label equal to alt when no src', () => {
-    render(<AspectRatioImage ratio="16-9" alt="A bird" />)
-    expect(screen.getByRole('img')).toHaveAttribute('aria-label', 'A bird')
+    expect(screen.getByRole('img')).toHaveAccessibleName('A bird')
   })
 })
 

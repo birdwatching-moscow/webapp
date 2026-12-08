@@ -5,6 +5,7 @@ import { isAdmin } from '@/lib/auth/permissions'
 import { ensureUniqueSlug } from '@/lib/admin/slug'
 import { EventStatus } from '@/generated/prisma/client'
 import { SORT_ASC } from '@/lib/constants'
+import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 
 export type TicketTypeInput = {
   name: string
@@ -307,17 +308,12 @@ export async function exportWalkParticipants(walkId: string, timeZone?: string):
   ]
   ws.getRow(1).font = { bold: true }
 
-  const STATUS_LABELS: Record<string, string> = {
-    PAID: 'Оплачен', PENDING: 'Ожидает', AWAITING_PAYMENT: 'Ожидает оплаты',
-    FAILED: 'Ошибка', EXPIRED: 'Истёк',
-  }
-
   for (const t of tickets) {
     const kopecks = t.order.orderItems[0]?.unitPriceKopecks ?? null
     ws.addRow({
       name:       t.user.name,
       email:      t.user.email,
-      status:     STATUS_LABELS[t.order.status] ?? t.order.status,
+      status:     ORDER_STATUS_LABELS[t.order.status],
       price:      kopecks != null ? kopecks / 100 : '',
       date:       formatDateTz(t.order.paidAt ?? t.createdAt),
       binoculars: t.hasBinoculars == null ? '—' : t.hasBinoculars ? 'Да' : 'Нет',

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { HomeMedia } from '@/components/HomeMedia/HomeMedia'
+import { MEDIA_PUBLICATIONS } from '@/lib/mediaPublications'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => (
@@ -30,19 +31,18 @@ describe('HomeMedia — structure', () => {
 })
 
 describe('HomeMedia — cards', () => {
-  it('renders the two publication cards in order', () => {
+  it('renders the first two publications in order', () => {
     render(<HomeMedia />)
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(titles).toEqual([
-      'Отправьтесь на московский бердвотчинг Т—Ж',
-      'Что такое бёрдвотчинг и в чём его фишка',
-    ])
+    expect(titles).toEqual(MEDIA_PUBLICATIONS.slice(0, 2).map((p) => p.title))
   })
 
   it('renders publication logos from public/images/media', () => {
     render(<HomeMedia />)
-    expect(screen.getByAltText('Т—Ж')).toHaveAttribute('src', '/images/media/t-bank.png')
-    expect(screen.getByAltText('Timepad')).toHaveAttribute('src', '/images/media/timepad.png')
+    for (const pub of MEDIA_PUBLICATIONS.slice(0, 2)) {
+      expect(pub.logoSrc).toMatch(/^\/images\/media\//)
+      expect(screen.getByAltText(pub.logoAlt)).toHaveAttribute('src', pub.logoSrc)
+    }
   })
 
   it('each card opens its article in a new tab', () => {

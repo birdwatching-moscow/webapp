@@ -271,6 +271,8 @@ model OrderItem {
   // Snapshot of Walk.priceKopecks at checkout time — a later admin price edit must not change an in-flight order
   unitPriceKopecks Int
   hasBinoculars    Boolean?
+  // Snapshot of TicketType.name at checkout; NULL for orders placed before it was recorded
+  ticketTypeName   String?  @db.VarChar(100)
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   order Order @relation(fields: [orderId], references: [id])

@@ -1,6 +1,6 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
+import { useBrowserTimeZone } from '@/hooks/useBrowserTimeZone'
 import { isRussianTimeZone } from '@/utils/timeZone'
 
 const YANDEX_WIDGET_SRC = 'https://music.yandex.ru/iframe/#album/17448287'
@@ -17,18 +17,6 @@ type PodcastPlayerProps = {
   appleClassName?: string
 }
 
-const readTimeZone = (): string | null => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone
-  } catch {
-    return null
-  }
-}
-
-// The time zone never changes during a visit — nothing to subscribe to
-const subscribe = () => () => {}
-// Server and first client render: unknown → Yandex Music (most visitors are in Russia)
-const serverTimeZone = (): string | null => null
 
 /**
  * Yandex Music is unavailable outside Russia, so visitors elsewhere get the Apple
@@ -36,7 +24,8 @@ const serverTimeZone = (): string | null => null
  * services, and the page stays static.
  */
 export const PodcastPlayer = ({ className, appleClassName }: PodcastPlayerProps) => {
-  const timeZone = useSyncExternalStore(subscribe, readTimeZone, serverTimeZone)
+  // Unknown on the server and first render → Yandex Music (most visitors are in Russia)
+  const timeZone = useBrowserTimeZone()
   const showApple = timeZone !== null && !isRussianTimeZone(timeZone)
 
   if (showApple) {

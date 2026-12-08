@@ -61,7 +61,7 @@ The result to replace is documented in `context/features/features-history.md` (b
 |---|---|---|
 | Unauthenticated | — | All `/admin/*` (redirect to `/login?returnUrl=...`) |
 | USER | — | All `/admin/*` (redirect to `/`) |
-| ADMIN | All `/admin/*` except `/admin/users` | `/admin/users` (redirect to `/admin/walks?error=superadmin_required`) |
+| ADMIN | All `/admin/*`; on `/admin/users` can only block/unblock (not SUPERADMIN rows) | Deleting users, changing roles |
 | SUPERADMIN | All `/admin/*` | — |
 
 All Server Actions re-check the session role independently of middleware (defence-in-depth). Any action that requires ADMIN throws `"Недостаточно прав"` if the caller is USER. Any action that requires SUPERADMIN throws `"Недостаточно прав"` if the caller is ADMIN or USER.
@@ -71,7 +71,6 @@ Use the existing `isAdmin(role)` and `isSuperAdmin(role)` helpers from `lib/auth
 **Middleware change**: remove `admin` from the negative lookahead in `config.matcher`. Add role-gate logic inside the `auth()` callback for `/admin/*`:
 - No session → redirect to `/login?returnUrl=<pathname>`.
 - Session with `role = 'USER'` → redirect to `/`.
-- Session with `role = 'ADMIN'` and `pathname.startsWith('/admin/users')` → redirect to `/admin/walks?error=superadmin_required`.
 - Otherwise pass through.
 
 ---
