@@ -57,23 +57,41 @@ describe('/admin/users/[id] — not found', () => {
   })
 })
 
-describe('/admin/users/[id] — header', () => {
-  it('shows name, email and a back link to the list', async () => {
+// The labelled value next to a <dt> in the user info card
+const fieldValue = (label: string) => {
+  const term = screen.getAllByRole('term').find(t => t.textContent === label)
+  expect(term, `label «${label}»`).toBeDefined()
+  return term!.nextElementSibling as HTMLElement
+}
+
+describe('/admin/users/[id] — user info', () => {
+  it('has a page title and a back link to the list', async () => {
     await renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'Анна' })).toBeInTheDocument()
-    expect(screen.getByText('anna@test.com')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Пользователь' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Пользователи/ })).toHaveAttribute('href', '/admin/users')
   })
 
-  it('shows «Заблокирован» only for a blocked user', async () => {
+  it('labels name and email separately', async () => {
     await renderPage()
+    expect(fieldValue('Имя')).toHaveTextContent('Анна')
+    expect(fieldValue('Email')).toHaveTextContent('anna@test.com')
+  })
+
+  it('shows the registration date under its label', async () => {
+    await renderPage()
+    expect(fieldValue('Регистрация').querySelector('time')).toHaveAttribute('dateTime', USER.createdAt.toISOString())
+  })
+
+  it('status is «Активен» for an active user', async () => {
+    await renderPage()
+    expect(fieldValue('Статус')).toHaveTextContent('Активен')
     expect(screen.queryByText('Заблокирован')).toBeNull()
   })
 
-  it('blocked user gets the badge', async () => {
+  it('status is «Заблокирован» for a blocked user', async () => {
     prismaMock.user.findFirst.mockResolvedValue({ ...USER, blockedAt: new Date() })
     await renderPage()
-    expect(screen.getByText('Заблокирован')).toBeInTheDocument()
+    expect(fieldValue('Статус')).toHaveTextContent('Заблокирован')
   })
 })
 

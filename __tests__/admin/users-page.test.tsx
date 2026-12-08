@@ -42,6 +42,47 @@ describe('/admin/users — link to purchases', () => {
   })
 })
 
+describe('/admin/users — no controls on your own row', () => {
+  it.each(['SUPERADMIN', 'ADMIN'])('%s sees no role select, block or delete on their own row', async (role) => {
+    authMock.mockResolvedValue({ user: { id: 'me', role } })
+    prismaMock.user.findMany.mockResolvedValue([user('me', role), user('buyer', 'USER')])
+    render(await UsersPage({ searchParams: Promise.resolve({}) }))
+    const own = rowFor('me@test.com')
+    expect(within(own).queryByRole('combobox')).toBeNull()
+    expect(within(own).queryByRole('button')).toBeNull()
+    expect(within(rowFor('buyer@test.com')).getByRole('button', { name: 'Заблокировать' })).toBeInTheDocument()
+  })
+})
+
+describe('/admin/users — hint about clickable rows', () => {
+  const HINT = /Нажмите на строку пользователя с ролью USER/
+
+  it('is shown when the list has USER rows', async () => {
+    render(await UsersPage({ searchParams: Promise.resolve({}) }))
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+  })
+
+  it('is hidden when no row is clickable', async () => {
+    prismaMock.user.findMany.mockResolvedValue([user('admin', 'ADMIN')])
+    render(await UsersPage({ searchParams: Promise.resolve({ tab: 'ADMIN' }) }))
+    expect(screen.queryByText(HINT)).toBeNull()
+  })
+})
+
+describe('/admin/users — Excel export button', () => {
+  const EXPORT = { name: 'Скачать Excel' }
+
+  it('is shown on the «Все» tab', async () => {
+    render(await UsersPage({ searchParams: Promise.resolve({}) }))
+    expect(screen.getByRole('button', EXPORT)).toBeInTheDocument()
+  })
+
+  it.each(['USER', 'ADMIN', 'SUPERADMIN', 'blocked'])('is hidden on the %s tab', async (tab) => {
+    render(await UsersPage({ searchParams: Promise.resolve({ tab }) }))
+    expect(screen.queryByRole('button', EXPORT)).toBeNull()
+  })
+})
+
 describe('/admin/users — whole USER row opens the purchases page', () => {
   it('clicking a USER row (outside its controls) opens their page', async () => {
     render(await UsersPage({ searchParams: Promise.resolve({}) }))

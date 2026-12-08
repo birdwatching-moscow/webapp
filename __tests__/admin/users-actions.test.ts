@@ -211,6 +211,46 @@ describe('deleteUser (SUPERADMIN)', () => {
   })
 })
 
+describe('self-protection — the only SUPERADMIN', () => {
+  beforeEach(() => {
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'su-1', role: 'SUPERADMIN', deletedAt: null, blockedAt: null })
+    prismaMock.user.count.mockResolvedValue(1)
+  })
+
+  it('cannot delete themselves', async () => {
+    await expect(deleteUser('su-1')).rejects.toThrow('Нельзя удалить себя')
+    expect(prismaMock.user.update).not.toHaveBeenCalled()
+  })
+
+  it('cannot demote themselves to ADMIN', async () => {
+    await expect(changeUserRole('su-1', 'ADMIN')).rejects.toThrow('Нельзя изменить собственную роль')
+    expect(prismaMock.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('cannot change their own role even when other SUPERADMINs exist', async () => {
+    prismaMock.user.count.mockResolvedValue(3)
+    await expect(changeUserRole('su-1', 'USER')).rejects.toThrow('Нельзя изменить собственную роль')
+    expect(prismaMock.$transaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('self-protection — ADMIN', () => {
+  beforeEach(() => {
+    authMock.mockResolvedValue(ADMIN_SESSION)
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'a-1', role: 'ADMIN', deletedAt: null, blockedAt: null })
+  })
+
+  it('cannot block themselves', async () => {
+    await expect(blockUser('a-1')).rejects.toThrow('Нельзя заблокировать себя')
+    expect(prismaMock.user.update).not.toHaveBeenCalled()
+  })
+
+  it.each(['SUPERADMIN', 'USER'] as const)('cannot change their own role to %s', async (role) => {
+    await expect(changeUserRole('a-1', role)).rejects.toThrow('Недостаточно прав')
+    expect(prismaMock.$transaction).not.toHaveBeenCalled()
+  })
+})
+
 describe('every mutation refreshes /admin/users', () => {
   it.each([
     ['changeUserRole', () => changeUserRole('target-1', 'ADMIN')],

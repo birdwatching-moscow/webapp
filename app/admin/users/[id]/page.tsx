@@ -45,15 +45,30 @@ export default async function UserPurchasesPage({ params }: { params: Promise<{ 
     <div className={s.page}>
       <Link href={ROUTES.admin.users} className={styles.backLink}>← Пользователи</Link>
 
-      <div className={styles.userHeader}>
-        <h1 className={s.title}>{user.name}</h1>
-        <div className={styles.userMeta}>
-          <span>{user.email}</span>
-          <span className={s.muted}>Регистрация:</span>
-          <LocalDateTime iso={user.createdAt.toISOString()} />
-          {user.blockedAt && <span className={`${s.badge} ${styles.statusBlocked}`}>Заблокирован</span>}
+      <h1 className={s.title}>Пользователь</h1>
+
+      <dl className={styles.infoCard}>
+        <div className={styles.infoField}>
+          <dt className={s.filterLabel}>Имя</dt>
+          <dd className={styles.infoValue}>{user.name}</dd>
         </div>
-      </div>
+        <div className={styles.infoField}>
+          <dt className={s.filterLabel}>Email</dt>
+          <dd className={styles.infoValue}>{user.email}</dd>
+        </div>
+        <div className={styles.infoField}>
+          <dt className={s.filterLabel}>Регистрация</dt>
+          <dd className={styles.infoValue}><LocalDateTime iso={user.createdAt.toISOString()} /></dd>
+        </div>
+        <div className={styles.infoField}>
+          <dt className={s.filterLabel}>Статус</dt>
+          <dd>
+            {user.blockedAt
+              ? <span className={`${s.badge} ${styles.statusBlocked}`}>Заблокирован</span>
+              : <span className={`${s.badge} ${styles.orderPAID}`}>Активен</span>}
+          </dd>
+        </div>
+      </dl>
 
       <h2 className={styles.sectionTitle}>Покупки</h2>
 

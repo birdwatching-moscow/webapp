@@ -5,6 +5,7 @@ import { isSuperAdmin } from '@/lib/auth/permissions'
 import { changeUserRole, blockUser, unblockUser, deleteUser } from '@/app/admin/users/_actions'
 import { ConfirmActionButton } from '@/components/admin/ConfirmActionButton'
 import { RoleSelect } from '@/components/admin/RoleSelect'
+import { ClickableRow } from '@/components/admin/ClickableRow'
 import { UsersFilters } from './UsersFilters'
 import { LocalDateTime } from './LocalDateTime'
 import { ExportButton } from '../walks/ExportButton'
@@ -60,13 +61,21 @@ export default async function UsersPage({
 
       {searchable && <UsersFilters initialQ={q} tab={activeTab} />}
 
-      <div className={s.allTabActions}>
-        <ExportButton href={usersExportHref(activeTab, q)} className={s.exportBtn} />
-      </div>
+      {activeTab === 'all' && (
+        <div className={s.allTabActions}>
+          <ExportButton href={usersExportHref(activeTab, q)} className={s.exportBtn} />
+        </div>
+      )}
 
       {users.length === 0 ? (
         <p className={s.empty}>Нет пользователей</p>
       ) : (
+        <>
+        {users.some(u => u.role === 'USER') && (
+          <p className={s.countLine}>
+            Нажмите на строку пользователя с ролью USER, чтобы открыть историю его покупок
+          </p>
+        )}
         <div className={s.tableWrapper}>
           <table className={s.table}>
             <thead>
@@ -83,11 +92,12 @@ export default async function UsersPage({
               {users.map((u) => {
                 const canBlock = u.id !== viewerId && (viewerIsSuperAdmin || u.role !== 'SUPERADMIN')
                 const canManage = u.id !== viewerId && viewerIsSuperAdmin
-                return (
-                <tr key={u.id}>
+                const detailsHref = u.role === 'USER' ? `${ROUTES.admin.users}/${u.id}` : null
+                const cells = (
+                <>
                   <td className={styles.emailCell}>
-                    {u.role === 'USER'
-                      ? <Link href={`${ROUTES.admin.users}/${u.id}`} className={styles.emailLink}>{u.email}</Link>
+                    {detailsHref
+                      ? <Link href={detailsHref} className={styles.emailLink}>{u.email}</Link>
                       : u.email}
                   </td>
                   <td className={s.muted}>{u.name}</td>
@@ -154,12 +164,18 @@ export default async function UsersPage({
                       )}
                     </div>
                   </td>
-                </tr>
+                </>
+                )
+                return detailsHref ? (
+                  <ClickableRow key={u.id} href={detailsHref} className={s.tableRow}>{cells}</ClickableRow>
+                ) : (
+                  <tr key={u.id}>{cells}</tr>
                 )
               })}
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   )
