@@ -1,4 +1,4 @@
-import { LOGIN_CODE_RESEND_WINDOW_MS } from '@/lib/constants'
+import { LOGIN_CODE_RESEND_WINDOW_MS, SIGN_IN_RATE_LIMIT_WINDOW_MS } from '@/lib/constants'
 import { createLogger } from '@/lib/logger'
 
 const ONE_MINUTE_MS = 60_000
@@ -23,7 +23,7 @@ export const RATE_LIMITS = {
   /** POST /api/auth/set-initial-password */
   setInitialPassword:   { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/auth/callback/* — Auth.js credential sign-in (password, code, 2FA) */
-  signIn:               { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  signIn:               { maxRequests: 10, windowMs: SIGN_IN_RATE_LIMIT_WINDOW_MS },
   /** POST /api/auth/<admin path>/request-password-reset — sends an email */
   requestPasswordReset: { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/auth/<admin path>/reset-password */

@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server'
 import { checkRateLimit, type RateLimitScope } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/clientIp'
-import { HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
+import { HTTP_STATUS_TOO_MANY_REQUESTS, SIGN_IN_RATE_LIMITED_ERROR } from '@/lib/constants'
 
 const TOO_MANY_REQUESTS_BODY = { error: 'Too many requests' }
 
-/** Auth.js error page + the `error` value next-auth/react's signIn() surfaces. */
+/** Auth.js error page; signIn() reads `error` and `code` from its query string. */
 const AUTH_ERROR_PATH = '/api/auth/error'
-const SIGN_IN_RATE_LIMITED_ERROR = 'RateLimited'
 
 const tooManyRequests = (retryAfterSeconds: number, body: unknown = TOO_MANY_REQUESTS_BODY) =>
   NextResponse.json(body, {
@@ -38,5 +37,7 @@ export const enforceSignInRateLimit = async (req: Request): Promise<NextResponse
 
   const url = new URL(AUTH_ERROR_PATH, req.url)
   url.searchParams.set('error', SIGN_IN_RATE_LIMITED_ERROR)
+  // Surfaces as `result.code`, so the page can say how long to wait.
+  url.searchParams.set('code', String(retryAfterSeconds))
   return tooManyRequests(retryAfterSeconds, { url: url.toString() })
 }

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/buttons/Button'
 import { FormError } from '@/components/ui/form-error/FormError'
 import { AUTH_LABELS } from '@/lib/auth-labels'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
+import { signInRateLimitMessage } from '@/lib/auth/rateLimitMessage'
 import { requestLoginCode, register, verifyLoginCode, verifyRegistrationCode } from '@/lib/api/auth'
 import { validateName, validateEmail } from '@/utils/validateAuthFields'
 import { useOtpInput } from '@/hooks/useOtpInput'
@@ -58,6 +59,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
   const isSubmittingRef = useRef(false)
 
   const handleOtpCode = async (code: string) => {
+    setFormError(null)
     setLoading(true)
     try {
       const verifyData = cameFrom === 'sign-up'
@@ -69,7 +71,13 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
         return
       }
       const result = await signIn('login-code', { email, code, redirect: false })
-      if (result?.error) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        // Not a wrong code — doesn't count towards MAX_OTP_ATTEMPTS.
+        setOtpError('idle')
+        setFormError(rateLimitMessage)
+        otp.reset({ focus: true })
+      } else if (result?.error) {
         const next = attempts + 1
         setAttempts(next)
         setOtpError(next >= MAX_OTP_ATTEMPTS ? 'limit' : 'wrong')
@@ -104,6 +112,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
       return
     }
     setPasswordError('')
+    setFormError(null)
     setLoading(true)
     try {
       const result = await signIn(ADMIN_2FA_PROVIDER_ID, {
@@ -112,7 +121,10 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
         password: passwordInput,
         redirect: false,
       })
-      if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        setFormError(rateLimitMessage)
+      } else if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
         setFormError(AUTH_ERRORS.accountBlocked)
       } else if (result?.code === AUTH_ERROR_PASSWORD_RESET_REQUIRED) {
         setFormError(AUTH_ERRORS.passwordResetRequired)
@@ -189,10 +201,16 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
 
   const handleOtp = async (e: React.SyntheticEvent) => {
     e.preventDefault()
+    setFormError(null)
     setLoading(true)
     try {
       const result = await signIn('login-code', { email, code: codeInput, redirect: false })
-      if (result?.error) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        // Not a wrong code — doesn't count towards MAX_OTP_ATTEMPTS.
+        setOtpError('idle')
+        setFormError(rateLimitMessage)
+      } else if (result?.error) {
         const next = attempts + 1
         setAttempts(next)
         setOtpError(next >= MAX_OTP_ATTEMPTS ? 'limit' : 'wrong')
@@ -447,7 +465,7 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
           inputMode="text"
           autoComplete="one-time-code"
           disabled={loading || isLimitReached}
-          error={otpError === 'wrong' ? AUTH_ERRORS.invalidCode : undefined}
+          error={otpError === 'wrong' ? AUTH_ERRORS.invalidCode : formError ?? undefined}
         />
         {isLimitReached && (
           <p>Превышено количество попыток. Запросите новый код.</p>
