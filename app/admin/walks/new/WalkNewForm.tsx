@@ -12,7 +12,8 @@ import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDate
 import { WalkSectionGuides } from '@/app/admin/walks/_sections/WalkSectionGuides'
 import { WalkSectionCover } from '@/app/admin/walks/_sections/WalkSectionCover'
 import { WalkSectionTickets } from '@/app/admin/walks/_sections/WalkSectionTickets'
-import { WalkEmailTab } from '@/app/admin/walks/_sections/WalkEmailTab'
+import { WalkTicketInfoTab } from '@/app/admin/walks/_sections/WalkTicketInfoTab'
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -34,12 +35,13 @@ export function WalkNewForm({ guides }: Props) {
   const [tickets, setTickets]           = useState<TicketTypeRow[]>([
     { key: makeKey(), name: 'Стандартный', priceRub: '', capacity: '', description: '' },
   ])
-  const [purchaseEmailSubject, setPurchaseEmailSubject] = useState('')
-  const [purchaseEmailBody, setPurchaseEmailBody]       = useState('')
-  const [emailSubject, setEmailSubject] = useState('')
-  const [emailBody, setEmailBody]       = useState('')
-  const [reminderDaysBefore, setReminderDaysBefore] = useState(1)
-  const [formTab, setFormTab]           = useState<'walk' | 'email'>('walk')
+  const [reminderDaysBefore, setReminderDaysBefore] = useState(DEFAULT_REMINDER_DAYS)
+  const [ticketDateTime, setTicketDateTime] = useState('')
+  const [meetingPoint, setMeetingPoint]     = useState('')
+  const [directions, setDirections]         = useState('')
+  const [accompaniment, setAccompaniment]   = useState('')
+  const [importantInfo, setImportantInfo]   = useState('')
+  const [formTab, setFormTab]           = useState<'walk' | 'info'>('walk')
 
   const [error, setError]       = useState<string | null>(null)
   const [pending, startCreate]  = useTransition()
@@ -57,11 +59,12 @@ export function WalkNewForm({ guides }: Props) {
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
       guideId: Number(guideId),
-      purchaseEmailSubject: purchaseEmailSubject.trim() || undefined,
-      purchaseEmailBody: purchaseEmailBody.trim() || undefined,
-      emailSubject: emailSubject.trim() || undefined,
-      emailBody: emailBody.trim() || undefined,
       reminderDaysBefore,
+      ticketDateTime: ticketDateTime.trim() || undefined,
+      meetingPoint: meetingPoint.trim() || undefined,
+      directions: directions.trim() || undefined,
+      accompaniment: accompaniment.trim() || undefined,
+      importantInfo: importantInfo.trim() || undefined,
       ticketTypes: tickets.map(t => ({
         name: t.name.trim() || 'Без названия',
         priceKopecks: t.priceRub !== '' ? Math.round(parseFloat(t.priceRub) * 100) : null,
@@ -76,10 +79,6 @@ export function WalkNewForm({ guides }: Props) {
     if (!startsAt) { setError('Укажите дату начала'); return }
     if (!guideId) { setError('Выберите гида'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { setError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
-    if (purchaseEmailSubject.trim() && !purchaseEmailBody.trim()) { setError('Заполните текст письма при покупке'); setFormTab('email'); return }
-    if (!purchaseEmailSubject.trim() && purchaseEmailBody.trim()) { setError('Заполните тему письма при покупке'); setFormTab('email'); return }
-    if (emailSubject.trim() && !emailBody.trim()) { setError('Заполните текст письма-напоминания'); setFormTab('email'); return }
-    if (!emailSubject.trim() && emailBody.trim()) { setError('Заполните тему письма-напоминания'); setFormTab('email'); return }
     startCreate(async () => {
       try {
         const id = await createWalkFull(buildPayload())
@@ -121,10 +120,10 @@ export function WalkNewForm({ guides }: Props) {
         </button>
         <button
           type="button"
-          className={[styles.formTab, formTab === 'email' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
-          onClick={() => setFormTab('email')}
+          className={[styles.formTab, formTab === 'info' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
+          onClick={() => setFormTab('info')}
         >
-          Email
+          Информация в билете
         </button>
       </nav>
 
@@ -164,17 +163,19 @@ export function WalkNewForm({ guides }: Props) {
         </div>
       )}
 
-      {formTab === 'email' && (
-        <WalkEmailTab
-          purchaseEmailSubject={purchaseEmailSubject}
-          purchaseEmailBody={purchaseEmailBody}
-          emailSubject={emailSubject}
-          emailBody={emailBody}
+      {formTab === 'info' && (
+        <WalkTicketInfoTab
+          ticketDateTime={ticketDateTime}
+          meetingPoint={meetingPoint}
+          directions={directions}
+          accompaniment={accompaniment}
+          importantInfo={importantInfo}
           reminderDaysBefore={reminderDaysBefore}
-          onPurchaseEmailSubject={setPurchaseEmailSubject}
-          onPurchaseEmailBody={setPurchaseEmailBody}
-          onEmailSubject={setEmailSubject}
-          onEmailBody={setEmailBody}
+          onTicketDateTime={setTicketDateTime}
+          onMeetingPoint={setMeetingPoint}
+          onDirections={setDirections}
+          onAccompaniment={setAccompaniment}
+          onImportantInfo={setImportantInfo}
           onReminderDaysBefore={setReminderDaysBefore}
         />
       )}

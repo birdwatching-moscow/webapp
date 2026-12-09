@@ -83,6 +83,27 @@ Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scena
 
 ---
 
+## Walk reminder cron
+
+**Role:** sends the walk reminder email (built from «Информация в билете») to paid orders. Route: `GET|POST /api/cron/walk-reminders`, implemented in `lib/reminders/sendWalkReminders.ts`.
+
+**Env variable** (in `.env.production`; long random string, e.g. `openssl rand -hex 32`):
+```
+CRON_SECRET=
+```
+If `CRON_SECRET` is unset the route returns 500 and sends nothing. A wrong or missing `Authorization` header returns 401.
+
+**System crontab on the VPS** (runs at the top of every hour; the job relies on the hourly cadence):
+```
+0 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://birdwatching.moscow/api/cron/walk-reminders > /dev/null
+```
+
+**Timing:** for «за N дней» the reminder goes out in the run one hour before exactly N×24h before the start, and never later than 24h before the start. Orders paid after that moment get no reminder. Each (order, walk) gets at most one reminder (`OrderItem.reminderSentAt`); a failed send is retried by the next hourly run while still inside the window.
+
+**Local development:** with `POSTBOX_KEY_ID` unset, sends count as failed and nothing is marked as sent. Trigger manually with `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/walk-reminders`.
+
+---
+
 ## Production environment (.env.production)
 
 Required variables that differ from the defaults:

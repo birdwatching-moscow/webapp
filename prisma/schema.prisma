@@ -87,11 +87,7 @@ model Walk {
   coverPhotoUrl    String      @db.VarChar(2048)
   coverPhotoCredit String?     @db.VarChar(500)
   galleryUrl       String?     @db.VarChar(2048)
-  emailSubject          String?  @db.VarChar(255)
-  emailBody             String?  @db.Text
   reminderDaysBefore    Int?
-  purchaseEmailSubject  String?  @db.VarChar(255)
-  purchaseEmailBody     String?  @db.Text
   ticketDateTime        String?  @db.VarChar(300)
   meetingPoint          String?  @db.Text
   directions            String?  @db.Text
@@ -273,6 +269,8 @@ model OrderItem {
   hasBinoculars    Boolean?
   // Snapshot of TicketType.name at checkout; NULL for orders placed before it was recorded
   ticketTypeName   String?  @db.VarChar(100)
+  // Set when the walk reminder for this (order, walk) was sent; claimed atomically by the cron job
+  reminderSentAt   DateTime? @db.Timestamptz
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   order Order @relation(fields: [orderId], references: [id])

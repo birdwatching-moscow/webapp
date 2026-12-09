@@ -3,8 +3,10 @@ import {
   POSTBOX_DEFAULT_FROM_ADDRESS,
   POSTBOX_DEFAULT_FROM_NAME,
 } from '@/lib/constants'
+import { escapeHtml, ticketInfoToHtml, ticketInfoToText } from '@/lib/ticketInfoEmail'
+import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/lib/moscowTime'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert'
 
 interface MailTemplate {
   subject: string
@@ -117,13 +119,7 @@ function rowButton(href: string, label: string, topPadding = 64): string {
 }
 
 /** Escape user-supplied strings before inserting into HTML. */
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
+const esc = escapeHtml
 
 /** Manrope 500 14px muted small-print text. */
 function rowNote(html: string, topPadding = 24, bottomPadding = 32): string {
@@ -171,6 +167,40 @@ function ticketPlural(n: number): string {
   return 'билетов'
 }
 
+/** «Информация в билете» fields, in the order they appear in emails. */
+const TICKET_INFO_SECTIONS = [
+  ['ticketDateTime', 'Дата и время'],
+  ['meetingPoint',   'Место встречи'],
+  ['directions',     'Как добраться'],
+  ['accompaniment',  'Сопровождение'],
+  ['importantInfo',  'Важная информация'],
+] as const
+
+function ticketInfoParts(data: Record<string, string>): { html: string[]; text: string } {
+  const filled = TICKET_INFO_SECTIONS
+    .map(([key, heading]) => ({ heading, value: (data[key] ?? '').trim() }))
+    .filter(s => s.value !== '')
+  return {
+    html: filled.map(s => rowSection(s.heading, ticketInfoToHtml(s.value))),
+    text: filled.map(s => `\n\n${s.heading}\n${ticketInfoToText(s.value)}`).join(''),
+  }
+}
+
+type WalkDetails = { title: string; dateTimeLine: string; location: string; ticketCount: number }
+
+function walkDetailsRow({ title, dateTimeLine, location, ticketCount }: WalkDetails): string {
+  return `<tr><td style="padding-top: 64px;">
+            <p style="margin: 0 0 8px; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 24px; line-height: 32px; color: #26241f;">${esc(title)}</p>
+            ${dateTimeLine ? `<p style="margin: 0 0 4px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(dateTimeLine)}</p>` : ''}
+            ${location ? `<p style="margin: 0 0 16px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(location)}</p>` : ''}
+            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; color: #26241f;">${ticketCount} ${ticketPlural(ticketCount)}</p>
+          </td></tr>`
+}
+
+function walkDetailsText({ title, dateTimeLine, location, ticketCount }: WalkDetails): string {
+  return `${title}${dateTimeLine ? `\n${dateTimeLine}` : ''}${location ? `\n${location}` : ''}\n${ticketCount} ${ticketPlural(ticketCount)}`
+}
+
 function orderPaidTemplate(data: Record<string, string>): MailTemplate {
   const orderId = data.orderId ?? ''
   const eventTitle = data.eventTitle ?? ''
@@ -184,15 +214,16 @@ function orderPaidTemplate(data: Record<string, string>): MailTemplate {
     ? `Ваши билеты — «${eventTitle}»`
     : 'Заказ оплачен — ваши билеты готовы'
 
-  const dateTimeLine = [eventDate, eventTime].filter(Boolean).join(', ')
+  const details: WalkDetails = {
+    title: eventTitle,
+    dateTimeLine: [eventDate, eventTime].filter(Boolean).join(', '),
+    location,
+    ticketCount,
+  }
+  const info = eventTitle ? ticketInfoParts(data) : { html: [], text: '' }
 
   const detailsRow = eventTitle
-    ? `<tr><td style="padding-top: 64px;">
-            <p style="margin: 0 0 8px; font-family: 'Montserrat', Arial, sans-serif; font-weight: 600; font-size: 24px; line-height: 32px; color: #26241f;">${esc(eventTitle)}</p>
-            ${dateTimeLine ? `<p style="margin: 0 0 4px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(dateTimeLine)}</p>` : ''}
-            ${location ? `<p style="margin: 0 0 16px; font-family: 'Manrope', Arial, sans-serif; font-weight: 500; font-size: 16px; line-height: 20px; color: #806870;">${esc(location)}</p>` : ''}
-            <p style="margin: 0; font-family: 'Manrope', Arial, sans-serif; font-weight: 600; font-size: 16px; line-height: 20px; color: #26241f;">${ticketCount} ${ticketPlural(ticketCount)}</p>
-          </td></tr>`
+    ? walkDetailsRow(details)
     : rowBody(`Вы приобрели ${ticketCount} ${ticketPlural(ticketCount)}. Билеты доступны в личном кабинете.`)
 
   return {
@@ -200,12 +231,57 @@ function orderPaidTemplate(data: Record<string, string>): MailTemplate {
     html: emailHtml([
       rowHero('Заказ оплачен', esc(eventTitle) || 'Ваши билеты готовы'),
       detailsRow,
+      ...info.html,
       rowButton(`${url}/tickets`, 'Смотреть билеты'),
       rowNote(`Заказ: ${orderId}`, 0, 8),
     ]),
     text: eventTitle
-      ? `Ваш заказ оплачен.\n\n${eventTitle}${dateTimeLine ? `\n${dateTimeLine}` : ''}${location ? `\n${location}` : ''}\n${ticketCount} ${ticketPlural(ticketCount)}\n\nСмотреть билеты: ${url}/tickets`
+      ? `Ваш заказ оплачен.\n\n${walkDetailsText(details)}${info.text}\n\nСмотреть билеты: ${url}/tickets`
       : `Ваш заказ ${orderId} оплачен. Вы приобрели ${ticketCount} ${ticketPlural(ticketCount)}.\n\nСмотреть билеты: ${url}/tickets`,
+  }
+}
+
+function daysPlural(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 14) return 'дней'
+  const r = n % 10
+  if (r === 1) return 'день'
+  if (r >= 2 && r <= 4) return 'дня'
+  return 'дней'
+}
+
+function daysLeftLine(daysLeft: number): string {
+  return daysLeft <= 1 ? 'Прогулка завтра.' : `Прогулка уже через ${daysLeft} ${daysPlural(daysLeft)}.`
+}
+
+function walkReminderTemplate(data: Record<string, string>): MailTemplate {
+  const orderId = data.orderId ?? ''
+  const eventTitle = data.eventTitle ?? ''
+  const location = (data.location ?? '').trim()
+  const startsAt = new Date(data.startsAt ?? '')
+  const ticketCount = parseInt(data.ticketCount ?? '1', 10)
+  const daysLeft = parseInt(data.daysLeft ?? '1', 10)
+  const url = appUrl()
+
+  const subject = `Напоминание: «${eventTitle}» — ${formatMoscowLongDate(startsAt)}${location ? `, ${location}` : ''}`
+  const details: WalkDetails = {
+    title: eventTitle,
+    dateTimeLine: `${formatMoscowDayMonth(startsAt)}, ${formatMoscowTime(startsAt)}`,
+    location,
+    ticketCount,
+  }
+  const info = ticketInfoParts(data)
+  const line = daysLeftLine(daysLeft)
+
+  return {
+    subject,
+    html: emailHtml([
+      rowHero('Напоминание о прогулке', esc(line)),
+      walkDetailsRow(details),
+      ...info.html,
+      rowButton(`${url}/tickets`, 'Смотреть билеты'),
+      rowNote(`Заказ: ${esc(orderId)}`, 0, 8),
+    ]),
+    text: `Напоминание о прогулке\n${line}\n\n${walkDetailsText(details)}${info.text}\n\nСмотреть билеты: ${url}/tickets\n\nЗаказ: ${orderId}`,
   }
 }
 
@@ -273,6 +349,7 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'welcome':           return welcomeTemplate(data)
     case 'password-reset':    return passwordResetTemplate(data)
     case 'order-paid':        return orderPaidTemplate(data)
+    case 'walk-reminder':     return walkReminderTemplate(data)
     case 'login-code':        return loginCodeTemplate(data)
     case 'contact-request':   return contactRequestTemplate(data)
     case 'contact-confirmation': return contactConfirmationTemplate(data)
@@ -280,19 +357,25 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
   }
 }
 
-export async function sendMail(args: {
+type MailArgs = {
   to: string | string[]
   kind: MailKind
   data: Record<string, string>
-}): Promise<void> {
-  if (!process.env.POSTBOX_KEY_ID) return
+}
+
+/**
+ * Sends a mail and reports whether the provider accepted it.
+ * Never throws: returns false on provider error or when mail is not configured.
+ */
+export async function deliverMail(args: MailArgs): Promise<boolean> {
+  if (!process.env.POSTBOX_KEY_ID) return false
 
   const fromAddress = process.env.POSTBOX_FROM_ADDRESS || POSTBOX_DEFAULT_FROM_ADDRESS
   const fromName = process.env.POSTBOX_FROM_NAME || POSTBOX_DEFAULT_FROM_NAME
-  const { subject, html, text } = buildTemplate(args.kind, args.data)
   const toAddresses = Array.isArray(args.to) ? args.to : [args.to]
 
   try {
+    const { subject, html, text } = buildTemplate(args.kind, args.data)
     await sesClient.send(new SendEmailCommand({
       FromEmailAddress: `"${fromName}" <${fromAddress}>`,
       Destination: { ToAddresses: toAddresses },
@@ -306,7 +389,14 @@ export async function sendMail(args: {
         },
       },
     }))
+    return true
   } catch (err) {
     console.error('[mail] send failed:', err)
+    return false
   }
+}
+
+/** Fire-and-forget send: same as deliverMail, result ignored. */
+export async function sendMail(args: MailArgs): Promise<void> {
+  await deliverMail(args)
 }
