@@ -1,14 +1,17 @@
-import Image from 'next/image'
+import { BirdPicture } from '@/components/BirdPicture'
 import { Button } from '@/components/ui/buttons/Button'
-import { getRandomBirdSrc } from '@/lib/footer-birds'
+import { getHeroBird } from '@/lib/footer-birds'
 import { ROUTES } from '@/utils/routes'
 import styles from './Hero.module.css'
 
 const HEADING = 'Помогаем природе через образование людей'
 const SUBHEADING = 'Знакомим людей с птицами. Организуем бердвотчерские прогулки в Москве и поездки по миру. Повышаем квалификацию через BirdID'
 
+const DESKTOP_MEDIA_SIZE = { width: 600, height: 317 }
+const MOBILE_MEDIA_SIZE = { width: 368, height: 174 }
+
 export const Hero = () => {
-  const bird = getRandomBirdSrc()
+  const bird = getHeroBird()
 
   return (
   <section className={styles.hero}>
@@ -17,7 +20,13 @@ export const Hero = () => {
     {/* Image: between heading and subtext on mobile; right column on desktop */}
     <div data-testid="hero-media" className={styles.heroMedia}>
       {bird && (
-        <Image src={bird.src} alt={bird.name} width={600} height={317} placeholder="empty" />
+        <BirdPicture
+          bird={bird}
+          desktopSize={DESKTOP_MEDIA_SIZE}
+          mobileSize={MOBILE_MEDIA_SIZE}
+          className={styles.birdImage}
+          eager
+        />
       )}
     </div>
 

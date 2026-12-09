@@ -16,10 +16,13 @@
   height: 174px;
 }
 
-.heroMedia img {
+/* Birds are transparent cutouts of varying aspect — fit, never crop.
+   Pinned to the bottom-right corner at every breakpoint (Figma). */
+.birdImage {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: right bottom;
   display: block;
 }
 
