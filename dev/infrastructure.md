@@ -87,20 +87,51 @@ Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scena
 
 **Role:** sends the walk reminder email (built from «Информация в билете») to paid orders. Route: `GET|POST /api/cron/walk-reminders`, implemented in `lib/reminders/sendWalkReminders.ts`.
 
-**Env variable** (in `.env.production`; long random string, e.g. `openssl rand -hex 32`):
-```
-CRON_SECRET=
-```
-If `CRON_SECRET` is unset the route returns 500 and sends nothing. A wrong or missing `Authorization` header returns 401.
+If `CRON_SECRET` is unset the route returns 500 `{"error":"Not configured"}` and sends nothing. A wrong or missing `Authorization` header returns 401 `{"error":"Unauthorized"}`. Success returns 200 `{"sent":…,"skipped":…,"failed":…}`.
 
-**System crontab on the VPS** (runs at the top of every hour; the job relies on the hourly cadence):
-```
-0 * * * * curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" https://birdwatching.moscow/api/cron/walk-reminders > /dev/null
-```
+### Staging setup (as configured)
+
+> These instructions describe the **staging** app. Production needs the same steps with its own app folder, port, secret file and log file.
+
+| | Staging |
+|---|---|
+| Server user | `deploy` |
+| Process manager | pm2 (as `deploy`, started by `pm2-deploy.service`), app name `birdwatching` |
+| App folder (`exec cwd`) | `/home/deploy/staging/birdwatching_moscow` |
+| App port | `127.0.0.1:3000` |
+| Secret header file | `/home/deploy/.cron-walk-reminders` (mode `600`) |
+| Cron log | `/home/deploy/cron-walk-reminders.log` |
+
+The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the staging domain is behind nginx basic auth, which also uses the `Authorization` header, so a request through nginx is rejected by nginx (HTML 401 page) before it reaches the app.
+
+1. **Secret in the app env.** Generate a long random value (`openssl rand -hex 32`) and put it into `/home/deploy/staging/birdwatching_moscow/.env.production` as a single line `CRON_SECRET=<value>` (check there is exactly one: `grep -c "^CRON_SECRET=" .env.production`). Never paste the value into chats or commit it.
+2. **Same secret in a private header file** (keeps it out of `crontab -l` and the process list):
+   ```bash
+   SECRET=$(grep '^CRON_SECRET=' /home/deploy/staging/birdwatching_moscow/.env.production | cut -d= -f2-)
+   echo "Authorization: Bearer $SECRET" > /home/deploy/.cron-walk-reminders
+   chmod 600 /home/deploy/.cron-walk-reminders
+   unset SECRET
+   ```
+3. **Restart so Next.js re-reads `.env.production`** (it is only read at startup):
+   ```bash
+   pm2 restart birdwatching --update-env
+   ```
+4. **Test by hand** — expect `200` with JSON counts:
+   ```bash
+   curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders
+   ```
+   `500 Not configured` → app does not see `CRON_SECRET` (wrong file or not restarted); `401` JSON → header file and `.env.production` values differ; `404` → reminder code not deployed.
+5. **Crontab** (`crontab -e` as `deploy`; absolute paths, file must end with a newline):
+   ```
+   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1
+   ```
+   Check with `crontab -l` and, after the next full hour, `tail /home/deploy/cron-walk-reminders.log`.
+
+The job runs at the top of every hour and relies on that cadence. The server time zone does not matter — all reminder timing is computed in absolute time / Europe/Moscow.
 
 **Timing:** for «за N дней» the reminder goes out in the run one hour before exactly N×24h before the start, and never later than 24h before the start. Orders paid after that moment get no reminder. Each (order, walk) gets at most one reminder (`OrderItem.reminderSentAt`); a failed send is retried by the next hourly run while still inside the window.
 
-**Local development:** with `POSTBOX_KEY_ID` unset, sends count as failed and nothing is marked as sent. Trigger manually with `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/walk-reminders`.
+**Local development:** with `POSTBOX_KEY_ID` unset, sends count as failed and nothing is marked as sent. Trigger manually with `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/walk-reminders` (set `CRON_SECRET` in `.env.local` first).
 
 ---
 
