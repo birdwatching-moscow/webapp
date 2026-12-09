@@ -561,7 +561,8 @@ describe('LoginPage — wrong code (registered user)', () => {
     await waitFor(() => expect(fetchCallsTo('request-login-code')).toHaveLength(2))
     expect(JSON.parse(fetchCallsTo('request-login-code')[1][1].body as string)).toEqual({ email: 'user@test.com' })
     await waitFor(() => expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull())
-    expect(screen.queryByRole('button', { name: RESEND_BTN })).toBeNull()
+    // The error clears on click; the button only goes once the resend response lands.
+    await waitFor(() => expect(screen.queryByRole('button', { name: RESEND_BTN })).toBeNull())
     expect(firstDigit()).toHaveValue('')
   })
 
