@@ -31,7 +31,17 @@ interface OrderRecord {
 export async function applyPaymentResult(input: ApplyPaymentResultInput): Promise<void> {
   const paidOrder = await prisma.$transaction(async (tx) => {
     const order = await findOrder(tx, input)
-    if (!order) return null
+    if (!order) {
+      if (input.status === 'succeeded') {
+        // Money was taken but there is no order to settle — needs a human.
+        log.error(`payment ${input.paymentId} succeeded but matches no order — manual review needed`, {
+          paymentId: input.paymentId,
+          orderId: input.orderId,
+          amountKopecks: input.amountKopecks,
+        })
+      }
+      return null
+    }
 
     if (input.status === 'pending') return null
     if (input.status === 'canceled') {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAppLogger } from '@/lib/appLogger'
-import { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_FORBIDDEN } from '@/lib/constants'
+import { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_INTERNAL_SERVER_ERROR } from '@/lib/constants'
 import { applyPaymentResult } from '@/lib/payments/applyPaymentResult'
 import { yookassaNotificationSchema } from '@/lib/validation/payment'
 
@@ -32,6 +32,8 @@ export async function POST(req: Request): Promise<NextResponse> {
     const allowlist = await getIpAllowlist()
     const clientIp = getClientIp(req)
     if (!clientIp || !allowlist.includes(clientIp)) {
+      // Warning: scanners hit this too. A burst from real ЮKassa IPs means the allowlist is stale.
+      log.warn('webhook from non-allowlisted IP', { ip: clientIp })
       return NextResponse.json({ error: 'Forbidden' }, { status: HTTP_STATUS_FORBIDDEN })
     }
   }
@@ -39,18 +41,28 @@ export async function POST(req: Request): Promise<NextResponse> {
   const body = await req.json().catch(() => null)
   const parsed = yookassaNotificationSchema.safeParse(body)
   if (!parsed.success) {
+    // Past the IP check this is (almost certainly) ЮKassa — an unparsed notification is a lost payment update.
+    log.error('webhook notification failed validation', {
+      issues: parsed.error?.issues.map(i => `${i.path.join('.')}: ${i.message}`) ?? ['body is not JSON'],
+    })
     return NextResponse.json({ error: 'Validation failed' }, { status: HTTP_STATUS_BAD_REQUEST })
   }
 
   const { event, object } = parsed.data
 
   if (event === 'payment.succeeded' || event === 'payment.canceled') {
-    await applyPaymentResult({
-      paymentId: object.id,
-      status: event === 'payment.succeeded' ? 'succeeded' : 'canceled',
-      amountKopecks: toKopecks(object.amount.value),
-      orderId: object.metadata?.orderId,
-    })
+    try {
+      await applyPaymentResult({
+        paymentId: object.id,
+        status: event === 'payment.succeeded' ? 'succeeded' : 'canceled',
+        amountKopecks: toKopecks(object.amount.value),
+        orderId: object.metadata?.orderId,
+      })
+    } catch (err) {
+      // 500 makes ЮKassa retry the notification. Payment id in the message: one alert email per payment.
+      log.error(`webhook processing failed for payment ${object.id}`, { paymentId: object.id, event, err })
+      return NextResponse.json({ error: 'Internal error' }, { status: HTTP_STATUS_INTERNAL_SERVER_ERROR })
+    }
     return NextResponse.json({ ok: true })
   }
 
