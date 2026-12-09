@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildDesired, planChanges } from '@/scripts/ops/betterstack-setup.mjs'
+import { buildDesired, planChanges, withoutUnauthorizedAttributes } from '@/scripts/ops/betterstack-setup.mjs'
 
 const ENV = {
   PROD_URL: 'https://birdwatching.moscow',
@@ -72,5 +72,29 @@ describe('planChanges — idempotent by name', () => {
     expect(plan.createHeartbeats.map(h => h.name)).toEqual([
       'walk-reminders-staging', 'walk-reminders-prod', 'server-pm2',
     ])
+  })
+})
+
+describe('withoutUnauthorizedAttributes — plans without expiry checks', () => {
+  it('drops the attributes the plan rejected and reports them', () => {
+    const spec = { pronounceable_name: 'prod-site', url: 'https://x/', ssl_expiration: 14, domain_expiration: 30, email: true }
+    const error = {
+      errors: 'Please upgrade your account before using these attributes',
+      unauthorized_attributes: { ssl_expiration: 'not in plan', domain_expiration: 'not in plan' },
+    }
+    const result = withoutUnauthorizedAttributes(spec, error)
+    expect(result).toEqual({
+      spec: { pronounceable_name: 'prod-site', url: 'https://x/', email: true },
+      dropped: ['ssl_expiration', 'domain_expiration'],
+    })
+  })
+
+  it('returns null for any other error, so it is not retried', () => {
+    expect(withoutUnauthorizedAttributes({ pronounceable_name: 'a', url: 'u' }, { errors: 'Invalid url' })).toBeNull()
+  })
+
+  it('returns null when the rejected attributes are not in the spec (nothing to drop, retry would loop)', () => {
+    const error = { unauthorized_attributes: { sms: 'not in plan' } }
+    expect(withoutUnauthorizedAttributes({ pronounceable_name: 'a', url: 'u' }, error)).toBeNull()
   })
 })

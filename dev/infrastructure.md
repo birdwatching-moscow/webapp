@@ -279,7 +279,7 @@ export PROD_HOME_KEYWORD='…' PROD_WALKS_KEYWORD='…' STAGING_HOME_KEYWORD='�
 node scripts/ops/betterstack-setup.mjs --dry-run   # shows what would be created
 node scripts/ops/betterstack-setup.mjs             # creates, then prints the heartbeat ping URLs
 ```
-Paste the printed heartbeat URLs into the crontab lines. Domain-expiry checks need a paid plan; if the API rejects `domain_expiration`, set it in the UI later. Pause the `prod-*` monitors and the `walk-reminders-prod` heartbeat while production is stopped.
+Paste the printed heartbeat URLs into the crontab lines. SSL- and domain-expiry checks need a paid BetterStack plan: on the free plan the script creates the monitors without them and prints a warning. Until then, the certificate is still checked on every request (`verify_ssl`) — an **expired** certificate makes the monitor fail, just without the advance warning. Pause the `prod-*` monitors and the `walk-reminders-prod` heartbeat while production is stopped.
 
 ### 4. Log alerts (Telemetry → logs source → Logs to metrics → dashboard chart → Add alert)
 

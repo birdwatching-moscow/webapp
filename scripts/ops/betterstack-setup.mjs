@@ -89,6 +89,50 @@ export function planChanges(desired, existing) {
 }
 
 /**
+ * When the plan rejects some attributes (422 with `unauthorized_attributes`, e.g. SSL/domain
+ * expiry on the free plan), returns the spec without them so it can be retried once.
+ * @param {MonitorSpec} spec
+ * @param {unknown} errorBody
+ * @returns {{ spec: MonitorSpec, dropped: string[] } | null} null when retrying would not help
+ */
+export function withoutUnauthorizedAttributes(spec, errorBody) {
+  const rejected = /** @type {{ unauthorized_attributes?: Record<string, string> } | null} */ (errorBody)?.unauthorized_attributes
+  if (!rejected) return null
+  const dropped = Object.keys(rejected).filter(key => key in spec)
+  if (dropped.length === 0) return null
+  const rest = Object.fromEntries(Object.entries(spec).filter(([key]) => !dropped.includes(key)))
+  return { spec: /** @type {MonitorSpec} */ (rest), dropped }
+}
+
+class ApiError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} status
+   * @param {unknown} body
+   */
+  constructor(message, status, body) {
+    super(message)
+    this.status = status
+    this.body = body
+  }
+}
+
+/**
+ * @param {string} token
+ * @param {MonitorSpec} spec
+ */
+async function createMonitor(token, spec) {
+  try {
+    await api(token, '/monitors', { method: 'POST', body: JSON.stringify(spec) })
+  } catch (err) {
+    const fallback = err instanceof ApiError ? withoutUnauthorizedAttributes(spec, err.body) : null
+    if (!fallback) throw err
+    console.warn(`  ! plan does not include ${fallback.dropped.join(', ')} — creating ${spec.pronounceable_name} without them`)
+    await api(token, '/monitors', { method: 'POST', body: JSON.stringify(fallback.spec) })
+  }
+}
+
+/**
  * @param {string} token
  * @param {string} path
  * @param {RequestInit} [init]
@@ -99,7 +143,7 @@ async function api(token, path, init = {}) {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...init.headers },
   })
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path} → ${res.status}: ${JSON.stringify(body)}`)
+  if (!res.ok) throw new ApiError(`${init.method ?? 'GET'} ${path} → ${res.status}: ${JSON.stringify(body)}`, res.status, body)
   return body
 }
 
@@ -135,7 +179,7 @@ async function main() {
 
   for (const m of plan.createMonitors) {
     console.log(`${dryRun ? '[dry-run] would create' : 'creating'} monitor ${m.pronounceable_name} → ${m.url}`)
-    if (!dryRun) await api(token, '/monitors', { method: 'POST', body: JSON.stringify(m) })
+    if (!dryRun) await createMonitor(token, m)
   }
   for (const h of plan.createHeartbeats) {
     console.log(`${dryRun ? '[dry-run] would create' : 'creating'} heartbeat ${h.name}`)
