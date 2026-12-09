@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import path from 'path'
 import { readdirSync } from 'fs'
+import { readPngSize } from '@/lib/imageSize'
 import { nameFromFilename, getHeroBird, getFooterBird } from '@/lib/footer-birds'
 
 vi.mock('fs', async (importOriginal) => {
@@ -8,12 +9,21 @@ vi.mock('fs', async (importOriginal) => {
   return { ...actual, readdirSync: vi.fn() }
 })
 
+vi.mock('@/lib/imageSize', () => ({ readPngSize: vi.fn() }))
+
+const BIRDS_DIR = path.join(process.cwd(), 'public', 'hero-footer-birds')
+
+/** Pixel size every mocked file reports unless a test overrides it. */
+const SIZE = { width: 1000, height: 500 }
+
 const FOLDER_FILES = [
   'great-tit.png',
   'hero-crossbill.png',
   'hero-robin.png',
+  'hero-swift.png',
   'kingfisher.png',
   'mobile-great-tit.png',
+  'mobile-hero-crossbill.png',
   'mobile-kingfisher.png',
   'notes.txt',
 ]
@@ -22,94 +32,56 @@ const mockFolder = (files: string[]) => {
   vi.mocked(readdirSync).mockReturnValue(files as never)
 }
 
-/** Every desktop src a picker can return, by sweeping Math.random across [0, 1). */
-const allDesktopPicks = (pick: () => { desktop: { src: string } } | null, steps = 50) => {
+/** Every value a picker can return for `key`, by sweeping Math.random across [0, 1). */
+const allPicks = <T>(pick: () => T | null, key: (v: T) => string, steps = 60) => {
   const picks = new Set<string>()
   for (let i = 0; i < steps; i++) {
     vi.spyOn(Math, 'random').mockReturnValue(i / steps)
-    const bird = pick()
-    if (bird) picks.add(bird.desktop.src)
+    const v = pick()
+    if (v) picks.add(key(v))
   }
   return picks
 }
+
+const src = (file: string) => `/hero-footer-birds/${file}`
+
+beforeEach(() => {
+  vi.mocked(readPngSize).mockReturnValue(SIZE)
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('getFooterBird', () => {
+describe('getHeroBird — desktop', () => {
   it('reads images from public/hero-footer-birds', () => {
-    mockFolder(['kingfisher.png'])
-    getFooterBird()
-    expect(readdirSync).toHaveBeenCalledWith(path.join(process.cwd(), 'public', 'hero-footer-birds'))
+    mockFolder(['hero-robin.png'])
+    getHeroBird()
+    expect(readdirSync).toHaveBeenCalledWith(BIRDS_DIR)
   })
 
-  it('picks desktop images only from unprefixed birds (no hero-, no mobile-)', () => {
+  it('picks from hero- and unprefixed birds, never mobile-', () => {
     mockFolder(FOLDER_FILES)
-    expect(allDesktopPicks(getFooterBird)).toEqual(
-      new Set(['/hero-footer-birds/great-tit.png', '/hero-footer-birds/kingfisher.png']),
-    )
+    expect(allPicks(getHeroBird, b => b.desktop.src)).toEqual(new Set([
+      src('great-tit.png'), src('hero-crossbill.png'), src('hero-robin.png'),
+      src('hero-swift.png'), src('kingfisher.png'),
+    ]))
   })
 
-  it('uses the matching mobile- variant for mobile', () => {
-    mockFolder(FOLDER_FILES)
-    for (let i = 0; i < 10; i++) {
-      vi.spyOn(Math, 'random').mockReturnValue(i / 10)
-      const bird = getFooterBird()
-      const file = bird!.desktop.src.split('/').pop()
-      expect(bird!.mobile.src).toBe(`/hero-footer-birds/mobile-${file}`)
-    }
-  })
-
-  it('falls back to the desktop image on mobile when no mobile- images exist', () => {
-    mockFolder(['kingfisher.png'])
-    const bird = getFooterBird()
-    expect(bird).toEqual({
-      desktop: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher' },
-      mobile: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher' },
+  it('reports the pixel size of the desktop and mobile files', () => {
+    mockFolder(['hero-crossbill.png', 'mobile-hero-crossbill.png'])
+    vi.mocked(readPngSize).mockImplementation(file =>
+      String(file).endsWith('mobile-hero-crossbill.png') ? { width: 984, height: 718 } : { width: 1168, height: 914 })
+    expect(getHeroBird()).toMatchObject({
+      desktop: { src: src('hero-crossbill.png'), name: 'Crossbill', width: 1168, height: 914 },
+      mobile:  { src: src('mobile-hero-crossbill.png'), name: 'Crossbill', width: 984, height: 718 },
     })
   })
 
-  it('returns null when only hero- and mobile- images exist', () => {
-    mockFolder(['hero-robin.png', 'mobile-kingfisher.png'])
-    expect(getFooterBird()).toBeNull()
-  })
-
-  it('returns null when the folder is missing', () => {
-    vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
-    expect(getFooterBird()).toBeNull()
-  })
-})
-
-describe('getHeroBird', () => {
-  it('picks desktop images from hero- and unprefixed birds, never mobile-', () => {
-    mockFolder(FOLDER_FILES)
-    expect(allDesktopPicks(getHeroBird)).toEqual(
-      new Set([
-        '/hero-footer-birds/great-tit.png',
-        '/hero-footer-birds/hero-crossbill.png',
-        '/hero-footer-birds/hero-robin.png',
-        '/hero-footer-birds/kingfisher.png',
-      ]),
-    )
-  })
-
-  it('uses the matching mobile- variant for an unprefixed bird', () => {
-    mockFolder(['kingfisher.png', 'mobile-great-tit.png', 'mobile-kingfisher.png'])
-    expect(getHeroBird()?.mobile.src).toBe('/hero-footer-birds/mobile-kingfisher.png')
-  })
-
-  it('uses a mobile- image for a hero- bird that has no mobile variant', () => {
-    mockFolder(['hero-robin.png', 'mobile-great-tit.png'])
-    expect(getHeroBird()).toEqual({
-      desktop: { src: '/hero-footer-birds/hero-robin.png', name: 'Robin' },
-      mobile: { src: '/hero-footer-birds/mobile-great-tit.png', name: 'Great tit' },
-    })
-  })
-
-  it('falls back to the desktop image on mobile when no mobile- images exist', () => {
-    mockFolder(['hero-swift.png'])
-    expect(getHeroBird()?.mobile.src).toBe('/hero-footer-birds/hero-swift.png')
+  it('skips files whose size cannot be read', () => {
+    mockFolder(['hero-robin.png', 'hero-broken.png'])
+    vi.mocked(readPngSize).mockImplementation(file => String(file).endsWith('hero-broken.png') ? null : SIZE)
+    expect(allPicks(getHeroBird, b => b.desktop.src)).toEqual(new Set([src('hero-robin.png')]))
   })
 
   it('returns null when only mobile- images exist', () => {
@@ -120,6 +92,61 @@ describe('getHeroBird', () => {
   it('returns null when the folder is missing', () => {
     vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
     expect(getHeroBird()).toBeNull()
+  })
+})
+
+describe('getHeroBird — mobile', () => {
+  it('uses the bird’s own mobile- file for a hero- bird', () => {
+    mockFolder(['hero-crossbill.png', 'mobile-hero-crossbill.png', 'mobile-kingfisher.png'])
+    expect(getHeroBird()?.mobile.src).toBe(src('mobile-hero-crossbill.png'))
+  })
+
+  it('uses the bird’s own mobile- file for an unprefixed bird', () => {
+    mockFolder(['kingfisher.png', 'mobile-great-tit.png', 'mobile-kingfisher.png'])
+    expect(getHeroBird()?.mobile.src).toBe(src('mobile-kingfisher.png'))
+  })
+
+  it('falls back to the same bird’s desktop image, never another bird', () => {
+    mockFolder(['hero-robin.png', 'mobile-great-tit.png', 'mobile-kingfisher.png'])
+    const bird = getHeroBird()
+    expect(bird?.mobile).toEqual(bird?.desktop)
+  })
+})
+
+describe('getHeroBird — right inset', () => {
+  it('insets the swift from the right edge, as in the mockup', () => {
+    mockFolder(['hero-swift.png'])
+    expect(getHeroBird()?.insetRight).toBe(true)
+  })
+
+  it.each(['hero-robin.png', 'kingfisher.png'])('keeps %s flush with the right edge', (file) => {
+    mockFolder([file])
+    expect(getHeroBird()?.insetRight).toBe(false)
+  })
+})
+
+describe('getFooterBird', () => {
+  it('picks from every mobile- image and nothing else', () => {
+    mockFolder(FOLDER_FILES)
+    expect(allPicks(getFooterBird, b => b.src)).toEqual(new Set([
+      src('mobile-great-tit.png'), src('mobile-hero-crossbill.png'), src('mobile-kingfisher.png'),
+    ]))
+  })
+
+  it('returns the photo with its name and pixel size', () => {
+    mockFolder(['mobile-kingfisher.png'])
+    vi.mocked(readPngSize).mockReturnValue({ width: 1052, height: 571 })
+    expect(getFooterBird()).toEqual({ src: src('mobile-kingfisher.png'), name: 'Kingfisher', width: 1052, height: 571 })
+  })
+
+  it('returns null when there are no mobile- images', () => {
+    mockFolder(['hero-robin.png', 'kingfisher.png'])
+    expect(getFooterBird()).toBeNull()
+  })
+
+  it('returns null when the folder is missing', () => {
+    vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
+    expect(getFooterBird()).toBeNull()
   })
 })
 
@@ -161,5 +188,9 @@ describe('nameFromFilename', () => {
 
   it('strips the mobile- prefix', () => {
     expect(nameFromFilename('mobile-great-tit.png')).toBe('Great tit')
+  })
+
+  it('strips a combined mobile-hero- prefix', () => {
+    expect(nameFromFilename('mobile-hero-crossbill.png')).toBe('Crossbill')
   })
 })

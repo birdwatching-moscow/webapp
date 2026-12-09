@@ -3,14 +3,18 @@ import { render, screen } from '@testing-library/react'
 import { Hero } from '@/components/Hero/Hero'
 
 vi.mock('next/image', () => ({
-  getImageProps: ({ src, alt }: { src: string; alt: string }) => ({ props: { src, srcSet: src, alt } }),
+  getImageProps: ({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) =>
+    ({ props: { src, srcSet: src, alt, width, height } }),
 }))
 
+const HERO_BIRD = {
+  desktop: { src: '/hero-footer-birds/hero-robin.png', name: 'Robin', width: 1466, height: 818 },
+  mobile:  { src: '/hero-footer-birds/mobile-hero-robin.png', name: 'Robin', width: 984, height: 549 },
+  insetRight: false,
+}
+
 vi.mock('@/lib/footer-birds', () => ({
-  getHeroBird: vi.fn(() => ({
-    desktop: { src: '/hero-footer-birds/hero-robin.png', name: 'Robin' },
-    mobile: { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher' },
-  })),
+  getHeroBird: vi.fn(() => HERO_BIRD),
 }))
 
 describe('Hero — structure', () => {
@@ -76,15 +80,36 @@ describe('Hero — media', () => {
     expect(source).toHaveAttribute('srcset', '/hero-footer-birds/hero-robin.png')
   })
 
-  it('serves the mobile bird as the fallback <img>', () => {
+  it('shows the desktop bird at half its pixel size (files are exported at 2×)', () => {
     const { container } = render(<Hero />)
-    const img = container.querySelector('[data-testid="hero-media"] picture img')
-    expect(img).toHaveAttribute('src', '/hero-footer-birds/mobile-kingfisher.png')
+    const source = container.querySelector('[data-testid="hero-media"] picture source')
+    expect(source).toHaveAttribute('width', '733')
+    expect(source).toHaveAttribute('height', '409')
   })
 
-  it('uses the desktop bird name as alt text', () => {
+  it('serves the mobile bird as the fallback <img> with its own proportions', () => {
+    const { container } = render(<Hero />)
+    const img = container.querySelector('[data-testid="hero-media"] picture img')
+    expect(img).toHaveAttribute('src', '/hero-footer-birds/mobile-hero-robin.png')
+    expect(img).toHaveAttribute('width', '984')
+    expect(img).toHaveAttribute('height', '549')
+  })
+
+  it('uses the bird name as alt text', () => {
     render(<Hero />)
     expect(screen.getByAltText('Robin')).toBeInTheDocument()
+  })
+
+  it('is flush with the right edge by default', () => {
+    const { container } = render(<Hero />)
+    expect(container.querySelector('[data-testid="hero-media"]')).not.toHaveAttribute('data-inset', 'right')
+  })
+
+  it('insets the bird from the right edge when getHeroBird asks for it', async () => {
+    const { getHeroBird } = await import('@/lib/footer-birds')
+    vi.mocked(getHeroBird).mockReturnValueOnce({ ...HERO_BIRD, insetRight: true })
+    const { container } = render(<Hero />)
+    expect(container.querySelector('[data-testid="hero-media"]')).toHaveAttribute('data-inset', 'right')
   })
 
   it('renders no <img> when getHeroBird returns null', async () => {
