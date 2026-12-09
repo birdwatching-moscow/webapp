@@ -21,14 +21,18 @@ async function handle(req: Request): Promise<NextResponse> {
     log.error('CRON_SECRET is not set — refusing to run')
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
-  if (!isAuthorized(req.headers.get('authorization'), secret)) {
+  const authHeader = req.headers.get('authorization')
+  if (!isAuthorized(authHeader, secret)) {
+    // Warning, not error: a wrong secret should be visible in logs without sending alert emails.
+    log.warn('unauthorized walk reminders call', { hasAuthHeader: authHeader != null })
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
     const result = await sendWalkReminders(new Date())
     if (result.sent || result.failed) log.info('walk reminders run', result)
-    return NextResponse.json(result)
+    // Non-2xx when any send failed, so the cron's heartbeat ping (sent only on success) is skipped.
+    return NextResponse.json(result, { status: result.failed > 0 ? 500 : 200 })
   } catch (err) {
     log.error('walk reminders run failed', { err: String(err) })
     return NextResponse.json({ error: 'Internal error' }, { status: 500 })
