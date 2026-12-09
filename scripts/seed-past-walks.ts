@@ -5,6 +5,7 @@
  */
 import { PrismaClient, EventStatus, OrderStatus } from '../generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { IMAGE_PLACEHOLDER } from '../utils/placeholders'
 
 const connectionString = process.env.DATABASE_URL
 if (!connectionString) throw new Error('DATABASE_URL is not set')
@@ -99,7 +100,7 @@ async function main() {
         ...walkData,
         guideId: guide.id,
         status: EventStatus.ACTIVE,
-        coverPhotoUrl: 'https://placeholder.example.com/covers/past.jpg',
+        coverPhotoUrl: IMAGE_PLACEHOLDER['4-3'],
         publishedAt: new Date(),
         publishedBy: admin.id,
       },
