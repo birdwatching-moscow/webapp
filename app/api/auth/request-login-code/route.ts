@@ -5,26 +5,19 @@ import { generateLoginCode, hashLoginCode } from '@/lib/login-code'
 import { sendMail } from '@/lib/mail'
 import { LOGIN_CODE_TTL_MS, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit, checkEmailCodeRateLimit } from '@/lib/rateLimit'
+import { checkEmailCodeRateLimit } from '@/lib/rateLimit'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { trackEmailRequestPerIp } from '@/lib/monitoring'
 import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const log = createAppLogger('auth:login-code')
 
 const SAFE_RESPONSE = { ok: true }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const ip = getClientIp(req)
-
-  const rateLimit = await checkRateLimit(ip, 'sendCode')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
 
   const result = await validateRequest(req, requestLoginCodeSchema)
   if (!result.success) {
@@ -93,3 +86,5 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ...SAFE_RESPONSE, csrfToken, registered })
 }
+
+export const POST = withRateLimit('sendCode', handlePost)

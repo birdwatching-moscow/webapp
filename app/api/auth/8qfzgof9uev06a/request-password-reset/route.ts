@@ -7,6 +7,7 @@ import { PASSWORD_RESET_TOKEN_TTL_MS } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
 import { createLogger } from '@/lib/logger'
 import { ROUTES } from '@/utils/routes'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const log = createLogger('auth:password-reset')
 
@@ -15,7 +16,7 @@ const SAFE_RESPONSE = {
   message: 'If this email is registered, a reset link has been sent.',
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const result = await validateRequest(req, requestResetSchema)
 
   if (!result.success) {
@@ -85,3 +86,5 @@ export async function POST(req: Request) {
 
   return NextResponse.json(SAFE_RESPONSE)
 }
+
+export const POST = withRateLimit('requestPasswordReset', handlePost)

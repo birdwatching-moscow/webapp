@@ -2,23 +2,11 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
-import { HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
-import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const checkEmailSchema = z.object({ email: z.string().email() })
 
-export async function POST(req: Request) {
-  const ip = getClientIp(req)
-
-  const rateLimit = await checkRateLimit(ip, 'checkEmail')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, checkEmailSchema)
   if (!result.success) return result.response
 
@@ -30,3 +18,5 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ registered: !!user })
 }
+
+export const POST = withRateLimit('checkEmail', handlePost)

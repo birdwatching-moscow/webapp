@@ -3,25 +3,14 @@ import { prisma } from '@/lib/prisma'
 import { verifyLoginCodeSchema } from '@/lib/validation/auth'
 import { hashLoginCode } from '@/lib/login-code'
 import { generateChallengeToken, hashChallengeToken } from '@/lib/auth/challenge'
-import { LOGIN_CODE_MAX_ATTEMPTS, ADMIN_CHALLENGE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
+import { LOGIN_CODE_MAX_ATTEMPTS, ADMIN_CHALLENGE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNAUTHORIZED } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
 import { verifyLoginCsrfToken } from '@/lib/auth/csrf'
-import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const sessionResponse = () => NextResponse.json({ next: 'session' })
 
-export async function POST(req: Request) {
-  const ip = getClientIp(req)
-
-  const rateLimit = await checkRateLimit(ip, 'verifyCode')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, verifyLoginCodeSchema)
   if (!result.success) return result.response
 
@@ -92,3 +81,5 @@ export async function POST(req: Request) {
   const next = user.passwordHash ? 'password' : 'set-password'
   return NextResponse.json({ next, challengeToken: rawToken })
 }
+
+export const POST = withRateLimit('verifyCode', handlePost)

@@ -3,29 +3,38 @@ import { createLogger } from '@/lib/logger'
 
 const ONE_MINUTE_MS = 60_000
 const MS_PER_SECOND = 1000
+const MIN_RETRY_AFTER_SECONDS = 1
 
 const log = createLogger('rate-limit')
 
 /**
  * Per-route budgets. Each scope has its own counter, so the steps of one flow
- * (check email → send code → verify code) never eat each other's budget.
+ * (check email → send code → verify code → sign in) never eat each other's budget.
  * Brute force on codes is additionally capped per code by LOGIN_CODE_MAX_ATTEMPTS,
  * and sending codes per email by checkEmailCodeRateLimit.
  */
 export const RATE_LIMITS = {
   /** POST /api/auth/check-email */
-  checkEmail:         { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  checkEmail:           { maxRequests: 10, windowMs: ONE_MINUTE_MS },
   /** POST /api/auth/request-login-code, /api/auth/register — both send an email */
-  sendCode:           { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  sendCode:             { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/auth/verify-login-code, /api/auth/verify-registration-code */
-  verifyCode:         { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  verifyCode:           { maxRequests: 10, windowMs: ONE_MINUTE_MS },
   /** POST /api/auth/set-initial-password */
-  setInitialPassword: { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  setInitialPassword:   { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  /** POST /api/auth/callback/* — Auth.js credential sign-in (password, code, 2FA) */
+  signIn:               { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  /** POST /api/auth/<admin path>/request-password-reset — sends an email */
+  requestPasswordReset: { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  /** POST /api/auth/<admin path>/reset-password */
+  resetPassword:        { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/checkout — keyed by user id */
-  checkout:           { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  checkout:             { maxRequests: 10, windowMs: ONE_MINUTE_MS },
 } as const
 
 export type RateLimitScope = keyof typeof RATE_LIMITS
+
+type Limit = { maxRequests: number; windowMs: number }
 
 /**
  * Codes emailed to one address. 3 per window lets people go back and request
@@ -33,58 +42,86 @@ export type RateLimitScope = keyof typeof RATE_LIMITS
  */
 export const EMAIL_CODE_LIMIT = { maxRequests: 3, windowMs: LOGIN_CODE_RESEND_WINDOW_MS } as const
 
-const CONTACT_FORM_LIMIT = { maxRequests: 3, windowMs: 10 * ONE_MINUTE_MS } as const
+export const CONTACT_FORM_LIMIT = { maxRequests: 3, windowMs: 10 * ONE_MINUTE_MS } as const
 
-type Entry = { count: number; expiresAt: number }
-type Result = { allowed: boolean; retryAfterSeconds: number }
+/** How often a store is swept for keys with no requests left inside their window. */
+export const PRUNE_INTERVAL_MS = ONE_MINUTE_MS
 
-const scopedStore = new Map<string, Entry>()
-const emailStore = new Map<string, Entry>()
-const contactFormStore = new Map<string, Entry>()
+export type RateLimitResult = { allowed: boolean; retryAfterSeconds: number }
+
+/** Timestamps of allowed requests, oldest first. */
+type Entry = { timestamps: number[]; windowMs: number }
+type Store = { entries: Map<string, Entry>; lastPrunedAt: number | null }
+
+const createStore = (): Store => ({ entries: new Map(), lastPrunedAt: null })
+
+const scopedStore = createStore()
+const emailStore = createStore()
+const contactFormStore = createStore()
+const ALL_STORES = [scopedStore, emailStore, contactFormStore]
 
 export function _resetStoreForTesting(): void {
-  scopedStore.clear()
-  emailStore.clear()
-  contactFormStore.clear()
+  for (const store of ALL_STORES) {
+    store.entries.clear()
+    store.lastPrunedAt = null
+  }
+}
+
+/** Number of tracked keys across the route-scoped limiter (tests only). */
+export function _storeSizeForTesting(): number {
+  return scopedStore.entries.size
+}
+
+/** Lazy sweep on access — no timers, so nothing holds the process open. */
+function pruneIfDue(store: Store, now: number): void {
+  if (store.lastPrunedAt === null) {
+    store.lastPrunedAt = now
+    return
+  }
+  if (now - store.lastPrunedAt < PRUNE_INTERVAL_MS) return
+
+  store.lastPrunedAt = now
+  for (const [key, entry] of store.entries) {
+    const newest = entry.timestamps.at(-1)
+    if (newest === undefined || newest <= now - entry.windowMs) store.entries.delete(key)
+  }
 }
 
 /**
- * Fixed-window counter. `scope` is only a label for the log — the key (IP or
- * email) is never logged.
+ * Sliding-window log. Only allowed requests are recorded, so a blocked client
+ * that keeps retrying is not locked out for longer than the window.
+ * `scope` is only a label for the log — the key (IP, email, user id) is never logged.
  */
-function check(
-  store: Map<string, Entry>,
-  scope: string,
-  key: string,
-  { maxRequests, windowMs }: { maxRequests: number; windowMs: number },
-): Result {
+function check(store: Store, scope: string, key: string, { maxRequests, windowMs }: Limit): RateLimitResult {
   const now = Date.now()
-  const entry = store.get(key)
+  pruneIfDue(store, now)
 
-  if (!entry || entry.expiresAt <= now) {
-    store.set(key, { count: 1, expiresAt: now + windowMs })
-    return { allowed: true, retryAfterSeconds: 0 }
-  }
+  const windowStart = now - windowMs
+  const entry = store.entries.get(key) ?? { timestamps: [], windowMs }
+  entry.timestamps = entry.timestamps.filter((t) => t > windowStart)
 
-  entry.count++
-  if (entry.count > maxRequests) {
-    const retryAfterSeconds = Math.ceil((entry.expiresAt - now) / MS_PER_SECOND)
+  if (entry.timestamps.length >= maxRequests) {
+    store.entries.set(key, entry)
+    const freesAt = entry.timestamps[0] + windowMs
+    const retryAfterSeconds = Math.max(MIN_RETRY_AFTER_SECONDS, Math.ceil((freesAt - now) / MS_PER_SECOND))
     log.warn('rate limited', { scope, retryAfterSeconds })
     return { allowed: false, retryAfterSeconds }
   }
 
+  entry.timestamps.push(now)
+  store.entries.set(key, entry)
   return { allowed: true, retryAfterSeconds: 0 }
 }
 
 /** `key` is the client IP (or user id for checkout); `scope` picks the route's budget. */
-export function checkRateLimit(key: string, scope: RateLimitScope): Result {
+export function checkRateLimit(key: string, scope: RateLimitScope): RateLimitResult {
   return check(scopedStore, scope, `${scope}:${key}`, RATE_LIMITS[scope])
 }
 
-export function checkEmailCodeRateLimit(email: string): Result {
+export function checkEmailCodeRateLimit(email: string): RateLimitResult {
   return check(emailStore, 'emailCode', email, EMAIL_CODE_LIMIT)
 }
 
-export function checkContactFormRateLimit(ip: string): Result {
+export function checkContactFormRateLimit(ip: string): RateLimitResult {
   return check(contactFormStore, 'contactForm', ip, CONTACT_FORM_LIMIT)
 }

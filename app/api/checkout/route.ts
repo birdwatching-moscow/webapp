@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { checkRateLimit } from '@/lib/rateLimit'
+import { enforceRateLimit } from '@/lib/api/withRateLimit'
 import { createPayment } from '@/lib/payments/yookassa'
 import { kopecksToString } from '@/lib/payments/money'
 import { buildReceipt, truncateDescription } from '@/lib/payments/receipt'
@@ -11,7 +11,6 @@ import {
   PAYMENT_HOLD_MINUTES,
   HTTP_STATUS_CONFLICT,
   HTTP_STATUS_UNAUTHORIZED,
-  HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_BAD_GATEWAY,
 } from '@/lib/constants'
 import type { Prisma } from '@/generated/prisma/client'
@@ -187,13 +186,8 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: HTTP_STATUS_UNAUTHORIZED })
   }
 
-  const rateLimit = await checkRateLimit(userId, 'checkout')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
+  const rateLimited = await enforceRateLimit(userId, 'checkout')
+  if (rateLimited) return rateLimited
 
   const parsed = await validateRequest(req, checkoutBodySchema)
   if (!parsed.success) return parsed.response
