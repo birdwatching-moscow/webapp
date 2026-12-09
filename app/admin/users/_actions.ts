@@ -4,6 +4,10 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin, isSuperAdmin } from '@/lib/auth/permissions'
 import type { Role } from '@/generated/prisma/client'
+import { createAppLogger } from '@/lib/appLogger'
+
+// Audit trail for BetterStack log alerts. Warning level: visible and alertable, but no alert email.
+const log = createAppLogger('admin:audit')
 
 async function requireAdmin() {
   const session = await auth()
@@ -42,6 +46,9 @@ export async function changeUserRole(targetUserId: string, newRole: Role): Promi
       },
     })
   })
+  log.warn('admin action: role changed', {
+    actorId: session.user.id, targetUserId, fromRole: target.role, toRole: newRole,
+  })
   revalidatePath('/admin/users')
 }
 
@@ -69,6 +76,7 @@ export async function blockUser(targetUserId: string): Promise<void> {
     where: { id: targetUserId },
     data: { blockedAt: new Date(), sessionVersion: { increment: 1 } },
   })
+  log.warn('admin action: user blocked', { actorId: session.user.id, targetUserId, targetRole: target.role })
   revalidatePath('/admin/users')
 }
 
@@ -82,6 +90,7 @@ export async function unblockUser(targetUserId: string): Promise<void> {
   }
 
   await prisma.user.update({ where: { id: targetUserId }, data: { blockedAt: null } })
+  log.warn('admin action: user unblocked', { actorId: session.user.id, targetUserId, targetRole: target.role })
   revalidatePath('/admin/users')
 }
 
@@ -101,5 +110,6 @@ export async function deleteUser(targetUserId: string): Promise<void> {
     where: { id: targetUserId },
     data: { deletedAt: new Date(), sessionVersion: { increment: 1 } },
   })
+  log.warn('admin action: user deleted', { actorId: session.user.id, targetUserId, targetRole: target.role })
   revalidatePath('/admin/users')
 }
