@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -18,6 +18,15 @@ interface Props {
   readOnlyDuration?: boolean
 }
 
+/** Calendar days from start to end inclusive, or null if either date is missing/invalid or end is before start. */
+function inclusiveDays(startsAt: string, endsAt: string): number | null {
+  if (!startsAt || !endsAt) return null
+  const start = new Date(startsAt)
+  const end   = new Date(endsAt)
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) return null
+  return Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+}
+
 export function WalkSectionDateTime({
   startsAt, endsAt, location,
   onStartsAt, onEndsAt, onLocation,
@@ -29,7 +38,6 @@ export function WalkSectionDateTime({
   const inputType = dateOnly ? 'date' : 'datetime-local'
   const dateOrderError = startsAt && endsAt && endsAt <= startsAt
 
-  const [computedDays, setComputedDays] = useState<number | null>(null)
 
   useEffect(() => {
     if (!dateOnly || !onDurationDays || !startsAt || !endsAt) return
@@ -41,13 +49,7 @@ export function WalkSectionDateTime({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startsAt, endsAt])
 
-  useEffect(() => {
-    if (!readOnlyDuration || !startsAt || !endsAt) { setComputedDays(null); return }
-    const start = new Date(startsAt)
-    const end   = new Date(endsAt)
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) { setComputedDays(null); return }
-    setComputedDays(Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1)
-  }, [startsAt, endsAt, readOnlyDuration])
+  const computedDays = readOnlyDuration ? inclusiveDays(startsAt, endsAt) : null
 
   return (
     <section className={styles.section}>

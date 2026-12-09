@@ -58,6 +58,24 @@ const STATUS_LABELS: Record<string, string> = {
   PAST:      'Завершена',
 }
 
+const MS_PER_DAY = 86_400_000
+
+/** Keep one programme day per calendar day between the dates; day 0 (arrival) and filled days are preserved. */
+function syncDaysToDates(prev: DayRow[], startsAt: string, endsAt: string): DayRow[] {
+  if (!startsAt || !endsAt) return prev
+  const start = new Date(startsAt)
+  const end   = new Date(endsAt)
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) return prev
+  const count = Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1
+  const existing = new Map(prev.map(d => [d.dayNumber, d]))
+  const dayZero = existing.get(0)
+  const numbered = Array.from({ length: count }, (_, i) => {
+    const n = i + 1
+    return existing.get(n) ?? { clientId: makeKey(), dayNumber: n, title: '', description: '', photoUrl: '', photoCredit: '' }
+  })
+  return dayZero ? [dayZero, ...numbered] : numbered
+}
+
 function statusBadgeClass(status: string) {
   if (status === EventStatus.DRAFT)     return styles.badgeDRAFT
   if (status === EventStatus.ACTIVE)    return styles.badgeACTIVE
@@ -91,7 +109,11 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   )
   const [spotsLeft, setSpotsLeft]     = useState(String(expedition.spotsLeft))
   const [guideIds, setGuideIds]       = useState<string[]>(expedition.guideIds)
-  const [days, setDays]               = useState<DayRow[]>(() => [...expedition.days].sort((a, b) => a.dayNumber - b.dayNumber))
+  const [days, setDays]               = useState<DayRow[]>(() => syncDaysToDates(
+    [...expedition.days].sort((a, b) => a.dayNumber - b.dayNumber),
+    expedition.startsAt,
+    expedition.endsAt,
+  ))
   const [formTab, setFormTab]         = useState<'main' | 'days'>('main')
   const [dragOverId, setDragOverId]   = useState<string | null>(null)
   const [draggingId, setDraggingId]   = useState<string | null>(null)
@@ -147,24 +169,6 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     window.addEventListener('beforeunload', onBeforeUnload)
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [isDirty])
-
-  useEffect(() => {
-    if (!startsAt || !endsAt) return
-    const start = new Date(startsAt)
-    const end   = new Date(endsAt)
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) return
-    const count = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
-    setDays(prev => {
-      const existing = new Map(prev.map(d => [d.dayNumber, d]))
-      const dayZero = existing.get(0)
-      const numbered = Array.from({ length: count }, (_, i) => {
-        const n = i + 1
-        return existing.get(n) ?? { clientId: makeKey(), dayNumber: n, title: '', description: '', photoUrl: '', photoCredit: '' }
-      })
-      return dayZero ? [dayZero, ...numbered] : numbered
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startsAt, endsAt])
 
   function expeditionsListHref() {
     const from = searchParams.get('from')
@@ -490,8 +494,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
 
           <WalkSectionDateTime
             startsAt={startsAt} endsAt={endsAt}
-            onStartsAt={v => { setStartsAt(v); markDirty() }}
-            onEndsAt={v => { setEndsAt(v); markDirty() }}
+            onStartsAt={v => { setStartsAt(v); setDays(prev => syncDaysToDates(prev, v, endsAt)); markDirty() }}
+            onEndsAt={v => { setEndsAt(v); setDays(prev => syncDaysToDates(prev, startsAt, v)); markDirty() }}
             durationDays={durationDays}
             onDurationDays={v => { setDurationDays(v); markDirty() }}
             disabled={!isEditable}

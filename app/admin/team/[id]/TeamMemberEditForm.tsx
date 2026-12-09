@@ -21,12 +21,18 @@ export function TeamMemberEditForm({
   memberId, sortOrder,
   defaultName, defaultPhotoUrl, defaultEducation, defaultAchievements, defaultProfileLink,
 }: Props) {
-  const [state, action, pending] = useActionState(saveTeamMemberForm, null)
   const [isDirty, setIsDirty] = useState(false)
+  const [state, action, pending] = useActionState(
+    async (prev: Awaited<ReturnType<typeof saveTeamMemberForm>>, formData: FormData) => {
+      const result = await saveTeamMemberForm(prev, formData)
+      if (result?.success === true) setIsDirty(false)
+      return result
+    },
+    null,
+  )
 
   useEffect(() => {
     if (state?.success === false) window.scrollTo({ top: 0, behavior: 'smooth' })
-    if (state?.success === true) setIsDirty(false)
   }, [state])
 
   return (
