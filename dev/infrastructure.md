@@ -129,12 +129,12 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
 
 ### Production setup
 
-Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `deploy`). Do this when the reminder code is deployed to production. Values that are not yet confirmed are marked `<…>` — fill them in here once known.
+Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `deploy`). Do this when the reminder code is deployed to production. The production port is not yet confirmed and is marked `<prod port>` — fill it in once set.
 
 | | Production |
 |---|---|
 | Process manager | pm2 (as `deploy`), app name `birdwatching-prod` |
-| App folder (`exec cwd`) | `<prod app folder>` — get it with `pm2 describe birdwatching-prod \| grep "exec cwd"` |
+| App folder (`exec cwd`) | `/home/deploy/prod/birdwatching_moscow` |
 | App port | `<prod port>` — must **not** be `3000` (taken by staging); set via `PORT` in the prod pm2 config, and nginx's `birdwatching.moscow` block must `proxy_pass` to the same port |
 | Secret header file | `/home/deploy/.cron-walk-reminders-prod` (mode `600`) |
 | Cron log | `/home/deploy/cron-walk-reminders-prod.log` |
@@ -146,17 +146,19 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    pm2 list                      # birdwatching-prod: status online, uptime growing, ↺ not increasing
    ss -ltn | grep <prod port>    # something LISTENs on the prod port
    ```
-   If it keeps restarting, see `pm2 logs birdwatching-prod --lines 40 --nostream` first (e.g. `EADDRINUSE` = port clash with staging).
-1. **Secret in the prod env** — a new value, one line in `<prod app folder>/.env.production`:
+   If it keeps restarting, see `pm2 logs birdwatching-prod --lines 40 --nostream` first:
+   - `CLI.COMMAND_MOVED` / ``migrate deploy` has been replaced`` → `prisma` resolves to the Prisma 8 CLI instead of the project's pinned Prisma 7. Run `pnpm install --frozen-lockfile` in the app folder (dev dependencies included — `prisma` is a devDependency) and check `pnpm exec prisma --version` prints `7.10.1`.
+   - `EADDRINUSE` → port clash with staging; give prod its own `PORT`.
+1. **Secret in the prod env** — a new value, one line in `/home/deploy/prod/birdwatching_moscow/.env.production`:
    ```bash
-   cd <prod app folder>
+   cd /home/deploy/prod/birdwatching_moscow
    grep -c "^CRON_SECRET=" .env.production      # must print 0 before adding, 1 after
    echo "CRON_SECRET=$(openssl rand -hex 32)" >> .env.production
    ```
    Make sure the previous last line ended with a newline (`tail -2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
 2. **Header file from that value:**
    ```bash
-   SECRET=$(grep '^CRON_SECRET=' <prod app folder>/.env.production | cut -d= -f2-)
+   SECRET=$(grep '^CRON_SECRET=' /home/deploy/prod/birdwatching_moscow/.env.production | cut -d= -f2-)
    echo "Authorization: Bearer $SECRET" > /home/deploy/.cron-walk-reminders-prod
    chmod 600 /home/deploy/.cron-walk-reminders-prod
    unset SECRET
