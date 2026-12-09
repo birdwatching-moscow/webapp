@@ -2,6 +2,10 @@ import type { MetadataRoute } from 'next'
 import { prisma } from '@/lib/prisma'
 import { EventStatus } from '@/generated/prisma/client'
 
+// Rendered per request: the list of active walks/expeditions changes after deploy,
+// and the build (CI) has no database to query.
+export const dynamic = 'force-dynamic'
+
 const BASE_URL = 'https://birdwatching.moscow'
 
 const staticRoutes: MetadataRoute.Sitemap = [
