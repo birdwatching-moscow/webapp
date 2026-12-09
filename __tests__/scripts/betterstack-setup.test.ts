@@ -45,7 +45,7 @@ describe('buildDesired', () => {
   })
 
   it('throws listing every missing variable, so nothing is created half-configured', () => {
-    expect(() => buildDesired({ PROD_URL: 'https://x' })).toThrow(/STAGING_URL.*PROD_HOME_KEYWORD/s)
+    expect(() => buildDesired({ PROD_URL: 'https://x' })).toThrow(/STAGING_URL[\s\S]*PROD_HOME_KEYWORD/)
   })
 
   it('strips a trailing slash from the base URLs', () => {
