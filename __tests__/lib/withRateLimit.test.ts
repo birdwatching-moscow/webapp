@@ -60,15 +60,15 @@ describe('withRateLimit', () => {
 })
 
 describe('enforceRateLimit', () => {
-  it('SC14: returns null when allowed', () => {
-    expect(enforceRateLimit('user-1', 'checkout')).toBeNull()
+  it('SC14: returns null when allowed', async () => {
+    expect(await enforceRateLimit('user-1', 'checkout')).toBeNull()
     expect(checkRateLimitMock).toHaveBeenCalledWith('user-1', 'checkout')
   })
 
   it('SC14: returns a 429 response with Retry-After when blocked', async () => {
     checkRateLimitMock.mockReturnValue(BLOCKED)
 
-    const res = enforceRateLimit('user-1', 'checkout')
+    const res = await enforceRateLimit('user-1', 'checkout')
 
     expect(res).not.toBeNull()
     expect(res!.status).toBe(TOO_MANY_REQUESTS)
