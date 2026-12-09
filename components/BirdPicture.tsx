@@ -1,55 +1,61 @@
 import { getImageProps } from 'next/image'
-import type { ResponsiveBird } from '@/lib/footer-birds'
+import type { HeroBird } from '@/lib/footer-birds'
 
 /** Matches the site-wide desktop breakpoint used in the CSS modules. */
 const DESKTOP_MEDIA = '(min-width: 1248px)'
 const MOBILE_SIZES = '100vw'
-
-type Size = { width: number; height: number }
+/** Desktop hero files are exported at 2× the size they appear at in the mockup. */
+const DESKTOP_PIXEL_DENSITY = 2
 
 type BirdPictureProps = {
-  bird: ResponsiveBird
-  /** Rendered box size on desktop — also used for the desktop `sizes` hint. */
-  desktopSize: Size
-  /** Rendered box size on mobile (width is fluid; only used for srcset/aspect). */
-  mobileSize: Size
+  bird: HeroBird
   className?: string
   /** Above-the-fold images load eagerly with high fetch priority. */
   eager?: boolean
 }
 
 /**
- * Art-directed bird image: the desktop photo above the breakpoint,
- * the mobile- variant below it. Server Component — no client JS.
+ * Art-directed bird image: the desktop photo at half its pixel size above the
+ * breakpoint, the bird's mobile image below it. Server Component — no client JS.
  */
-export const BirdPicture = ({ bird, desktopSize, mobileSize, className, eager = false }: BirdPictureProps) => {
-  const loading = eager ? 'eager' : 'lazy'
-  const fetchPriority = eager ? 'high' : 'auto'
+export const BirdPicture = ({ bird, className, eager = false }: BirdPictureProps) => {
+  const { desktop, mobile } = bird
+  const desktopWidth = Math.round(desktop.width / DESKTOP_PIXEL_DENSITY)
+  const desktopHeight = Math.round(desktop.height / DESKTOP_PIXEL_DENSITY)
+  const desktopSizes = `${desktopWidth}px`
 
   const {
     props: { srcSet: desktopSrcSet },
   } = getImageProps({
-    src: bird.desktop.src,
-    alt: bird.desktop.name,
-    ...desktopSize,
-    sizes: `${desktopSize.width}px`,
+    src: desktop.src,
+    alt: desktop.name,
+    width: desktopWidth,
+    height: desktopHeight,
+    sizes: desktopSizes,
   })
 
   const {
     props: { srcSet: mobileSrcSet, ...imgProps },
   } = getImageProps({
-    src: bird.mobile.src,
-    alt: bird.desktop.name,
-    ...mobileSize,
+    src: mobile.src,
+    alt: desktop.name,
+    width: mobile.width,
+    height: mobile.height,
     sizes: MOBILE_SIZES,
-    loading,
-    fetchPriority,
+    loading: eager ? 'eager' : 'lazy',
+    fetchPriority: eager ? 'high' : 'auto',
   })
 
   return (
     <picture>
-      <source media={DESKTOP_MEDIA} srcSet={desktopSrcSet} sizes={`${desktopSize.width}px`} />
-      <img {...imgProps} srcSet={mobileSrcSet} alt={bird.desktop.name} className={className} />
+      <source
+        media={DESKTOP_MEDIA}
+        srcSet={desktopSrcSet}
+        sizes={desktopSizes}
+        width={desktopWidth}
+        height={desktopHeight}
+      />
+      <img {...imgProps} srcSet={mobileSrcSet} alt={desktop.name} className={className} />
     </picture>
   )
 }

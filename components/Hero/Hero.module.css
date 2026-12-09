@@ -11,19 +11,18 @@
 
 .heading { display: block; }
 
+/* Mobile: the bird spans the content width; its height follows the file's proportions */
 .heroMedia {
   width: 100%;
-  height: 174px;
 }
 
-/* Birds are transparent cutouts of varying aspect — fit, never crop.
-   Pinned to the bottom-right corner at every breakpoint (Figma). */
+/* Birds are transparent cutouts cropped by the designer — never crop them again.
+   No `width` here: on desktop the size comes from the <source> width/height (file px ÷ 2). */
 .birdImage {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: right bottom;
   display: block;
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
 }
 
 .subheading {
@@ -31,28 +30,42 @@
   color: var(--color-muted-foreground);
 }
 
-/* ─── Desktop: CSS grid ───────────────────────────────────────────────────── */
+/* ─── Desktop ─────────────────────────────────────────────────────────────── */
 /*
-  Grid layout (1fr = half the content area):
+  Text sits in the left column, vertically centred. The bird is taken out of
+  the grid and pinned to the hero's bottom-right corner (Figma: bottom edge on
+  the hero's bottom, right edge on the content edge), at its own size.
+
   ┌─────────────────┬─────────────────┐
-  │  headingDesktop │                 │
-  ├─────────────────┤   heroMedia     │
-  │  subheading     │                 │
-  ├─────────────────┤                 │
-  │  cta            │                 │
-  └─────────────────┴─────────────────┘
+  │  heading        │                 │
+  │  subheading     │           ┌─────┤
+  │  cta            │           │bird │
+  └─────────────────┴───────────┴─────┘
 */
 
 @media (min-width: 1248px) {
   .hero {
+    /* Values from the Figma hero (1440 frame) */
+    --hero-min-height: 633px;
+    --hero-bird-inset: 86px;    /* right inset for birds the mockup sets in (swift) */
+
+    position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto auto auto;
+    align-content: center;
     column-gap: var(--space-7);
     row-gap: var(--space-3);
-    align-items: start;
+    min-height: var(--hero-min-height);
     padding-top: var(--space-10);
-    padding-bottom: 0;
+    padding-bottom: var(--space-10);
+  }
+
+  .heading,
+  .subheading,
+  .cta {
+    position: relative;
+    z-index: 1;
   }
 
   .heading {
@@ -61,10 +74,27 @@
   }
 
   .heroMedia {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    height: 317px;
-    align-self: center;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%; /* the right half — the bird never covers the text */
+    right: var(--page-gutter);
+    width: auto;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+
+  .heroMedia[data-inset='right'] {
+    right: calc(var(--page-gutter) + var(--hero-bird-inset));
+  }
+
+  /* Never taller than the hero; if capped, keep proportions and stay bottom-right */
+  .birdImage {
+    max-height: 100%;
+    object-fit: contain;
+    object-position: right bottom;
   }
 
   .subheading {

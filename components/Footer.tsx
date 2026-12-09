@@ -1,5 +1,5 @@
+import Image from 'next/image'
 import Link from 'next/link'
-import { BirdPicture } from '@/components/BirdPicture'
 import { Logo } from '@/components/ui/logo/Logo'
 import { getFooterBird } from '@/lib/footer-birds'
 import { ROUTES } from '@/utils/routes'
@@ -25,8 +25,8 @@ const CONTACT_LINKS: { label: string; href: string; external?: true }[] = [
   { label: 'Телеграм',            href: 'https://t.me/birdwatching_moscow',    external: true },
 ]
 
-const DESKTOP_PHOTO_SIZE = { width: 355, height: 187 }
-const MOBILE_PHOTO_SIZE = { width: 368, height: 190 }
+/** Full width on mobile; a 355px-wide box on desktop. */
+const PHOTO_SIZES = '(min-width: 1248px) 355px, 100vw'
 
 export const Footer = () => {
   const year = new Date().getFullYear()
@@ -44,10 +44,12 @@ export const Footer = () => {
 
         <div className={styles.birdPhoto}>
           {bird && (
-            <BirdPicture
-              bird={bird}
-              desktopSize={DESKTOP_PHOTO_SIZE}
-              mobileSize={MOBILE_PHOTO_SIZE}
+            <Image
+              src={bird.src}
+              alt={bird.name}
+              width={bird.width}
+              height={bird.height}
+              sizes={PHOTO_SIZES}
               className={styles.birdImage}
             />
           )}
