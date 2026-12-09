@@ -91,7 +91,7 @@ If `CRON_SECRET` is unset the route returns 500 `{"error":"Not configured"}` and
 
 ### Staging setup (as configured)
 
-> These instructions describe the **staging** app. Production needs the same steps with its own app folder, port, secret file and log file.
+> These instructions describe the **staging** app. For production see [Production setup](#production-setup) below — it uses its own app folder, port, secret, secret file and log file.
 
 | | Staging |
 |---|---|
@@ -126,6 +126,53 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
    0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1
    ```
    Check with `crontab -l` and, after the next full hour, `tail /home/deploy/cron-walk-reminders.log`.
+
+### Production setup
+
+Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `deploy`). Do this when the reminder code is deployed to production. Values that are not yet confirmed are marked `<…>` — fill them in here once known.
+
+| | Production |
+|---|---|
+| Process manager | pm2 (as `deploy`), app name `birdwatching-prod` |
+| App folder (`exec cwd`) | `<prod app folder>` — get it with `pm2 describe birdwatching-prod \| grep "exec cwd"` |
+| App port | `<prod port>` — must **not** be `3000` (taken by staging); set via `PORT` in the prod pm2 config, and nginx's `birdwatching.moscow` block must `proxy_pass` to the same port |
+| Secret header file | `/home/deploy/.cron-walk-reminders-prod` (mode `600`) |
+| Cron log | `/home/deploy/cron-walk-reminders-prod.log` |
+
+Use a **different secret from staging**, so a leaked staging secret cannot trigger production sends.
+
+0. **Check the app is up and on its own port:**
+   ```bash
+   pm2 list                      # birdwatching-prod: status online, uptime growing, ↺ not increasing
+   ss -ltn | grep <prod port>    # something LISTENs on the prod port
+   ```
+   If it keeps restarting, see `pm2 logs birdwatching-prod --lines 40 --nostream` first (e.g. `EADDRINUSE` = port clash with staging).
+1. **Secret in the prod env** — a new value, one line in `<prod app folder>/.env.production`:
+   ```bash
+   cd <prod app folder>
+   grep -c "^CRON_SECRET=" .env.production      # must print 0 before adding, 1 after
+   echo "CRON_SECRET=$(openssl rand -hex 32)" >> .env.production
+   ```
+   Make sure the previous last line ended with a newline (`tail -2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
+2. **Header file from that value:**
+   ```bash
+   SECRET=$(grep '^CRON_SECRET=' <prod app folder>/.env.production | cut -d= -f2-)
+   echo "Authorization: Bearer $SECRET" > /home/deploy/.cron-walk-reminders-prod
+   chmod 600 /home/deploy/.cron-walk-reminders-prod
+   unset SECRET
+   ```
+3. **Restart:** `pm2 restart birdwatching-prod --update-env`
+4. **Test by hand** — expect `200` with JSON counts:
+   ```bash
+   curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:<prod port>/api/cron/walk-reminders
+   ```
+5. **Add a second line to the same crontab** (`crontab -e` as `deploy`, keep the staging line):
+   ```
+   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:<prod port>/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1
+   ```
+   `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:<prod port>`, `.cron-walk-reminders-prod`).
+
+Calling `127.0.0.1` directly works whether or not nginx protects the production domain, and keeps the request on the server.
 
 The job runs at the top of every hour and relies on that cadence. The server time zone does not matter — all reminder timing is computed in absolute time / Europe/Moscow.
 
