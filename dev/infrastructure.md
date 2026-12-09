@@ -87,9 +87,31 @@ Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scena
 
 **Role:** sends the walk reminder email (built from «Информация в билете») to paid orders. Route: `GET|POST /api/cron/walk-reminders`, implemented in `lib/reminders/sendWalkReminders.ts`.
 
-If `CRON_SECRET` is unset the route returns 500 `{"error":"Not configured"}` and sends nothing. A wrong or missing `Authorization` header returns 401 `{"error":"Unauthorized"}`. Success returns 200 `{"sent":…,"skipped":…,"failed":…}`.
+Responses:
 
-### Staging setup (as configured)
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"sent":…,"skipped":…,"failed":0}` | Run OK |
+| 500 | `{"sent":…,"skipped":…,"failed":N}` (N > 0) | Some reminders failed to send; they are retried next hour while still in the window |
+| 500 | `{"error":"Not configured"}` | `CRON_SECRET` not set in the app env; nothing sent |
+| 500 | `{"error":"Internal error"}` | Job crashed (e.g. DB unavailable) |
+| 401 | `{"error":"Unauthorized"}` | Wrong or missing `Authorization` header (logged as a warning, without the header value) |
+
+### Monitoring: how you find out a run failed
+
+| Failure | How you learn about it |
+|---|---|
+| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
+| Wrong secret (401) | Warning in the logs (BetterStack if `LOGTAIL_TOKEN` is set) — no email. Caught by the heartbeat. |
+| App down / 502 / connection refused, cron not running, server rebooted, crontab line removed | Only the heartbeat — the app is never reached, so it cannot report anything. |
+
+**Heartbeat (dead man's switch).** Each cron line pings a BetterStack heartbeat URL **only if the call returned 2xx** (`--fail-with-body` turns 4xx/5xx into a failure while still writing the response to the log, and `&&` skips the ping). If no ping arrives within period + grace, BetterStack alerts.
+
+1. BetterStack → Uptime → Heartbeats → *Create heartbeat*: period **1 hour**, grace **15 minutes**, choose the alert recipients (email/Telegram). One heartbeat per environment (`walk-reminders-staging`, `walk-reminders-prod`).
+2. Copy its URL (`https://uptime.betterstack.com/api/v1/heartbeat/<id>`) into the crontab line — see the crontab steps below. The URL is not secret-critical (it can only report "alive"), but keep it out of the repo anyway.
+3. While an environment is intentionally stopped, comment out its crontab line (`#`) and pause its heartbeat in BetterStack, otherwise it alerts every hour.
+
+
 
 > These instructions describe the **staging** app. For production see [Production setup](#production-setup) below — it uses its own app folder, port, secret, secret file and log file.
 
@@ -123,9 +145,9 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
    `500 Not configured` → app does not see `CRON_SECRET` (wrong file or not restarted); `401` JSON → header file and `.env.production` values differ; `404` → reminder code not deployed.
 5. **Crontab** (`crontab -e` as `deploy`; absolute paths, file must end with a newline):
    ```
-   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<staging-heartbeat-id> > /dev/null
    ```
-   Check with `crontab -l` and, after the next full hour, `tail /home/deploy/cron-walk-reminders.log`.
+   Check with `crontab -l` and, after the next full hour, `tail -n 3 /home/deploy/cron-walk-reminders.log` (this server's `tail` needs `-n 3`, not `-3`).
 
 ### Production setup
 
@@ -161,7 +183,7 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    grep -c "^CRON_SECRET=" .env.production      # must print 0 before adding, 1 after
    echo "CRON_SECRET=$(openssl rand -hex 32)" >> .env.production
    ```
-   Make sure the previous last line ended with a newline (`tail -2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
+   Make sure the previous last line ended with a newline (`tail -n 2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
 2. **Header file from that value:**
    ```bash
    SECRET=$(grep '^CRON_SECRET=' /home/deploy/prod/birdwatching_moscow/.env.production | cut -d= -f2-)
@@ -176,7 +198,7 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    ```
 5. **Add a second line to the same crontab** (`crontab -e` as `deploy`, keep the staging line):
    ```
-   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<prod-heartbeat-id> > /dev/null
    ```
    `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:3001`, `.cron-walk-reminders-prod`).
 
@@ -187,6 +209,108 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 **Timing:** for «за N дней» the reminder goes out in the run one hour before exactly N×24h before the start, and never later than 24h before the start. Orders paid after that moment get no reminder. Each (order, walk) gets at most one reminder (`OrderItem.reminderSentAt`); a failed send is retried by the next hourly run while still inside the window.
 
 **Local development:** with `POSTBOX_KEY_ID` unset, sends count as failed and nothing is marked as sent. Trigger manually with `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/walk-reminders` (set `CRON_SECRET` in `.env.local` first).
+
+---
+
+## Monitoring and alerts (BetterStack)
+
+All external monitoring runs in BetterStack (the same account that receives app logs via `LOGTAIL_TOKEN`). The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+
+Priority order: 1 → 2 → 3 before launch; 4 before real orders; 5–6 when convenient.
+
+### 1. Uptime monitors (Uptime → Monitors → Create monitor)
+
+| Monitor | Type | URL | Settings |
+|---|---|---|---|
+| `prod-site` | Keyword | `https://birdwatching.moscow/` | Keyword: a phrase from the home page **body** (see note); check every 1 min (or plan minimum); confirmation period 2 min; recovery 3 min |
+| `prod-walks` | Keyword | `https://birdwatching.moscow/walks` | Keyword: a phrase from the walks page body; every 3 min — catches DB problems (the page reads walks from the DB) |
+| `staging-site` | Keyword | staging URL | Same as `prod-site`; **Advanced → HTTP basic auth**: staging nginx user/password (staging is behind basic auth) |
+
+Notes:
+- Keyword (not plain status) monitors catch a 200 page that renders an error. Pick the keyword from the page **body**, not the header/footer: `Прогулки` is in the header nav, so it appears on every page, including error pages. Copy a heading or sentence from the live page and update the monitor if that copy changes.
+- Pause `prod-*` monitors while production is intentionally stopped (a paused monitor sends no alerts).
+- Checks run from BetterStack regions (EU/US/Asia/AU) — if the site is ever geo-restricted, a monitor shows it as down.
+
+### 2. SSL and domain expiry (in the `prod-site` monitor → Advanced settings)
+
+- **SSL certificate expiration: 14 days.** Certificates are renewed automatically on the server; this alert fires only if renewal silently fails. Set it on `staging-site` too — each hostname has its own certificate.
+- **Domain expiration: 30 days** for `birdwatching.moscow` (needs a paid BetterStack plan). Without it, put the registrar's renewal date in a shared calendar.
+
+### 3. Heartbeats (Uptime → Heartbeats)
+
+Each heartbeat expects a ping at least once per period; a missing ping = alert. Pings are sent **only after the job succeeded** (`--fail-with-body` / `-f` + `&&`, or the script's own exit code).
+
+| Heartbeat | Period / grace | Pinged by |
+|---|---|---|
+| `walk-reminders-staging` | 1 h / 15 min | staging crontab line — see «Walk reminder cron» |
+| `walk-reminders-prod` | 1 h / 15 min | prod crontab line (pause while prod is stopped) |
+| `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
+| `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
+| `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
+
+The scripts live in the repo under `scripts/ops/`, so every staging deploy updates them on the server. The crontab runs them from the **staging** checkout (always present and current), as the `deploy` user — no sudo needed:
+
+```
+5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
+10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
+30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
+```
+- Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
+- Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
+- `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them.
+- Backups: dumps go to `~/backups/prod-YYYY-MM-DD.sql.gz`, 14 days kept. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Copying dumps off the server (e.g. Yandex Object Storage) is recommended, and test a restore into a scratch database at least once.
+
+**pm2 log rotation** — without it pm2 logs grow until the disk is full:
+```bash
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 20M
+pm2 set pm2-logrotate:retain 14
+```
+
+### Creating the monitors and heartbeats in one go
+
+`scripts/ops/betterstack-setup.mjs` creates every monitor (section 1–2) and heartbeat (this section) via the BetterStack API. It is idempotent — anything that already exists with the same name is skipped; nothing is edited or deleted. Run it **from your own machine** (the token and staging password must not be stored on the server or in the repo):
+
+```bash
+export BETTERSTACK_API_TOKEN=…          # BetterStack → Settings → API tokens (Uptime)
+export PROD_URL=https://birdwatching.moscow STAGING_URL=https://<staging-host>
+export STAGING_BASIC_USER=… STAGING_BASIC_PASS=…
+export PROD_HOME_KEYWORD='…' PROD_WALKS_KEYWORD='…' STAGING_HOME_KEYWORD='…'   # phrases from the page BODY
+node scripts/ops/betterstack-setup.mjs --dry-run   # shows what would be created
+node scripts/ops/betterstack-setup.mjs             # creates, then prints the heartbeat ping URLs
+```
+Paste the printed heartbeat URLs into the crontab lines. Domain-expiry checks need a paid plan; if the API rejects `domain_expiration`, set it in the UI later. Pause the `prod-*` monitors and the `walk-reminders-prod` heartbeat while production is stopped.
+
+### 4. Log alerts (Telemetry → logs source → Logs to metrics → dashboard chart → Add alert)
+
+The app ships every log record with the fields `level`, `message`, `scope`, `environment` (from `APP_ENV`, e.g. `staging` / `production`). For each alert, add a Boolean metric with a `CASE … END` expression on those fields, chart it filtered to `= 1`, and add a **threshold** alert on the chart. Always filter by `environment` so staging noise doesn't page for production.
+
+| Alert | Condition | Threshold |
+|---|---|---|
+| Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
+| Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
+| Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
+| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
+| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
+| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
+| Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails via `ALERT_EMAIL`; this adds a second channel, e.g. Telegram) |
+| Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
+| User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
+| Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
+
+Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
+- `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
+- `security:admin-auth` scope (`lib/auth/authorize.ts`): `admin sign-in: wrong password` for both the 2FA and the password flow. Blocked or reset-required accounts are rejected before the password check and are not logged here.
+
+### 5. Email deliverability (Yandex Cloud console → Postbox)
+
+Watch bounce and complaint rates. If they grow, Postbox can suspend sending — then login codes, purchase emails, reminders **and** the app's alert emails all stop. Set a Yandex Monitoring alert on the Postbox bounce/complaint metrics, or review them weekly.
+
+### 6. Deploys and dependencies (GitHub)
+
+- Failed workflow runs email the person who triggered them. Each team member: GitHub → Settings → Notifications → **Actions: «Only notify for failed workflows»**.
+- Dependabot security alerts: repository → Settings → Code security → make sure at least one maintainer receives them.
 
 ---
 

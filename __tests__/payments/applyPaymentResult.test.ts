@@ -175,6 +175,26 @@ describe('applyPaymentResult — succeeded', () => {
     expect(updateCall.data.status).not.toBe('PAID')
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
   })
+
+  it('logs an error (→ alert email) naming the order when the amount mismatches', async () => {
+    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 999 })
+
+    expect(logErrorMock).toHaveBeenCalledTimes(1)
+    const [msg, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
+    // Order id in the message: alerts are de-duplicated per message, and every mismatch needs its own email.
+    expect(msg).toContain('order-1')
+    expect(context).toMatchObject({
+      orderId: 'order-1',
+      paymentId: 'pay-abc',
+      expectedKopecks: 150000,
+      receivedKopecks: 999,
+    })
+  })
+
+  it('does not log an error when the amount matches', async () => {
+    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    expect(logErrorMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('applyPaymentResult — canceled', () => {
@@ -206,6 +226,22 @@ describe('applyPaymentResult — unknown payment', () => {
     await expect(
       applyPaymentResult({ paymentId: 'unknown-pay', status: 'succeeded', amountKopecks: 150000 })
     ).resolves.not.toThrow()
+  })
+
+  it('logs an error naming the payment when a SUCCEEDED payment matches no order (money taken, no order)', async () => {
+    tx.order.findUnique.mockResolvedValue(null)
+    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'succeeded', amountKopecks: 150000, orderId: 'order-x' })
+    expect(logErrorMock).toHaveBeenCalledTimes(1)
+    const [msg, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
+    expect(msg).toContain('unknown-pay')
+    expect(context).toMatchObject({ paymentId: 'unknown-pay', orderId: 'order-x', amountKopecks: 150000 })
+  })
+
+  it('does not log an error for an unknown CANCELED or PENDING payment (no money taken)', async () => {
+    tx.order.findUnique.mockResolvedValue(null)
+    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'canceled', amountKopecks: 150000 })
+    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'pending', amountKopecks: 150000 })
+    expect(logErrorMock).not.toHaveBeenCalled()
   })
 })
 
