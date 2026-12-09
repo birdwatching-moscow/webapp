@@ -214,7 +214,16 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 
 ## Monitoring and alerts (BetterStack)
 
-All external monitoring runs in BetterStack (the same account that receives app logs via `LOGTAIL_TOKEN`). The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+All external monitoring runs in BetterStack (the same account that receives app logs via `LOGTAIL_TOKEN`).
+
+**Shipping app logs.** One BetterStack source per environment (`bm-staging`, later `bm-production`). In each app's `.env.production`:
+```
+LOGTAIL_TOKEN=<source token>
+LOGTAIL_INGESTING_HOST=<source ingesting host, e.g. s1234567.us-west-2a.betterstackdata.com>
+APP_ENV=staging            # or production — labels every record; without it staging is labelled "production"
+```
+Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}
+" -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`. The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
 
 Priority order: 1 → 2 → 3 before launch; 4 before real orders; 5–6 when convenient.
 
