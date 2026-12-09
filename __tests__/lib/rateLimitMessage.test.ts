@@ -3,9 +3,11 @@ import {
   retryAfterSeconds,
   tooManyAttemptsMessage,
   codeTooFrequentMessage,
+  signInTooManyAttemptsMessage,
+  signInRateLimitMessage,
 } from '@/lib/auth/rateLimitMessage'
 import { mapOtpVerifyError } from '@/lib/auth/mapOtpVerifyError'
-import { LOGIN_CODE_RESEND_WINDOW_MS } from '@/lib/constants'
+import { LOGIN_CODE_RESEND_WINDOW_MS, SIGN_IN_RATE_LIMITED_ERROR, SIGN_IN_RATE_LIMIT_WINDOW_MS } from '@/lib/constants'
 
 const MS_PER_SECOND = 1000
 const DEFAULT_SECONDS = LOGIN_CODE_RESEND_WINDOW_MS / MS_PER_SECOND
@@ -60,5 +62,49 @@ describe('retryAfterSeconds', () => {
 describe('mapOtpVerifyError — too_many_attempts', () => {
   it('uses the resend window from code, not a hard-coded minute', () => {
     expect(mapOtpVerifyError('too_many_attempts')).toBe(tooManyAttemptsMessage(DEFAULT_SECONDS))
+  })
+})
+
+describe('signInTooManyAttemptsMessage', () => {
+  it.each([
+    [30, '1 минуту'],
+    [60, '1 минуту'],
+    [150, '3 минуты'],
+    [300, '5 минут'],
+  ])('%i s → "через %s"', (seconds, minutes) => {
+    expect(signInTooManyAttemptsMessage(seconds)).toBe(
+      `Слишком много попыток входа. Попробуйте снова через ${minutes}.`
+    )
+  })
+})
+
+describe('signInRateLimitMessage (SC22)', () => {
+  const DEFAULT_SIGN_IN_SECONDS = SIGN_IN_RATE_LIMIT_WINDOW_MS / MS_PER_SECOND
+
+  it('is "RateLimited" — the value the server puts in the Auth.js error URL', () => {
+    expect(SIGN_IN_RATE_LIMITED_ERROR).toBe('RateLimited')
+  })
+
+  it('RateLimited with a wait time in `code` → message with that wait', () => {
+    expect(signInRateLimitMessage({ error: SIGN_IN_RATE_LIMITED_ERROR, code: '150' })).toBe(
+      signInTooManyAttemptsMessage(150)
+    )
+  })
+
+  it.each([undefined, null, '', 'abc', '0', '-5'])(
+    'RateLimited with code %j → the sign-in window as the wait',
+    (code) => {
+      expect(signInRateLimitMessage({ error: SIGN_IN_RATE_LIMITED_ERROR, code })).toBe(
+        signInTooManyAttemptsMessage(DEFAULT_SIGN_IN_SECONDS)
+      )
+    }
+  )
+
+  it.each(['CredentialsSignin', 'AccessDenied', null, undefined])('error %j → null', (error) => {
+    expect(signInRateLimitMessage({ error, code: '150' })).toBeNull()
+  })
+
+  it('no result (signIn resolved undefined) → null', () => {
+    expect(signInRateLimitMessage(undefined)).toBeNull()
   })
 })

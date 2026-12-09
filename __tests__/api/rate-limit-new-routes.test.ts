@@ -157,3 +157,12 @@ describe('routes use the shared helper, not inline 429 blocks (SC19)', () => {
     expect(source).toContain('@/lib/api/withRateLimit')
   })
 })
+
+describe('sign-in 429 carries the wait time for the UI (SC21)', () => {
+  it('url has code=<retryAfterSeconds>, which signIn() returns as result.code', async () => {
+    const res = await nextAuthPost(authRequest('/api/auth/callback/login-code'))
+
+    const { url } = await res.json()
+    expect(new URL(url).searchParams.get('code')).toBe(String(RETRY_AFTER_SECONDS))
+  })
+})

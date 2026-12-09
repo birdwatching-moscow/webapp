@@ -3,7 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import RegisterPage from '@/app/(site)/(auth)/register/page'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { AUTH_LABELS } from '@/lib/auth-labels'
-import { tooManyAttemptsMessage, codeTooFrequentMessage } from '@/lib/auth/rateLimitMessage'
+import { tooManyAttemptsMessage, codeTooFrequentMessage, signInTooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
+import { signIn } from 'next-auth/react'
 import {
   HTTP_METHOD,
   JSON_HEADERS,
@@ -339,5 +340,20 @@ describe('RegisterPage — wrong code: resend', () => {
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(AUTH_LABELS.loginCode.codeResent)
     )
+  })
+})
+
+describe('RegisterPage — sign-in rate limited (SC23)', () => {
+  it('code step: shows "too many sign-in attempts", not "wrong code", and stays on the page', async () => {
+    ;(fetch as Mock).mockResolvedValue({ ok: true, json: async () => ({ csrfToken: 'mock-token' }) })
+    ;(signIn as Mock).mockResolvedValueOnce({ ok: false, status: 429, error: 'RateLimited', code: '90' })
+    render(<RegisterPage />)
+    await submitForm()
+    fillOtpCode('1'.repeat(LOGIN_CODE_LENGTH))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(signInTooManyAttemptsMessage(90))
+    )
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+    expect(pushMock).not.toHaveBeenCalled()
   })
 })
