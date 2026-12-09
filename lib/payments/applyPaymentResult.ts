@@ -38,7 +38,7 @@ export async function applyPaymentResult(input: ApplyPaymentResultInput): Promis
       await handleCanceled(tx, order)
       return null
     }
-    return handleSucceeded(tx, order, input.amountKopecks)
+    return handleSucceeded(tx, order, input.amountKopecks, input.paymentId)
   })
 
   if (paidOrder) {
@@ -114,7 +114,8 @@ async function handleCanceled(tx: Prisma.TransactionClient, order: OrderRecord):
 async function handleSucceeded(
   tx: Prisma.TransactionClient,
   order: OrderRecord,
-  amountKopecks: number
+  amountKopecks: number,
+  paymentId: string
 ): Promise<{ orderId: string; userId: string } | null> {
   // Pessimistic lock — concurrent webhook deliveries queue here; the second one
   // reads the PAID status committed by the first and exits without re-issuing tickets.
@@ -128,6 +129,14 @@ async function handleSucceeded(
       data: {
         paymentIssue: `Amount mismatch: expected ${order.totalKopecks} kopecks, received ${amountKopecks} kopecks`,
       },
+    })
+    // The customer was charged but gets no tickets — needs a human. The order id is in the message
+    // because alert emails are de-duplicated per message, and each mismatch needs its own email.
+    log.error(`payment amount mismatch for order ${order.id} — manual review needed`, {
+      orderId: order.id,
+      paymentId,
+      expectedKopecks: order.totalKopecks,
+      receivedKopecks: amountKopecks,
     })
     return null
   }
