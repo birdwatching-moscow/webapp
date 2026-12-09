@@ -87,9 +87,31 @@ Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scena
 
 **Role:** sends the walk reminder email (built from «Информация в билете») to paid orders. Route: `GET|POST /api/cron/walk-reminders`, implemented in `lib/reminders/sendWalkReminders.ts`.
 
-If `CRON_SECRET` is unset the route returns 500 `{"error":"Not configured"}` and sends nothing. A wrong or missing `Authorization` header returns 401 `{"error":"Unauthorized"}`. Success returns 200 `{"sent":…,"skipped":…,"failed":…}`.
+Responses:
 
-### Staging setup (as configured)
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"sent":…,"skipped":…,"failed":0}` | Run OK |
+| 500 | `{"sent":…,"skipped":…,"failed":N}` (N > 0) | Some reminders failed to send; they are retried next hour while still in the window |
+| 500 | `{"error":"Not configured"}` | `CRON_SECRET` not set in the app env; nothing sent |
+| 500 | `{"error":"Internal error"}` | Job crashed (e.g. DB unavailable) |
+| 401 | `{"error":"Unauthorized"}` | Wrong or missing `Authorization` header (logged as a warning, without the header value) |
+
+### Monitoring: how you find out a run failed
+
+| Failure | How you learn about it |
+|---|---|
+| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
+| Wrong secret (401) | Warning in the logs (BetterStack if `LOGTAIL_TOKEN` is set) — no email. Caught by the heartbeat. |
+| App down / 502 / connection refused, cron not running, server rebooted, crontab line removed | Only the heartbeat — the app is never reached, so it cannot report anything. |
+
+**Heartbeat (dead man's switch).** Each cron line pings a BetterStack heartbeat URL **only if the call returned 2xx** (`--fail-with-body` turns 4xx/5xx into a failure while still writing the response to the log, and `&&` skips the ping). If no ping arrives within period + grace, BetterStack alerts.
+
+1. BetterStack → Uptime → Heartbeats → *Create heartbeat*: period **1 hour**, grace **15 minutes**, choose the alert recipients (email/Telegram). One heartbeat per environment (`walk-reminders-staging`, `walk-reminders-prod`).
+2. Copy its URL (`https://uptime.betterstack.com/api/v1/heartbeat/<id>`) into the crontab line — see the crontab steps below. The URL is not secret-critical (it can only report "alive"), but keep it out of the repo anyway.
+3. While an environment is intentionally stopped, comment out its crontab line (`#`) and pause its heartbeat in BetterStack, otherwise it alerts every hour.
+
+
 
 > These instructions describe the **staging** app. For production see [Production setup](#production-setup) below — it uses its own app folder, port, secret, secret file and log file.
 
@@ -123,9 +145,9 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
    `500 Not configured` → app does not see `CRON_SECRET` (wrong file or not restarted); `401` JSON → header file and `.env.production` values differ; `404` → reminder code not deployed.
 5. **Crontab** (`crontab -e` as `deploy`; absolute paths, file must end with a newline):
    ```
-   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<staging-heartbeat-id> > /dev/null
    ```
-   Check with `crontab -l` and, after the next full hour, `tail /home/deploy/cron-walk-reminders.log`.
+   Check with `crontab -l` and, after the next full hour, `tail -n 3 /home/deploy/cron-walk-reminders.log` (this server's `tail` needs `-n 3`, not `-3`).
 
 ### Production setup
 
@@ -161,7 +183,7 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    grep -c "^CRON_SECRET=" .env.production      # must print 0 before adding, 1 after
    echo "CRON_SECRET=$(openssl rand -hex 32)" >> .env.production
    ```
-   Make sure the previous last line ended with a newline (`tail -2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
+   Make sure the previous last line ended with a newline (`tail -n 2 .env.production | sed 's/=.*/=…/'` shows `CRON_SECRET=…` on its own line).
 2. **Header file from that value:**
    ```bash
    SECRET=$(grep '^CRON_SECRET=' /home/deploy/prod/birdwatching_moscow/.env.production | cut -d= -f2-)
@@ -176,7 +198,7 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    ```
 5. **Add a second line to the same crontab** (`crontab -e` as `deploy`, keep the staging line):
    ```
-   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<prod-heartbeat-id> > /dev/null
    ```
    `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:3001`, `.cron-walk-reminders-prod`).
 
