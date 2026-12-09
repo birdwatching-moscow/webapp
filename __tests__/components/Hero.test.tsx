@@ -3,14 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { Hero } from '@/components/Hero/Hero'
 
 vi.mock('next/image', () => ({
-  default: ({ src, alt, width, height }: { src: string; alt: string; width?: number; height?: number }) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} width={width} height={height} />
-  ),
+  getImageProps: ({ src, alt }: { src: string; alt: string }) => ({ props: { src, srcSet: src, alt } }),
 }))
 
 vi.mock('@/lib/footer-birds', () => ({
-  getRandomBirdSrc: vi.fn(() => ({ src: '/footer-birds/kingfisher.jpg', name: 'Kingfisher' })),
+  getHeroBird: vi.fn(() => ({
+    desktop: { src: '/hero-footer-birds/hero-robin.png', name: 'Robin' },
+    mobile: { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher' },
+  })),
 }))
 
 describe('Hero — structure', () => {
@@ -69,16 +69,27 @@ describe('Hero — media', () => {
     expect(container.querySelector('[data-testid="hero-media"]')).toBeInTheDocument()
   })
 
-  it('renders bird image with src from getRandomBirdSrc', () => {
-    render(<Hero />)
-    const img = screen.getByAltText('Kingfisher')
-    expect(img).toBeInTheDocument()
-    expect(img).toHaveAttribute('src', '/footer-birds/kingfisher.jpg')
+  it('serves the desktop bird from a (min-width: 1248px) <source>', () => {
+    const { container } = render(<Hero />)
+    const source = container.querySelector('[data-testid="hero-media"] picture source')
+    expect(source).toHaveAttribute('media', '(min-width: 1248px)')
+    expect(source).toHaveAttribute('srcset', '/hero-footer-birds/hero-robin.png')
   })
 
-  it('renders no <img> when getRandomBirdSrc returns null', async () => {
-    const { getRandomBirdSrc } = await import('@/lib/footer-birds')
-    vi.mocked(getRandomBirdSrc).mockReturnValueOnce(null)
+  it('serves the mobile bird as the fallback <img>', () => {
+    const { container } = render(<Hero />)
+    const img = container.querySelector('[data-testid="hero-media"] picture img')
+    expect(img).toHaveAttribute('src', '/hero-footer-birds/mobile-kingfisher.png')
+  })
+
+  it('uses the desktop bird name as alt text', () => {
+    render(<Hero />)
+    expect(screen.getByAltText('Robin')).toBeInTheDocument()
+  })
+
+  it('renders no <img> when getHeroBird returns null', async () => {
+    const { getHeroBird } = await import('@/lib/footer-birds')
+    vi.mocked(getHeroBird).mockReturnValueOnce(null)
     const { container } = render(<Hero />)
     expect(container.querySelector('[data-testid="hero-media"] img')).toBeNull()
   })

@@ -3,14 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { Footer } from '@/components/Footer'
 
 vi.mock('next/image', () => ({
-  default: ({ src, alt, width, height }: { src: string; alt: string; width?: number; height?: number }) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} width={width} height={height} />
-  ),
+  getImageProps: ({ src, alt }: { src: string; alt: string }) => ({ props: { src, srcSet: src, alt } }),
 }))
 
 vi.mock('@/lib/footer-birds', () => ({
-  getRandomBirdSrc: vi.fn(() => ({ src: '/footer-birds/kingfisher.jpg', name: 'Kingfisher' })),
+  getFooterBird: vi.fn(() => ({
+    desktop: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher' },
+    mobile: { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher' },
+  })),
 }))
 
 describe('Footer — structure', () => {
@@ -33,21 +33,27 @@ describe('Footer — logo block', () => {
 })
 
 describe('Footer — bird photo', () => {
-  it('renders bird image with src from getRandomBirdSrc', () => {
-    render(<Footer />)
-    const img = screen.getByAltText('Kingfisher')
-    expect(img).toBeInTheDocument()
-    expect(img).toHaveAttribute('src', '/footer-birds/kingfisher.jpg')
+  it('serves the desktop bird from a (min-width: 1248px) <source>', () => {
+    const { container } = render(<Footer />)
+    const source = container.querySelector('footer picture source')
+    expect(source).toHaveAttribute('media', '(min-width: 1248px)')
+    expect(source).toHaveAttribute('srcset', '/hero-footer-birds/kingfisher.png')
   })
 
-  it('uses bird name from getRandomBirdSrc as alt text', () => {
+  it('serves the mobile bird as the fallback <img>', () => {
+    const { container } = render(<Footer />)
+    const img = container.querySelector('footer picture img')
+    expect(img).toHaveAttribute('src', '/hero-footer-birds/mobile-kingfisher.png')
+  })
+
+  it('uses bird name from getFooterBird as alt text', () => {
     render(<Footer />)
     expect(screen.getByAltText('Kingfisher')).toBeInTheDocument()
   })
 
-  it('renders no bird image when getRandomBirdSrc returns null', async () => {
-    const { getRandomBirdSrc } = await import('@/lib/footer-birds')
-    vi.mocked(getRandomBirdSrc).mockReturnValueOnce(null)
+  it('renders no bird image when getFooterBird returns null', async () => {
+    const { getFooterBird } = await import('@/lib/footer-birds')
+    vi.mocked(getFooterBird).mockReturnValueOnce(null)
     const { container } = render(<Footer />)
     expect(container.querySelector('img')).toBeNull()
   })
