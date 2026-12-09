@@ -113,6 +113,13 @@ describe('/admin/help — sections and table of contents', () => {
     }
   })
 
+  it('marks exactly one contents link as the current position', async () => {
+    await renderAs('ADMIN')
+    const toc = screen.getByRole('navigation', { name: 'Содержание' })
+    const currentLinks = within(toc).getAllByRole('link').filter(a => a.getAttribute('aria-current') === 'location')
+    expect(currentLinks).toHaveLength(1)
+  })
+
   it('quotes the exact blocked-action messages admins will see', async () => {
     const { container } = await renderAs('ADMIN')
     const text = container.textContent ?? ''

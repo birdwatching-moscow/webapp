@@ -15,6 +15,7 @@
    - «Кратко: кто что может»: permission matrix, `<table>` with `<caption>`, `<th scope="col">` (ADMIN, SUPERADMIN) and `<th scope="row">`. Cells show "✓ Можно" / "✗ Нельзя" (text, not colour only). No «Только SUPERADMIN» badge — the ✓/✗ cells are enough (human decision after review). When an ADMIN views the page, SUPERADMIN-only rows are marked «Недоступно для вашей роли».
    - One section per admin area: Прогулки, Экспедиции, BirdID, Заявки, Команда, Пользователи. Each has «Что можно», step-by-step for common tasks, and a «Нельзя / ограничения» callout.
    - «Вход в админку».
+   - **Current position in contents** (added after review): while the reader scrolls, the TOC link of the section they are in is highlighted and carries `aria-current="location"`. Rule: the active section is the last one whose top has scrolled to within `ACTIVE_SECTION_OFFSET_PX` of the viewport top; before any has, the first section is active; when the page is scrolled to the bottom, the last section is active (short last sections can never reach the top). Implemented as one client component (`ManualToc`) + a hook (`hooks/useActiveSection.ts`) + a pure function (`utils/activeSection.ts`). Justification for client JS: the CSS-only alternative (`scroll-target-group` / `:target-current`) is not supported in Safari. Scroll listener is passive and throttled with `requestAnimationFrame`.
    - «Частые вопросы / Что делать, если…» using native `<details>/<summary>` (no client JS).
 5. **Styles**: `app/admin/help/page.module.css` (or `ManualPage.module.css`), mobile-first, `min-width` breakpoints (desktop 1248px), no inline styles, existing tokens only (`--color-*`, `--space-*`, `--font-size-*`, `--size-text-max`). Visible `:focus-visible` outline on links and `<summary>`. Body text max width `--size-text-max`.
 6. **Components** (one per file, in `components/admin/manual/`): `ManualRoleCard`, `ManualToc`, `ManualPermissionTable`, `ManualSection`, `ManualFaq`. All Server Components.
@@ -58,6 +59,8 @@ Each maps to a Vitest test (`__tests__/admin/manual-*.test.tsx|ts`).
 - [ ] Facts guard: constants quoted in the manual match code — password minimum length 16 and reset-link validity 1 hour are imported from `lib/constants.ts` (not hard-coded in the content module) or asserted equal to them.
 - [ ] Drift guard: each `PERMISSION_MATRIX` row with `superadmin: true, admin: false` has a `source` path that exists on disk and whose file contains `isSuperAdmin`; test fails if a matrix source file is renamed/removed.
 - [ ] CSS module contains no `max-width` media queries (only `min-width`), no inline `style=` in rendered HTML, and the table sits in a wrapper with `overflow-x: auto` (or stacks) so it does not overflow a 360px viewport.
+- [ ] `pickActiveSection` returns: the first id when no section top has reached the offset; the last id whose top ≤ offset otherwise; the last id when scrolled to the bottom; `null` for an empty list.
+- [ ] In the TOC exactly one link has `aria-current="location"`: the first on load, the matching one after a scroll, the last at the page bottom.
 - [ ] `pnpm test:run`, `pnpm typecheck`, and `pnpm exec eslint` on changed files pass.
 
 Manual (non-Vitest) checks: contrast of text/badges ≥ 4.5:1 against `--color-background` (verified: `--color-muted-foreground` #806870 on #fffff8 = 5.06:1, OK for body text); keyboard Tab reaches TOC links and every `<summary>` with a visible focus ring; no horizontal page scroll at 360px.
@@ -83,7 +86,7 @@ Manual (non-Vitest) checks: contrast of text/badges ≥ 4.5:1 against `--color-b
 ## Technical notes
 **Files to create:** `app/admin/help/page.tsx`, `app/admin/help/page.module.css`, `lib/admin/manualContent.ts`, `components/admin/manual/{ManualRoleCard,ManualToc,ManualPermissionTable,ManualSection,ManualFaq}.tsx` (+ `.module.css` as needed), `__tests__/admin/manual-*.test.tsx`, `__tests__/admin/manual-content.test.ts`.
 **Files to modify:** `components/admin/AdminNav.tsx`, `utils/routes.ts`; possibly existing nav test if one asserts the item list.
-**Constraints:** Server Components only; `<details>` for collapsing; mobile-first CSS Modules; tokens from `app/globals.css`; named exports (page default export as Next requires); no new dependencies; stay on current branch.
+**Constraints:** Server Components only, except `ManualToc` (client, for the scroll position — see above); `<details>` for collapsing; mobile-first CSS Modules; tokens from `app/globals.css`; named exports (page default export as Next requires); no new dependencies; stay on current branch.
 **Dependencies:** `lib/auth/permissions.ts` (role helpers), session read as in `app/admin/layout.tsx`, `lib/constants.ts`.
 
 ## Open questions
