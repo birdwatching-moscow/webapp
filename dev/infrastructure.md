@@ -301,8 +301,13 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
 | Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
 | Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails via `ALERT_EMAIL`; this adds a second channel, e.g. Telegram) |
+| Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
+| User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
+| Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
 
-**Not logged yet (code change needed before an alert is possible):** role changes (`changeUserRole`), blocking/unblocking and deleting users (`app/admin/users/_actions.ts`) are stored in the DB (`RoleChangeLog`, `blockedAt`, `deletedAt`) but not written to the logs, and failed admin password attempts are not logged either.
+Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
+- `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
+- `security:admin-auth` scope (`lib/auth/authorize.ts`): `admin sign-in: wrong password` for both the 2FA and the password flow. Blocked or reset-required accounts are rejected before the password check and are not logged here.
 
 ### 5. Email deliverability (Yandex Cloud console → Postbox)
 
