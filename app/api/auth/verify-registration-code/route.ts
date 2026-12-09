@@ -4,31 +4,19 @@ import { verifyRegistrationCodeSchema } from '@/lib/validation/auth'
 import { hashLoginCode } from '@/lib/login-code'
 import { sendMail } from '@/lib/mail'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
 import { verifyLoginCsrfToken } from '@/lib/auth/csrf'
 import {
   LOGIN_CODE_MAX_ATTEMPTS,
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
-  HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_UNAUTHORIZED,
 } from '@/lib/constants'
 import { createAppLogger } from '@/lib/appLogger'
-import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const log = createAppLogger('auth:verify-registration')
 
-export async function POST(req: Request) {
-  const ip = getClientIp(req)
-
-  const rateLimit = await checkRateLimit(ip, 'verifyCode')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, verifyRegistrationCodeSchema)
   if (!result.success) return result.response
 
@@ -102,3 +90,5 @@ export async function POST(req: Request) {
   // signIn on the client) will consume it when it creates the session.
   return NextResponse.json({ next: 'session' })
 }
+
+export const POST = withRateLimit('verifyCode', handlePost)

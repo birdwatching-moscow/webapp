@@ -5,24 +5,14 @@ import { sendMail } from '@/lib/mail'
 import { validateRequest } from '@/lib/api/validate'
 import { generateLoginCode, hashLoginCode } from '@/lib/login-code'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
-import { checkRateLimit, checkEmailCodeRateLimit } from '@/lib/rateLimit'
+import { checkEmailCodeRateLimit } from '@/lib/rateLimit'
 import { LOGIN_CODE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
 import { createAppLogger } from '@/lib/appLogger'
-import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const log = createAppLogger('auth:register')
 
-export async function POST(req: Request) {
-  const ip = getClientIp(req)
-
-  const rateLimit = await checkRateLimit(ip, 'sendCode')
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, registerSchema)
   if (!result.success) return result.response
 
@@ -81,3 +71,5 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ ok: true, csrfToken })
 }
+
+export const POST = withRateLimit('sendCode', handlePost)

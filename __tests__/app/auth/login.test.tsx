@@ -5,7 +5,7 @@ import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { AUTH_ERROR_ACCOUNT_BLOCKED, AUTH_ERROR_PASSWORD_RESET_REQUIRED } from '@/lib/auth/errors'
 import { ADMIN_2FA_PROVIDER_ID, LOGIN_CODE_PROVIDER_ID, LOGIN_CODE_LENGTH } from '@/lib/constants'
 import { AUTH_LABELS } from '@/lib/auth-labels'
-import { tooManyAttemptsMessage, codeTooFrequentMessage } from '@/lib/auth/rateLimitMessage'
+import { tooManyAttemptsMessage, codeTooFrequentMessage, signInTooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
 
 const { pushMock, refreshMock, searchParamsGetMock, signInMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -561,7 +561,8 @@ describe('LoginPage — wrong code (registered user)', () => {
     await waitFor(() => expect(fetchCallsTo('request-login-code')).toHaveLength(2))
     expect(JSON.parse(fetchCallsTo('request-login-code')[1][1].body as string)).toEqual({ email: 'user@test.com' })
     await waitFor(() => expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull())
-    expect(screen.queryByRole('button', { name: RESEND_BTN })).toBeNull()
+    // The error clears on click; the button only goes once the resend response lands.
+    await waitFor(() => expect(screen.queryByRole('button', { name: RESEND_BTN })).toBeNull())
     expect(firstDigit()).toHaveValue('')
   })
 
@@ -694,5 +695,74 @@ describe('LoginPage — too many attempts (429)', () => {
     fireEvent.change(screen.getByLabelText(NAME_FIELD), { target: { value: 'Мария' } })
     fireEvent.click(screen.getByRole('button', { name: REQUEST_CODE_BTN }))
     expect(await screen.findByText(tooManyAttemptsMessage(240))).toBeInTheDocument()
+  })
+})
+
+// ── Sign-in itself rate limited (Auth.js callback 429) — SC23 ──────────────
+
+const SIGN_IN_RETRY_SECONDS = 150
+const SIGN_IN_RATE_LIMITED = {
+  ok: false,
+  status: TOO_MANY,
+  error: 'RateLimited',
+  code: String(SIGN_IN_RETRY_SECONDS),
+}
+
+describe('LoginPage — sign-in rate limited (SC23)', () => {
+  it('code step: shows "too many sign-in attempts", not "wrong code"', async () => {
+    stubFetchForUser()
+    signInMock.mockResolvedValue(SIGN_IN_RATE_LIMITED)
+    await submitEmail()
+    fillOtpCode(TEST_CODE)
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(signInTooManyAttemptsMessage(SIGN_IN_RETRY_SECONDS))
+    )
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('new-user code step: shows "too many sign-in attempts", not "wrong code"', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('check-email')) {
+        return Promise.resolve({ ok: true, json: async () => ({ registered: false }) })
+      }
+      if (String(url).includes('verify-registration-code')) {
+        return Promise.resolve({ ok: true, json: async () => ({ ok: true }) })
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ csrfToken: 'csrf' }) })
+    }))
+    signInMock.mockResolvedValue(SIGN_IN_RATE_LIMITED)
+    await goToNameStep('new@test.com')
+    fireEvent.change(screen.getByLabelText(NAME_FIELD), { target: { value: 'Мария' } })
+    fireEvent.click(screen.getByRole('button', { name: REQUEST_CODE_BTN }))
+    await waitFor(() => firstDigit())
+    fillOtpCode(TEST_CODE)
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(signInTooManyAttemptsMessage(SIGN_IN_RETRY_SECONDS))
+    )
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+  })
+
+  it('admin password step: shows "too many sign-in attempts", not "wrong credentials"', async () => {
+    signInMock.mockResolvedValue(SIGN_IN_RATE_LIMITED)
+    await advanceToPasswordStep()
+    fireEvent.change(screen.getByLabelText(C.passwordField), { target: { value: 'pass' } })
+    fireEvent.submit(screen.getByRole('button', { name: LA.submit }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(signInTooManyAttemptsMessage(SIGN_IN_RETRY_SECONDS))
+    )
+    expect(screen.queryByText(AUTH_ERRORS.wrongCredentials)).toBeNull()
+  })
+
+  it('admin set-password step: shows "too many sign-in attempts", not "wrong credentials"', async () => {
+    signInMock.mockResolvedValue(SIGN_IN_RATE_LIMITED)
+    await advanceToSetPasswordStep()
+    fireEvent.change(screen.getByLabelText(ASP.passwordField), { target: { value: 'aaaaaaaaaaaaaaaa' } })
+    fireEvent.change(screen.getByLabelText(ASP.confirmField), { target: { value: 'aaaaaaaaaaaaaaaa' } })
+    fireEvent.submit(screen.getByRole('button', { name: ASP.submit }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(signInTooManyAttemptsMessage(SIGN_IN_RETRY_SECONDS))
+    )
+    expect(screen.queryByText(AUTH_ERRORS.wrongCredentials)).toBeNull()
   })
 })

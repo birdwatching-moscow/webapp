@@ -7,13 +7,14 @@ import { generateChallengeToken, hashChallengeToken } from '@/lib/auth/challenge
 import { ADMIN_CHALLENGE_TTL_MS, BCRYPT_COST, HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_INTERNAL_SERVER_ERROR } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
 import { createLogger } from '@/lib/logger'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const log = createLogger('auth:password-reset')
 
 // `code` lets the page show its own (Russian) message instead of this text.
 const INVALID_LINK = { error: 'Invalid or expired link', code: 'invalid_link' }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const result = await validateRequest(req, confirmResetSchema)
 
   if (!result.success) {
@@ -100,3 +101,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true })
   }
 }
+
+export const POST = withRateLimit('resetPassword', handlePost)

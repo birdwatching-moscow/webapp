@@ -1,4 +1,9 @@
-import { HTTP_STATUS_TOO_MANY_REQUESTS, LOGIN_CODE_RESEND_WINDOW_MS } from '@/lib/constants'
+import {
+  HTTP_STATUS_TOO_MANY_REQUESTS,
+  LOGIN_CODE_RESEND_WINDOW_MS,
+  SIGN_IN_RATE_LIMITED_ERROR,
+  SIGN_IN_RATE_LIMIT_WINDOW_MS,
+} from '@/lib/constants'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { pluralRu } from '@/utils/pluralRu'
 
@@ -6,6 +11,7 @@ const SECONDS_PER_MINUTE = 60
 const MS_PER_SECOND = 1000
 const MIN_MINUTES = 1
 const DEFAULT_RETRY_SECONDS = LOGIN_CODE_RESEND_WINDOW_MS / MS_PER_SECOND
+const DEFAULT_SIGN_IN_RETRY_SECONDS = SIGN_IN_RATE_LIMIT_WINDOW_MS / MS_PER_SECOND
 const MINUTE_FORMS: [string, string, string] = ['минуту', 'минуты', 'минут']
 
 type RetryBody = { retryAfterSeconds?: unknown } | null | undefined
@@ -34,6 +40,20 @@ export const retryAfterSeconds = (res: ResponseLike, body?: RetryBody): number =
   positiveNumber(res.headers?.get('Retry-After')) ??
   positiveNumber(body?.retryAfterSeconds) ??
   DEFAULT_RETRY_SECONDS
+
+export const signInTooManyAttemptsMessage = (seconds: number): string =>
+  `Слишком много попыток входа. Попробуйте снова через ${inMinutes(seconds)}.`
+
+type SignInResultLike = { error?: string | null; code?: string | null } | null | undefined
+
+/**
+ * Message for a sign-in the server rate limited, or null for any other result —
+ * callers check this before treating `result.error` as a wrong code/password.
+ */
+export const signInRateLimitMessage = (result: SignInResultLike): string | null =>
+  result?.error === SIGN_IN_RATE_LIMITED_ERROR
+    ? signInTooManyAttemptsMessage(positiveNumber(result.code) ?? DEFAULT_SIGN_IN_RETRY_SECONDS)
+    : null
 
 /** Message for the code-resend window when the server gives no wait time. */
 export const defaultTooManyAttemptsMessage = (): string => tooManyAttemptsMessage(DEFAULT_RETRY_SECONDS)

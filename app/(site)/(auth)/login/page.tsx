@@ -30,7 +30,12 @@ import { NewPasswordFields } from '@/components/auth/NewPasswordFields'
 import { useNewPasswordFields } from '@/hooks/useNewPasswordFields'
 import { AUTH_LABELS } from '@/lib/auth-labels'
 import { otpVerifyErrorMessage } from '@/lib/auth/mapOtpVerifyError'
-import { resendErrorMessage, retryAfterSeconds, tooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
+import {
+  resendErrorMessage,
+  retryAfterSeconds,
+  signInRateLimitMessage,
+  tooManyAttemptsMessage,
+} from '@/lib/auth/rateLimitMessage'
 import { validateEmail, validateName } from '@/utils/validateAuthFields'
 import styles from '../auth-page.module.css'
 
@@ -186,6 +191,12 @@ function LoginCodeForm() {
     otp.reset({ focus: true })
   }
 
+  /** Sign-in rate limited: the code isn't wrong, so no resend — just say when to retry. */
+  function deferCode(message: string) {
+    setError(message)
+    otp.reset({ focus: true })
+  }
+
   async function submitCode(code: string) {
     setNotice(null)
     await run(async () => {
@@ -201,7 +212,10 @@ function LoginCodeForm() {
           return
         }
         const result = await signIn(LOGIN_CODE_PROVIDER_ID, { email, code, redirect: false })
-        if (result?.error) {
+        const rateLimitMessage = signInRateLimitMessage(result)
+        if (rateLimitMessage) {
+          deferCode(rateLimitMessage)
+        } else if (result?.error) {
           rejectCode(AUTH_ERRORS.invalidCode)
         } else {
           router.push(callbackUrl)
@@ -235,7 +249,10 @@ function LoginCodeForm() {
       }
 
       const result = await signIn(LOGIN_CODE_PROVIDER_ID, { email, code, redirect: false })
-      if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        deferCode(rateLimitMessage)
+      } else if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
         setError(AUTH_ERRORS.accountBlocked)
       } else if (result?.error) {
         rejectCode(AUTH_ERRORS.invalidCode)
@@ -304,7 +321,10 @@ function LoginCodeForm() {
         password,
         redirect: false,
       })
-      if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        setError(rateLimitMessage)
+      } else if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
         setError(AUTH_ERRORS.accountBlocked)
       } else if (result?.code === AUTH_ERROR_PASSWORD_RESET_REQUIRED) {
         setError(AUTH_ERRORS.passwordResetRequired)
@@ -340,7 +360,10 @@ function LoginCodeForm() {
         password,
         redirect: false,
       })
-      if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        setError(rateLimitMessage)
+      } else if (result?.code === AUTH_ERROR_ACCOUNT_BLOCKED) {
         setError(AUTH_ERRORS.accountBlocked)
       } else if (result?.code === AUTH_ERROR_PASSWORD_RESET_REQUIRED) {
         setError(AUTH_ERRORS.passwordResetRequired)

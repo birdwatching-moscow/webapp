@@ -26,6 +26,13 @@ export const LOGIN_CODE_MAX_ATTEMPTS = 5
 /** How often a new code may be requested for one email (per-email rate limit window). */
 export const LOGIN_CODE_RESEND_WINDOW_MS = 60_000
 export const ADMIN_CHALLENGE_TTL_MS = 10 * 60 * 1000
+/** Window of the per-IP limit on Auth.js credential sign-in (POST /api/auth/callback/*). */
+export const SIGN_IN_RATE_LIMIT_WINDOW_MS = 60_000
+/**
+ * `error` the sign-in 429 puts in its Auth.js error URL; next-auth/react's signIn()
+ * returns it as `result.error` (and the wait in seconds as `result.code`).
+ */
+export const SIGN_IN_RATE_LIMITED_ERROR = 'RateLimited'
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
 

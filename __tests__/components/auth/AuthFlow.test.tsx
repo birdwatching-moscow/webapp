@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { AUTH_LABELS } from '@/lib/auth-labels'
+import { signInTooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
 
 vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
@@ -346,5 +347,51 @@ describe('AuthFlow — loading state during API call', () => {
       expect(screen.getByRole('button', { name: AUTH_LABELS.loginCode.requestCode })).toBeDisabled()
     })
     expect(screen.getByRole('textbox')).toBeDisabled()
+  })
+})
+
+// ── Sign-in rate limited (Auth.js callback 429) — SC24 ──────────────────────
+
+describe('AuthFlow — sign-in rate limited (SC24)', () => {
+  const RATE_LIMITED = { ok: false, status: 429, error: 'RateLimited', code: '45' }
+
+  const submitCode = () => {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify }))
+  }
+
+  it('shows "too many sign-in attempts", not invalidCode, and does not call onSuccess', async () => {
+    mockSignIn.mockResolvedValueOnce(RATE_LIMITED)
+    const onSuccess = vi.fn()
+    render(<AuthFlow {...defaultProps} flow="otp" email="user@example.com" onSuccess={onSuccess} />)
+
+    submitCode()
+
+    expect(await screen.findByText(signInTooManyAttemptsMessage(45))).toBeInTheDocument()
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('rate-limited submits do not count as wrong attempts', async () => {
+    const RATE_LIMITED_SUBMITS = 5
+    for (let i = 0; i < RATE_LIMITED_SUBMITS; i++) mockSignIn.mockResolvedValueOnce(RATE_LIMITED)
+    mockSignIn.mockResolvedValueOnce({ error: 'CredentialsSignin' })
+    render(<AuthFlow {...defaultProps} flow="otp" email="user@example.com" />)
+
+    for (let i = 0; i < RATE_LIMITED_SUBMITS; i++) {
+      submitCode()
+      await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(i + 1))
+      // Let the signIn result land (button stops being busy) before the next submit.
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify })).not.toHaveAttribute('aria-busy')
+      )
+    }
+    // Had those 5 counted, the attempt limit would have locked the input by now.
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    submitCode()
+
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(RATE_LIMITED_SUBMITS + 1))
+    expect(await screen.findByText(AUTH_ERRORS.invalidCode)).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
   })
 })

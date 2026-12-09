@@ -19,7 +19,12 @@ import { Input } from '@/components/ui/input/Input'
 import { OtpStep } from '@/components/auth/OtpStep'
 import { FormError } from '@/components/ui/form-error/FormError'
 import { otpVerifyErrorMessage } from '@/lib/auth/mapOtpVerifyError'
-import { resendErrorMessage, retryAfterSeconds, tooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
+import {
+  resendErrorMessage,
+  retryAfterSeconds,
+  signInRateLimitMessage,
+  tooManyAttemptsMessage,
+} from '@/lib/auth/rateLimitMessage'
 import { validateEmail, validateName } from '@/utils/validateAuthFields'
 import styles from '../auth-page.module.css'
 
@@ -114,7 +119,12 @@ export default function RegisterPage() {
       }
 
       const result = await signIn(LOGIN_CODE_PROVIDER_ID, { email, code, redirect: false })
-      if (result?.error) {
+      const rateLimitMessage = signInRateLimitMessage(result)
+      if (rateLimitMessage) {
+        // Not a wrong code — no resend, just when to retry.
+        setError(rateLimitMessage)
+        otp.reset({ focus: true })
+      } else if (result?.error) {
         rejectCode(AUTH_ERRORS.invalidCode)
       } else {
         router.push(ROUTES.profile)

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
 
@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['__tests__/setup.ts'],
+    // e2e/ holds Playwright specs (pnpm exec playwright test) — Vitest can't run them.
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     passWithNoTests: true,
     coverage: {
       provider: 'v8',
