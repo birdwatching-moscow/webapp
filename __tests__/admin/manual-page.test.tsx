@@ -84,10 +84,10 @@ describe('/admin/help — permission table', () => {
     for (const td of cells) expect(td.textContent).toMatch(/Можно|Нельзя/)
   })
 
-  it('marks SUPERADMIN-only rows with a badge for both roles', async () => {
+  it('shows no «Только SUPERADMIN» badge — the ✓/✗ cells are enough', async () => {
     for (const role of ['ADMIN', 'SUPERADMIN']) {
       const { unmount } = await renderAs(role)
-      expect(within(screen.getByRole('table')).getAllByText(SUPERADMIN_BADGE)).toHaveLength(superOnlyCount)
+      expect(within(screen.getByRole('table')).queryAllByText(SUPERADMIN_BADGE)).toHaveLength(0)
       unmount()
     }
   })

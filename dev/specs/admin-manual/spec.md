@@ -12,7 +12,7 @@
 4. **Page structure** (single h1 «Инструкция для администратора», then h2 per block, h3 for tasks):
    - Role card: «Ваша роль: ADMIN» or «Ваша роль: SUPERADMIN» plus one line on what it means.
    - Table of contents: anchor links to section ids.
-   - «Кратко: кто что может»: permission matrix, `<table>` with `<caption>`, `<th scope="col">` (ADMIN, SUPERADMIN) and `<th scope="row">`. Cells show "✓ Можно" / "✗ Нельзя" (text, not colour only). SUPERADMIN-only rows carry a «Только SUPERADMIN» badge; when an ADMIN views the page, those rows/actions are additionally marked «Недоступно для вашей роли».
+   - «Кратко: кто что может»: permission matrix, `<table>` with `<caption>`, `<th scope="col">` (ADMIN, SUPERADMIN) and `<th scope="row">`. Cells show "✓ Можно" / "✗ Нельзя" (text, not colour only). No «Только SUPERADMIN» badge — the ✓/✗ cells are enough (human decision after review). When an ADMIN views the page, SUPERADMIN-only rows are marked «Недоступно для вашей роли».
    - One section per admin area: Прогулки, Экспедиции, BirdID, Заявки, Команда, Пользователи. Each has «Что можно», step-by-step for common tasks, and a «Нельзя / ограничения» callout.
    - «Вход в админку».
    - «Частые вопросы / Что делать, если…» using native `<details>/<summary>` (no client JS).
@@ -50,7 +50,7 @@ Each maps to a Vitest test (`__tests__/admin/manual-*.test.tsx|ts`).
 - [ ] With role ADMIN the role card reads «Ваша роль: ADMIN»; with SUPERADMIN, «Ваша роль: SUPERADMIN».
 - [ ] Permission matrix is a `<table>` with a `<caption>`, column `<th scope="col">` and row `<th scope="row">`; each cell contains text ("Можно"/"Нельзя"), not only an icon.
 - [ ] Rows «Изменить роль», «Удалить пользователя», «Заблокировать SUPERADMIN» have `admin: false, superadmin: true` (the last: ADMIN false); rows for walks, expeditions, BirdID, requests, team, user list and block/unblock USER/ADMIN are true for both.
-- [ ] For ADMIN, SUPERADMIN-only rows show «Недоступно для вашей роли»; for SUPERADMIN that marker is absent. The «Только SUPERADMIN» badge appears for both.
+- [ ] For ADMIN, SUPERADMIN-only rows show «Недоступно для вашей роли»; for SUPERADMIN that marker is absent. No «Только SUPERADMIN» badge appears in the table for either role.
 - [ ] Every `PRIMARY` and `SECONDARY` nav entry in `AdminNav` (except «Инструкция») has a `MANUAL_SECTIONS` entry whose title matches the label; each section `id` appears as an `href="#id"` in the table of contents and as an element `id` on the page.
 - [ ] Each section has at least one "Нельзя / ограничения" item; the exact blocked-action messages listed above («Нельзя удалить прогулку с проданными билетами.», «Нельзя удалить экспедицию с заявками.», «Сначала снимите его с событий.») appear in the rendered text.
 - [ ] FAQ contains entries «Не могу удалить прогулку», «Кнопка "Опубликовать" неактивна», «Участники не узнали об отмене», «Нужно дать человеку права админа» (answer says to ask a SUPERADMIN), rendered with `<details>/<summary>`.
@@ -88,6 +88,6 @@ Manual (non-Vitest) checks: contrast of text/badges ≥ 4.5:1 against `--color-b
 
 ## Open questions
 - Confirm route `/admin/help` and label «Инструкция» in the second group.
-- Is the badge/"unavailable" marker wording («Только SUPERADMIN» / «Недоступно для вашей роли») acceptable?
+- ~~Is the badge/"unavailable" marker wording acceptable?~~ Resolved: «Только SUPERADMIN» badge removed; «Недоступно для вашей роли» kept for ADMIN.
 
 Resolved: expedition cancel wording verified (see Экспедиции); there is no separate mobile admin menu — `AdminNav` is the only nav, rendered once in `app/admin/layout.tsx`; muted text contrast verified (5.06:1).
