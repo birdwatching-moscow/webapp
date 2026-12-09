@@ -8,10 +8,18 @@ vi.mock('next/image', () => ({
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt={alt} />
   ),
+  getImageProps: ({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) =>
+    ({ props: { src, srcSet: src, alt, width, height } }),
 }))
-vi.mock('@/lib/footer-birds', () => ({
-  getRandomBirdSrc: vi.fn(() => ({ src: '/footer-birds/kingfisher.jpg', name: 'Kingfisher' })),
-}))
+vi.mock('@/lib/footer-birds', () => {
+  const mobile = { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher', width: 1052, height: 571 }
+  const hero = {
+    desktop: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher', width: 3165, height: 1672 },
+    mobile,
+    insetRight: false,
+  }
+  return { getHeroBird: vi.fn(() => hero), getFooterBird: vi.fn(() => mobile) }
+})
 
 import Home from '@/app/(site)/page'
 

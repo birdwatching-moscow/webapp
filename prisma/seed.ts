@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { PrismaClient, EventStatus, Role } from '../generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
+import { IMAGE_PLACEHOLDER } from '../utils/placeholders'
 
 const connectionString = process.env.DATABASE_URL
 if (!connectionString) throw new Error('DATABASE_URL is not set')
@@ -42,7 +43,7 @@ async function main() {
   const guide = await prisma.teamMember.create({
     data: {
       name: 'Иван Соколов',
-      photoUrl: 'https://placeholder.example.com/photos/guide.jpg',
+      photoUrl: IMAGE_PLACEHOLDER['1-1'],
       education: 'Кандидат биологических наук, МГУ. Специализация — орнитология Евразии.',
       achievements: 'Автор более 50 научных публикаций. Экспедиции в Алтай, Казахстан, Монголию.',
       profileLinks: ['https://orcid.org/0000-0000-0000-0001'],
@@ -69,7 +70,7 @@ async function main() {
       capacity: 12,
       guideId: guide.id,
       status: EventStatus.ACTIVE,
-      coverPhotoUrl: 'https://placeholder.example.com/covers/walk1.jpg',
+      coverPhotoUrl: IMAGE_PLACEHOLDER['4-3'],
       publishedAt: now,
       publishedBy: admin.id,
       ticketTypes: {
@@ -94,7 +95,7 @@ async function main() {
       capacity: 10,
       guideId: guide.id,
       status: EventStatus.ACTIVE,
-      coverPhotoUrl: 'https://placeholder.example.com/covers/walk2.jpg',
+      coverPhotoUrl: IMAGE_PLACEHOLDER['4-3'],
       publishedAt: now,
       publishedBy: admin.id,
       ticketTypes: {
@@ -118,7 +119,7 @@ async function main() {
       capacity: 10,
       guideId: guide.id,
       status: EventStatus.ACTIVE,
-      coverPhotoUrl: 'https://placeholder.example.com/covers/walk3.jpg',
+      coverPhotoUrl: IMAGE_PLACEHOLDER['4-3'],
       publishedAt: now,
       publishedBy: admin.id,
       ticketTypes: {
@@ -142,7 +143,7 @@ async function main() {
       capacity: 12,
       guideId: guide.id,
       status: EventStatus.ACTIVE,
-      coverPhotoUrl: 'https://placeholder.example.com/covers/walk4.jpg',
+      coverPhotoUrl: IMAGE_PLACEHOLDER['4-3'],
       publishedAt: now,
       publishedBy: admin.id,
       ticketTypes: {
@@ -155,7 +156,7 @@ async function main() {
 
   // ─── Экспедиции ──────────────────────────────────────────
 
-  const COVER = 'https://placeholder.example.com/covers/expedition.jpg'
+  const COVER = IMAGE_PLACEHOLDER['4-3']
 
   await prisma.expedition.create({
     data: {

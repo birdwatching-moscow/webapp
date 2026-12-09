@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Logo } from '@/components/ui/logo/Logo'
-import { getRandomBirdSrc } from '@/lib/footer-birds'
+import { getFooterBird } from '@/lib/footer-birds'
 import { ROUTES } from '@/utils/routes'
 import styles from './Footer.module.css'
 
@@ -25,9 +25,12 @@ const CONTACT_LINKS: { label: string; href: string; external?: true }[] = [
   { label: 'Телеграм',            href: 'https://t.me/birdwatching_moscow',    external: true },
 ]
 
+/** Full width on mobile; a 355px-wide box on desktop. */
+const PHOTO_SIZES = '(min-width: 1248px) 355px, 100vw'
+
 export const Footer = () => {
   const year = new Date().getFullYear()
-  const bird = getRandomBirdSrc()
+  const bird = getFooterBird()
 
   return (
     <footer className={styles.footer}>
@@ -44,9 +47,10 @@ export const Footer = () => {
             <Image
               src={bird.src}
               alt={bird.name}
-              width={355}
-              height={187}
-              placeholder="empty"
+              width={bird.width}
+              height={bird.height}
+              sizes={PHOTO_SIZES}
+              className={styles.birdImage}
             />
           )}
         </div>

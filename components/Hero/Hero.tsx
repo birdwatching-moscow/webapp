@@ -1,6 +1,6 @@
-import Image from 'next/image'
+import { BirdPicture } from '@/components/BirdPicture'
 import { Button } from '@/components/ui/buttons/Button'
-import { getRandomBirdSrc } from '@/lib/footer-birds'
+import { getHeroBird } from '@/lib/footer-birds'
 import { ROUTES } from '@/utils/routes'
 import styles from './Hero.module.css'
 
@@ -8,17 +8,19 @@ const HEADING = 'Помогаем природе через образовани
 const SUBHEADING = 'Знакомим людей с птицами. Организуем бердвотчерские прогулки в Москве и поездки по миру. Повышаем квалификацию через BirdID'
 
 export const Hero = () => {
-  const bird = getRandomBirdSrc()
+  const bird = getHeroBird()
 
   return (
   <section className={styles.hero}>
     <h1 className={`text-display ${styles.heading}`}>{HEADING}</h1>
 
-    {/* Image: between heading and subtext on mobile; right column on desktop */}
-    <div data-testid="hero-media" className={styles.heroMedia}>
-      {bird && (
-        <Image src={bird.src} alt={bird.name} width={600} height={317} placeholder="empty" />
-      )}
+    {/* Image: full width between heading and subtext on mobile; pinned bottom-right on desktop */}
+    <div
+      data-testid="hero-media"
+      data-inset={bird?.insetRight ? 'right' : undefined}
+      className={styles.heroMedia}
+    >
+      {bird && <BirdPicture bird={bird} className={styles.birdImage} eager />}
     </div>
 
     <p className={`text-body-l ${styles.subheading}`}>{SUBHEADING}</p>
