@@ -175,6 +175,26 @@ describe('applyPaymentResult — succeeded', () => {
     expect(updateCall.data.status).not.toBe('PAID')
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
   })
+
+  it('logs an error (→ alert email) naming the order when the amount mismatches', async () => {
+    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 999 })
+
+    expect(logErrorMock).toHaveBeenCalledTimes(1)
+    const [msg, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
+    // Order id in the message: alerts are de-duplicated per message, and every mismatch needs its own email.
+    expect(msg).toContain('order-1')
+    expect(context).toMatchObject({
+      orderId: 'order-1',
+      paymentId: 'pay-abc',
+      expectedKopecks: 150000,
+      receivedKopecks: 999,
+    })
+  })
+
+  it('does not log an error when the amount matches', async () => {
+    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    expect(logErrorMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('applyPaymentResult — canceled', () => {
