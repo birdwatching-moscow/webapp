@@ -93,6 +93,17 @@ describe('reminder selector in «Информация в билете» (SC2)', 
     expect(screen.queryByText(OLD_HELP)).toBeNull()
   })
 
+  it('new form has «Информация в билете» with all fields and the selector defaulting to 1', () => {
+    render(<WalkNewForm guides={GUIDES} />)
+    openTicketInfo()
+    expect(screen.getByText('За сколько дней до прогулки')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(NEW_HELP)).toBeInTheDocument()
+    for (const label of ['Дата и время', 'Место встречи', 'Как добраться', 'Сопровождение', 'Важная информация']) {
+      expect(screen.getByText(label)).toBeInTheDocument()
+    }
+  })
+
   it('defaults to 1 when the walk has no stored value', () => {
     renderEdit({ reminderDaysBefore: null })
     openTicketInfo()

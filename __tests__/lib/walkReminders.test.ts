@@ -190,11 +190,18 @@ describe('hourly runs and missed runs (SC23, SC24, SC25)', () => {
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
-  it('sends on the walk day for a walk later today', async () => {
+  it('never sends on the walk day itself, even if not reminded before', async () => {
     addRow({ walk: { startsAt: msk('2026-12-14T18:00') } })
+    await sendWalkReminders(msk('2026-12-14T00:00'))
     await sendWalkReminders(msk('2026-12-14T09:00'))
+    expect(deliverMailMock).not.toHaveBeenCalled()
+  })
+
+  it('still sends at 23:00 Moscow the day before', async () => {
+    addRow({ walk: { startsAt: msk('2026-12-14T08:00') } })
+    await sendWalkReminders(msk('2026-12-13T23:00'))
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
-    expect(deliverMailMock.mock.calls[0][0].data.daysLeft).toBe('0')
+    expect(deliverMailMock.mock.calls[0][0].data.daysLeft).toBe('1')
   })
 })
 

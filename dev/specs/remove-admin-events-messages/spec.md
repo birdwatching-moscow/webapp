@@ -17,7 +17,7 @@ As an admin, I want one place («Информация в билете») to desc
 ## What to build
 
 ### A. Admin UI and data cleanup
-1. Remove the «Письма» tab (both sub-tabs «При покупке», «Напоминание») from `WalkEditForm` and `WalkNewForm`; delete `WalkEmailTab.tsx` and `walk-email-tab.module.css`.
+1. Remove the «Письма» tab (both sub-tabs «При покупке», «Напоминание») from `WalkEditForm` and the «Email» tab from `WalkNewForm`; delete `WalkEmailTab.tsx` and `walk-email-tab.module.css`. `WalkNewForm` gets the «Информация в билете» tab (same `WalkTicketInfoTab` as the edit form, all five fields + reminder selector), so both new and existing walks have it; its values are sent to `createWalkFull`.
 2. Move the selector «За сколько дней до прогулки» (buttons 1-5, default 1) into the «Информация в билете» section. New help text: «Напоминание с информацией из билета отправляется за указанное количество дней до начала прогулки.»
 3. Prisma migration dropping `Walk.purchaseEmailSubject`, `purchaseEmailBody`, `emailSubject`, `emailBody` (keep `reminderDaysBefore`). Remove the fields from create/update/copy actions, Excel export route, form state, `getPublishErrors` (purchase subject/body requirement) and `getEmailPairErrors`.
 4. Update admin manual copy (`lib/admin/manualContent.ts` ~160, 161, 170, 200; `dev/specs/admin-manual/spec.md` ~28-29): no mention of the «Письма» tab; describe the reminder selector inside «Информация в билете».
@@ -45,7 +45,7 @@ Keeps all current content. When the order contains exactly one walk, additionall
 - **Eligibility** (all must hold, evaluated at run time `now`):
   - `walk.status = ACTIVE`; `order.status = PAID`; `order.user` not deleted (and has an email); items' `reminderSentAt` null.
   - `walk.startsAt > now`.
-  - Window: `moscowDay(startsAt) - moscowDay(now) <= N` calendar days, where `N = reminderDaysBefore ?? 1` and `moscowDay` is the Europe/Moscow calendar date (independent of server TZ). Using `<=` (not `==`) means a missed or failed run is caught by later runs the same day, and dedup guarantees one send. The reminder moment is `00:00 Europe/Moscow` of the day `N` days before the walk's Moscow date.
+  - Window: `1 <= moscowDay(startsAt) - moscowDay(now) <= N` calendar days (never on the walk day itself — the reminder is sent at least one calendar day before), where `N = reminderDaysBefore ?? 1` and `moscowDay` is the Europe/Moscow calendar date (independent of server TZ). Using `<=` (not `==`) means a missed or failed run is caught by later runs the same day, and dedup guarantees one send. The reminder moment is `00:00 Europe/Moscow` of the day `N` days before the walk's Moscow date.
   - Late purchase: if `order.paidAt >= reminder moment` the reminder is skipped (not marked sent; it stays ineligible on every run). The purchase email already covered it.
 - No resend after the fact: changing `reminderDaysBefore` or `startsAt` after a reminder was sent does not trigger another one.
 
@@ -53,7 +53,7 @@ Keeps all current content. When the order contains exactly one walk, additionall
 
 Admin UI / cleanup
 - [ ] SC1: Edit and new walk forms render no «Письма» tab, no «При покупке»/«Напоминание» sub-tabs and no subject/body inputs.
-- [ ] SC2: «Информация в билете» shows «За сколько дней до прогулки» with buttons 1-5, default 1 on a new walk, selected value = stored `reminderDaysBefore` on edit, and the new help text exactly as in A2; the old help text is absent.
+- [ ] SC2: «Информация в билете» exists in both the new and the edit form and shows «За сколько дней до прогулки» with buttons 1-5, default 1 on a new walk (and on an existing walk with null), selected value = stored `reminderDaysBefore` on edit, and the new help text exactly as in A2; the old help text is absent.
 - [ ] SC3: Publishing a walk no longer requires or validates any email subject/body; `getEmailPairErrors` no longer exists; other publish rules unchanged.
 - [ ] SC4: Create, update and copy walk actions neither read nor write the four dropped fields; `reminderDaysBefore` is still persisted and copied.
 - [ ] SC5: Walk Excel export has no columns for the four fields; other columns unchanged.
@@ -73,7 +73,7 @@ Purchase email
 
 Reminder email
 - [ ] SC15: Subject equals `Напоминание: «Title» — понедельник, 14 декабря 2026, Location` for `startsAt = 2026-12-14T07:00Z`; for `startsAt = 2026-12-14T22:30Z` (already 15 December in Moscow) the date part is `вторник, 15 декабря 2026`; empty location -> subject ends with `2026`.
-- [ ] SC16: Body has heading «Напоминание о прогулке» and, by Moscow days left: 0 «Прогулка сегодня.» (walk later the same day), 1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
+- [ ] SC16: Body has heading «Напоминание о прогулке» and, by Moscow days left: 1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
 - [ ] SC17: Body contains every item listed in C (purchase-email content + ticket-info sections), ticket count summed over the walk's items, ticket-info rules from SC13 apply.
 
 Job: auth
@@ -86,7 +86,7 @@ Job: eligibility (fake timers, `TZ=UTC` test run)
 - [ ] SC22: `reminderDaysBefore = null` behaves as N=1.
 - [ ] SC23: Hourly runs at 13 Dec 00:00, 01:00, ... 23:00 Moscow send exactly one email in total per (order, walk).
 - [ ] SC24: Missed runs: first run only at 13 Dec 15:00 Moscow (N=1) still sends; walk starting 13 Dec 20:00 Moscow and run at 13 Dec 21:00 -> not sent (past).
-- [ ] SC25: Walk starting later today (N=1, still same Moscow day, in future) -> sent if eligible and not late purchase; walk in the past -> not sent.
+- [ ] SC25: Walk starting later today (same Moscow day, still in future) -> NOT sent, even if never reminded before (minimum one day before); walk in the past -> not sent.
 - [ ] SC26: CANCELLED walk, and any non-ACTIVE walk -> not sent.
 - [ ] SC27: Order PENDING / EXPIRED / FAILED (any non-PAID) -> not sent.
 - [ ] SC28: Deleted user -> not sent.
