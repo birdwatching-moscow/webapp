@@ -139,7 +139,10 @@ export const AuthFlow = ({ flow, context, email, onFlowChange, onSuccess, classN
       setLoading(false)
     }
   }
-  handleOtpCodeRef.current = handleOtpCode
+  // Keep the OTP callback pointing at the latest handler (updated after render, not during it).
+  useEffect(() => {
+    handleOtpCodeRef.current = handleOtpCode
+  })
 
   useEffect(() => {
     if (flow === 'otp' && context === 'purchase') {

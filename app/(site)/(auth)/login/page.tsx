@@ -87,12 +87,16 @@ function LoginCodeForm() {
 
   useEffect(() => {
     if (!codeSentAt) return
-    setCanResend(false)
-    const remaining = LOGIN_CODE_TTL_MS - (Date.now() - codeSentAt)
-    if (remaining <= 0) { setCanResend(true); return }
+    const remaining = Math.max(0, LOGIN_CODE_TTL_MS - (Date.now() - codeSentAt))
     const timer = setTimeout(() => setCanResend(true), remaining)
     return () => clearTimeout(timer)
   }, [codeSentAt])
+
+  /** A fresh code was sent: hide «resend» until it expires (the effect above re-enables it). */
+  function markCodeSent() {
+    setCanResend(false)
+    setCodeSentAt(Date.now())
+  }
 
   async function handleEmailSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -144,7 +148,7 @@ function LoginCodeForm() {
       }
       setCsrfToken(resData.csrfToken ?? '')
       setEmail(emailInput.trim())
-      setCodeSentAt(Date.now())
+      markCodeSent()
       otp.reset()
       setStep('code')
     })
@@ -178,7 +182,7 @@ function LoginCodeForm() {
       const data = await res.json() as { csrfToken?: string }
       setCsrfToken(data.csrfToken ?? '')
       setName(nameInput.trim())
-      setCodeSentAt(Date.now())
+      markCodeSent()
       otp.reset()
       setStep('code')
     })
@@ -283,7 +287,7 @@ function LoginCodeForm() {
         return
       }
       setCsrfToken(data.csrfToken ?? '')
-      setCodeSentAt(Date.now())
+      markCodeSent()
       setNotice(AUTH_LABELS.loginCode.codeResent)
       otp.reset({ focus: true })
     })

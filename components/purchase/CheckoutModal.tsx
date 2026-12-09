@@ -62,7 +62,11 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
   const [isExpired, setIsExpired] = useState(false)
   const [isCanceled, setIsCanceled] = useState(false)
 
-  useEffect(() => {
+  // Reset all state when the modal closes (adjusting state on a prop change during render,
+  // as recommended over an effect: https://react.dev/learn/you-might-not-need-an-effect).
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
     if (!open) {
       setFlow('sign-in')
       setAuthEmail('')
@@ -75,18 +79,30 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
       setTimeLeft(PAYMENT_HOLD_SECONDS)
       setIsExpired(false)
       setIsCanceled(false)
-      pollAttemptsRef.current = 0
-      if (pollTimeoutRef.current) {
-        clearTimeout(pollTimeoutRef.current)
-        pollTimeoutRef.current = null
-      }
+    }
+  }
+
+  // Refs are not render state — clear pending polling after the modal closes.
+  useEffect(() => {
+    if (open) return
+    pollAttemptsRef.current = 0
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current)
+      pollTimeoutRef.current = null
     }
   }, [open])
+
+  // Restart the countdown each time the widget becomes visible.
+  const timerToken = confirmationToken && paymentCheck === 'idle' ? confirmationToken : null
+  const [prevTimerToken, setPrevTimerToken] = useState(timerToken)
+  if (timerToken !== prevTimerToken) {
+    setPrevTimerToken(timerToken)
+    if (timerToken) setTimeLeft(PAYMENT_HOLD_SECONDS)
+  }
 
   // Timer — only while widget is visible
   useEffect(() => {
     if (!confirmationToken || paymentCheck !== 'idle') return
-    setTimeLeft(PAYMENT_HOLD_SECONDS)
     let remaining = PAYMENT_HOLD_SECONDS
     const id = setInterval(() => {
       remaining -= 1
