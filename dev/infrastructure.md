@@ -212,6 +212,109 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 
 ---
 
+## Monitoring and alerts (BetterStack)
+
+All external monitoring runs in BetterStack (the same account that receives app logs via `LOGTAIL_TOKEN`). The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+
+Priority order: 1 → 2 → 3 before launch; 4 before real orders; 5–6 when convenient.
+
+### 1. Uptime monitors (Uptime → Monitors → Create monitor)
+
+| Monitor | Type | URL | Settings |
+|---|---|---|---|
+| `prod-site` | Keyword | `https://birdwatching.moscow/` | Keyword: a phrase from the home page **body** (see note); check every 1 min (or plan minimum); confirmation period 2 min; recovery 3 min |
+| `prod-walks` | Keyword | `https://birdwatching.moscow/walks` | Keyword: a phrase from the walks page body; every 3 min — catches DB problems (the page reads walks from the DB) |
+| `staging-site` | Keyword | staging URL | Same as `prod-site`; **Advanced → HTTP basic auth**: staging nginx user/password (staging is behind basic auth) |
+
+Notes:
+- Keyword (not plain status) monitors catch a 200 page that renders an error. Pick the keyword from the page **body**, not the header/footer: `Прогулки` is in the header nav, so it appears on every page, including error pages. Copy a heading or sentence from the live page and update the monitor if that copy changes.
+- Pause `prod-*` monitors while production is intentionally stopped (a paused monitor sends no alerts).
+- Checks run from BetterStack regions (EU/US/Asia/AU) — if the site is ever geo-restricted, a monitor shows it as down.
+
+### 2. SSL and domain expiry (in the `prod-site` monitor → Advanced settings)
+
+- **SSL certificate expiration: 14 days.** Certificates are renewed automatically on the server; this alert fires only if renewal silently fails. Set it on `staging-site` too — each hostname has its own certificate.
+- **Domain expiration: 30 days** for `birdwatching.moscow` (needs a paid BetterStack plan). Without it, put the registrar's renewal date in a shared calendar.
+
+### 3. Heartbeats (Uptime → Heartbeats)
+
+Each heartbeat expects a ping at least once per period; a missing ping = alert. Pings are sent **only after the job succeeded** (`curl -f` / `--fail-with-body` + `&&`).
+
+| Heartbeat | Period / grace | Pinged by |
+|---|---|---|
+| `walk-reminders-staging` | 1 h / 15 min | staging crontab line — see «Walk reminder cron» |
+| `walk-reminders-prod` | 1 h / 15 min | prod crontab line (pause while prod is stopped) |
+| `server-disk` | 1 h / 15 min | disk check script below |
+| `db-backup-prod` | 1 day / 2 h | backup script below (set up before real orders) |
+
+**Disk space check** (no sudo needed). Pings the heartbeat only while every filesystem is below 80 %; a full disk stops PostgreSQL and both apps at once.
+
+```bash
+mkdir -p ~/bin
+cat > ~/bin/check-disk.sh <<'EOF'
+#!/bin/sh
+# Ping the heartbeat only if all real filesystems are below the threshold.
+THRESHOLD=80
+MAX=$(df -P -x tmpfs -x devtmpfs -x overlay | awk 'NR>1 {gsub("%","",$5); if ($5>m) m=$5} END {print m+0}')
+[ "$MAX" -lt "$THRESHOLD" ] && curl -fsS -m 10 "$1" > /dev/null
+EOF
+chmod +x ~/bin/check-disk.sh
+~/bin/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> && echo pinged
+```
+Crontab (`crontab -e`):
+```
+5 * * * * /home/deploy/bin/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id>
+```
+
+**pm2 log rotation** — without it pm2 logs grow until the disk is full:
+```bash
+pm2 install pm2-logrotate
+pm2 set pm2-logrotate:max_size 20M
+pm2 set pm2-logrotate:retain 14
+```
+
+**Daily production DB backup** (before real orders). Keeps 14 days locally; copying them off the server (e.g. Yandex Object Storage) is recommended, since a server loss takes local backups with it.
+```bash
+mkdir -p ~/backups
+cat > ~/bin/backup-prod-db.sh <<'EOF'
+#!/bin/sh
+set -e
+# Strip quotes and query params (e.g. ?schema=public) — pg_dump rejects Prisma-only URL params.
+URL=$(grep '^DATABASE_URL=' /home/deploy/prod/birdwatching_moscow/.env.production | cut -d= -f2- | tr -d '"' | sed 's/?.*//')
+FILE=/home/deploy/backups/prod-$(date +%F).sql.gz
+pg_dump "$URL" | gzip > "$FILE"
+find /home/deploy/backups -name 'prod-*.sql.gz' -mtime +14 -delete
+curl -fsS -m 10 "$1" > /dev/null
+EOF
+chmod +x ~/bin/backup-prod-db.sh
+```
+`pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Crontab: `30 3 * * * /home/deploy/bin/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1` (03:30 server time). Test a restore into a scratch database at least once.
+
+### 4. Log alerts (Telemetry → logs source → Logs to metrics → dashboard chart → Add alert)
+
+The app ships every log record with the fields `level`, `message`, `scope`, `environment` (from `APP_ENV`, e.g. `staging` / `production`). For each alert, add a Boolean metric with a `CASE … END` expression on those fields, chart it filtered to `= 1`, and add a **threshold** alert on the chart. Always filter by `environment` so staging noise doesn't page for production.
+
+| Alert | Condition | Threshold |
+|---|---|---|
+| Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
+| Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
+| Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
+| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails via `ALERT_EMAIL`; this adds a second channel, e.g. Telegram) |
+
+**Not logged yet (code change needed before an alert is possible):** role changes (`changeUserRole`), blocking/unblocking and deleting users (`app/admin/users/_actions.ts`) are stored in the DB (`RoleChangeLog`, `blockedAt`, `deletedAt`) but not written to the logs, and failed admin password attempts are not logged either.
+
+### 5. Email deliverability (Yandex Cloud console → Postbox)
+
+Watch bounce and complaint rates. If they grow, Postbox can suspend sending — then login codes, purchase emails, reminders **and** the app's alert emails all stop. Set a Yandex Monitoring alert on the Postbox bounce/complaint metrics, or review them weekly.
+
+### 6. Deploys and dependencies (GitHub)
+
+- Failed workflow runs email the person who triggered them. Each team member: GitHub → Settings → Notifications → **Actions: «Only notify for failed workflows»**.
+- Dependabot security alerts: repository → Settings → Code security → make sure at least one maintainer receives them.
+
+---
+
 ## Production environment (.env.production)
 
 Required variables that differ from the defaults:
