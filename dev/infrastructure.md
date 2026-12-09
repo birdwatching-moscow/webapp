@@ -129,22 +129,28 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
 
 ### Production setup
 
-Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `deploy`). Do this when the reminder code is deployed to production. The production port is not yet confirmed and is marked `<prod port>` — fill it in once set.
+Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `deploy`). Do this when the reminder code is deployed to production.
 
 | | Production |
 |---|---|
 | Process manager | pm2 (as `deploy`), app name `birdwatching-prod` |
 | App folder (`exec cwd`) | `/home/deploy/prod/birdwatching_moscow` |
-| App port | `<prod port>` — must **not** be `3000` (taken by staging); set via `PORT` in the prod pm2 config, and nginx's `birdwatching.moscow` block must `proxy_pass` to the same port |
+| App port | `127.0.0.1:3001` — nginx `sites-available/birdwatching-prod` proxies `birdwatching.moscow` to `localhost:3001`; staging uses `3000` |
 | Secret header file | `/home/deploy/.cron-walk-reminders-prod` (mode `600`) |
 | Cron log | `/home/deploy/cron-walk-reminders-prod.log` |
 
 Use a **different secret from staging**, so a leaked staging secret cannot trigger production sends.
 
-0. **Check the app is up and on its own port:**
+0. **Make sure prod listens on 3001.** `next start` defaults to 3000 and `PORT` cannot be set in `.env` (Next.js reads it before loading env files), so it must be in the pm2 start command. One-time setup (the deploy workflow's `pm2 restart birdwatching-prod` keeps it):
+   ```bash
+   pm2 delete birdwatching-prod
+   pm2 start bash --name birdwatching-prod --cwd /home/deploy/prod/birdwatching_moscow -- -c "PORT=3001 pnpm start"
+   pm2 save
+   ```
+   **Check the app is up and on its own port:**
    ```bash
    pm2 list                      # birdwatching-prod: status online, uptime growing, ↺ not increasing
-   ss -ltn | grep <prod port>    # something LISTENs on the prod port
+   ss -ltn | grep 3001    # something LISTENs on the prod port
    ```
    If it keeps restarting, see `pm2 logs birdwatching-prod --lines 40 --nostream` first:
    - `CLI.COMMAND_MOVED` / ``migrate deploy` has been replaced`` → `prisma` resolves to the Prisma 8 CLI instead of the project's pinned Prisma 7. Run `pnpm install --frozen-lockfile` in the app folder (dev dependencies included — `prisma` is a devDependency) and check `pnpm exec prisma --version` prints `7.10.1`.
@@ -166,13 +172,13 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
 3. **Restart:** `pm2 restart birdwatching-prod --update-env`
 4. **Test by hand** — expect `200` with JSON counts:
    ```bash
-   curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:<prod port>/api/cron/walk-reminders
+   curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders
    ```
 5. **Add a second line to the same crontab** (`crontab -e` as `deploy`, keep the staging line):
    ```
-   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:<prod port>/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1
+   0 * * * * curl -fsS -X POST -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1
    ```
-   `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:<prod port>`, `.cron-walk-reminders-prod`).
+   `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:3001`, `.cron-walk-reminders-prod`).
 
 Calling `127.0.0.1` directly works whether or not nginx protects the production domain, and keeps the request on the server.
 
