@@ -52,15 +52,22 @@ attackers can't brute-force passwords/codes, mail-bomb inboxes, or spam payment 
 - **Auth.js sign-in 429 shape.** `next-auth/react` `signIn(..., { redirect: false })` does
   `new URL(data.url)` on the response, so a plain `{ error }` body would throw client-side.
   The `[...nextauth]` POST wrapper returns, for `/api/auth/callback/*` only:
-  status 429, `Retry-After`, body `{ url: '<origin>/api/auth/error?error=RateLimited' }`.
-  Client then receives `{ ok: false, status: 429, error: 'RateLimited' }`.
+  status 429, `Retry-After`, body `{ url: '<origin>/api/auth/error?error=RateLimited&code=<retryAfterSeconds>' }`.
+  Client then receives `{ ok: false, status: 429, error: 'RateLimited', code: '<seconds>' }`
+  (`signIn()` copies the `code` query param onto the result).
+- **Sign-in UI.** Every `signIn()` caller checks `signInRateLimitMessage(result)` first
+  (`lib/auth/rateLimitMessage.ts`): for `error === 'RateLimited'` it returns
+  «Слишком много попыток входа. Попробуйте снова через N минут.» (N from `code`, rounded up,
+  min 1; falls back to the `signIn` window when `code` is missing/invalid), otherwise `null`.
+  A rate-limited sign-in is **not** shown as a wrong code/password and does **not** count
+  towards the OTP attempt limit in `AuthFlow`. `SIGN_IN_RATE_LIMITED_ERROR` lives in
+  `lib/constants.ts` so server and client share it. The reset-password page keeps its
+  fallback to `/login` on any sign-in failure.
   Other Auth.js POSTs (`signout`, `session`, `csrf`) are **not** limited. GET is untouched.
 - Per-email limit (`code_rate_limited` body) in `register` / `request-login-code` stays as-is.
 
 ## Out of scope
 
-- UI copy for `RateLimited` on the sign-in step (callers currently treat any `result.error`
-  as a wrong code). Follow-up if wanted.
 - Distributed/shared store (single VPS process; no Redis — by design).
 - Per-email limit on password-reset requests.
 
@@ -101,6 +108,15 @@ attackers can't brute-force passwords/codes, mail-bomb inboxes, or spam payment 
       `signIn` budget is spent).
 - [ ] SC19 No route file contains an inline `HTTP_STATUS_TOO_MANY_REQUESTS` block for
       `checkRateLimit` anymore (per-email / contact-form 429s excepted).
+
+### Sign-in UI (added after implementation review)
+- [ ] SC21 Sign-in 429 `url` carries `code=<retryAfterSeconds>` (`rate-limit-new-routes.test.ts`).
+- [ ] SC22 `signInRateLimitMessage`: `RateLimited` + `code` → message with minutes; missing/invalid
+      `code` → default window; any other error or `undefined` → `null` (`rateLimitMessage.test.ts`).
+- [ ] SC23 Login page: rate-limited sign-in on the code step and the admin password step shows
+      the message, not `invalidCode` / `wrongCredentials`; register page code step likewise.
+- [ ] SC24 AuthFlow: rate-limited sign-in shows the message, not `invalidCode`, and does not
+      count as a wrong attempt (5 rate-limited submits do not disable the input).
 
 ### Gate
 - [ ] SC20 `pnpm test:run`, `pnpm typecheck`, `pnpm lint` pass.
