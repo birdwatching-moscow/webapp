@@ -44,7 +44,7 @@ attackers can't brute-force passwords/codes, mail-bomb inboxes, or spam payment 
   — sweep happens lazily on access, so tests and the server don't hold open handles.
 - **Helpers** (in `lib/api/withRateLimit.ts` — a separate module so existing tests that
   mock `@/lib/rateLimit` with only `checkRateLimit` keep working unedited):
-  - `enforceRateLimit(key, scope): NextResponse | null` — returns the 429 response or `null`.
+  - `enforceRateLimit(key, scope): Promise<NextResponse | null>` (async — awaits `checkRateLimit`, like the old inline code) — returns the 429 response or `null`.
     Used by checkout (keyed by user id, *after* the 401 check, as today).
   - `withRateLimit(scope, handler)` — wraps an IP-keyed route handler; key = `getClientIp(req)`.
     Handler is not called when blocked.
@@ -117,7 +117,7 @@ attackers can't brute-force passwords/codes, mail-bomb inboxes, or spam payment 
 ## Files touched
 
 - `lib/rateLimit.ts` — sliding log, pruning, new scopes, export `CONTACT_FORM_LIMIT`, `PRUNE_INTERVAL_MS`, `_storeSizeForTesting`
-- `lib/api/withRateLimit.ts` — `withRateLimit`, `enforceRateLimit`, `rateLimitedSignIn` 429 shape
+- `lib/api/withRateLimit.ts` — `withRateLimit`, `enforceRateLimit`, `enforceSignInRateLimit` (Auth.js 429 shape)
 - `app/api/auth/{check-email,request-login-code,register,verify-login-code,verify-registration-code,set-initial-password}/route.ts`
 - `app/api/auth/8qfzgof9uev06a/{request-password-reset,reset-password}/route.ts`
 - `app/api/auth/[...nextauth]/route.ts`
