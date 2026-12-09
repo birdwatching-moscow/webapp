@@ -115,34 +115,50 @@ beforeEach(() => {
   deliverMailMock.mockResolvedValue(true)
 })
 
+// WALK_START = 14 Dec 12:00 Moscow. For N=1: D = 13 Dec 11:00, L = 13 Dec 12:00.
+const IN_WINDOW = msk('2026-12-13T11:30')
+const LATER_IN_WINDOW = msk('2026-12-13T11:45')
+
 describe('window (SC20, SC21, SC22)', () => {
-  it('N=1: sends from 00:00 Moscow the day before', async () => {
+  it('N=1: not sent one minute before D', async () => {
     addRow()
-    const res = await sendWalkReminders(msk('2026-12-13T00:30'))
+    await sendWalkReminders(msk('2026-12-13T10:59'))
+    expect(deliverMailMock).not.toHaveBeenCalled()
+  })
+
+  it('N=1: sent at D', async () => {
+    addRow()
+    const res = await sendWalkReminders(msk('2026-12-13T11:00'))
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
     expect(res.sent).toBe(1)
   })
 
-  it('N=1: does not send at 23:30 Moscow two days before', async () => {
+  it('N=1: sent at the deadline (exactly 24h before)', async () => {
     addRow()
-    await sendWalkReminders(msk('2026-12-12T23:30'))
+    await sendWalkReminders(msk('2026-12-13T12:00'))
+    expect(deliverMailMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('N=1: not sent one minute after the deadline', async () => {
+    addRow()
+    await sendWalkReminders(msk('2026-12-13T12:01'))
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
-  it('N=3: sends at 00:00 Moscow three days before, not a minute earlier', async () => {
+  it('N=3: not sent at 10:59 three days before, sent at 11:00 with daysLeft 3', async () => {
     addRow({ walk: { reminderDaysBefore: 3 } })
-    await sendWalkReminders(msk('2026-12-10T23:59'))
+    await sendWalkReminders(msk('2026-12-11T10:59'))
     expect(deliverMailMock).not.toHaveBeenCalled()
-    await sendWalkReminders(msk('2026-12-11T00:00'))
+    await sendWalkReminders(msk('2026-12-11T11:00'))
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
     expect(deliverMailMock.mock.calls[0][0].data.daysLeft).toBe('3')
   })
 
   it('reminderDaysBefore=null behaves as N=1', async () => {
     addRow({ walk: { reminderDaysBefore: null } })
-    await sendWalkReminders(msk('2026-12-12T23:30'))
+    await sendWalkReminders(msk('2026-12-13T10:30'))
     expect(deliverMailMock).not.toHaveBeenCalled()
-    await sendWalkReminders(msk('2026-12-13T00:30'))
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 })
@@ -150,7 +166,7 @@ describe('window (SC20, SC21, SC22)', () => {
 describe('mail payload', () => {
   it('sends a walk-reminder to the buyer with walk data, ticket info and daysLeft', async () => {
     addRow({ quantity: 2 })
-    await sendWalkReminders(msk('2026-12-13T09:00'))
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledWith({
       to: 'buyer@example.com',
       kind: 'walk-reminder',
@@ -168,8 +184,8 @@ describe('mail payload', () => {
   })
 })
 
-describe('hourly runs and missed runs (SC23, SC24, SC25)', () => {
-  it('hourly runs across the whole window send exactly one email', async () => {
+describe('hourly runs, missed runs, 24h minimum (SC23, SC24, SC25)', () => {
+  it('hourly runs over 36 hours send exactly one email, at least 24h ahead', async () => {
     addRow()
     const start = msk('2026-12-13T00:00').getTime()
     for (let h = 0; h < 36; h++) {
@@ -178,56 +194,66 @@ describe('hourly runs and missed runs (SC23, SC24, SC25)', () => {
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 
-  it('a first run late in the window still sends', async () => {
-    addRow()
-    await sendWalkReminders(msk('2026-12-13T15:00'))
+  it('N=3: a first run late in the window still sends', async () => {
+    addRow({ walk: { reminderDaysBefore: 3 } })
+    await sendWalkReminders(msk('2026-12-12T20:00'))
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
+    expect(deliverMailMock.mock.calls[0][0].data.daysLeft).toBe('2')
   })
 
-  it('does not send for a walk that already started', async () => {
-    addRow({ walk: { startsAt: msk('2026-12-13T20:00') } })
-    await sendWalkReminders(msk('2026-12-13T21:00'))
+  it('N=3: not sent once less than 24h are left', async () => {
+    addRow({ walk: { reminderDaysBefore: 3, startsAt: msk('2026-12-14T08:00') } })
+    await sendWalkReminders(msk('2026-12-13T09:00'))
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
-  it('never sends on the walk day itself, even if not reminded before', async () => {
-    addRow({ walk: { startsAt: msk('2026-12-14T18:00') } })
+  it('not sent at 23:00 the day before an 08:00 walk', async () => {
+    addRow({ walk: { startsAt: msk('2026-12-14T08:00') } })
+    await sendWalkReminders(msk('2026-12-13T23:00'))
+    expect(deliverMailMock).not.toHaveBeenCalled()
+  })
+
+  it('never sent on the walk day itself', async () => {
+    addRow({ walk: { startsAt: msk('2026-12-14T18:00'), reminderDaysBefore: 5 } })
     await sendWalkReminders(msk('2026-12-14T00:00'))
     await sendWalkReminders(msk('2026-12-14T09:00'))
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
-  it('still sends at 23:00 Moscow the day before', async () => {
-    addRow({ walk: { startsAt: msk('2026-12-14T08:00') } })
-    await sendWalkReminders(msk('2026-12-13T23:00'))
-    expect(deliverMailMock).toHaveBeenCalledTimes(1)
-    expect(deliverMailMock.mock.calls[0][0].data.daysLeft).toBe('1')
+  it('not sent for a walk that already started', async () => {
+    addRow({ walk: { startsAt: msk('2026-12-13T20:00'), reminderDaysBefore: 5 } })
+    await sendWalkReminders(msk('2026-12-13T21:00'))
+    expect(deliverMailMock).not.toHaveBeenCalled()
   })
 })
 
 describe('eligibility (SC26, SC27, SC28)', () => {
-  const NOW = msk('2026-12-13T10:00')
+  it('control: eligible row in window is sent', async () => {
+    addRow()
+    await sendWalkReminders(IN_WINDOW)
+    expect(deliverMailMock).toHaveBeenCalledTimes(1)
+  })
 
   it.each(['CANCELLED', 'DRAFT', 'PAST', 'DELETED'])('walk status %s → no reminder', async (status) => {
     addRow({ walk: { status } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
   it.each(['PENDING', 'AWAITING_PAYMENT', 'EXPIRED', 'FAILED'])('order status %s → no reminder', async (status) => {
     addRow({ order: { status } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
   it('deleted user → no reminder', async () => {
     addRow({ user: { deletedAt: msk('2026-12-05T10:00') } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
   it('filters on status, user and reminderSentAt in the DB query too', async () => {
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     const args = prismaMock.orderItem.findMany.mock.calls[0][0] as { where: Record<string, unknown> }
     expect(args.where).toMatchObject({
       reminderSentAt: null,
@@ -238,37 +264,33 @@ describe('eligibility (SC26, SC27, SC28)', () => {
 })
 
 describe('late purchase (SC29)', () => {
-  // N=1 → reminder moment is 13 Dec 00:00 Moscow
-  const MOMENT = msk('2026-12-13T00:00')
-  const NOW = msk('2026-12-13T10:00')
+  const D = msk('2026-12-13T11:00')
 
-  it('paid after the reminder moment → skipped, not marked', async () => {
-    const row = addRow({ order: { paidAt: msk('2026-12-13T01:00') } })
-    await sendWalkReminders(NOW)
+  it('paid after D → skipped, not marked', async () => {
+    const row = addRow({ order: { paidAt: msk('2026-12-13T11:10') } })
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).not.toHaveBeenCalled()
     expect(row.reminderSentAt).toBeNull()
   })
 
-  it('paid exactly at the reminder moment → skipped', async () => {
-    addRow({ order: { paidAt: MOMENT } })
-    await sendWalkReminders(NOW)
+  it('paid exactly at D → skipped', async () => {
+    addRow({ order: { paidAt: D } })
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).not.toHaveBeenCalled()
   })
 
-  it('paid one millisecond before the moment → sent', async () => {
-    addRow({ order: { paidAt: new Date(MOMENT.getTime() - 1) } })
-    await sendWalkReminders(NOW)
+  it('paid one millisecond before D → sent', async () => {
+    addRow({ order: { paidAt: new Date(D.getTime() - 1) } })
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('grouping (SC30, SC31)', () => {
-  const NOW = msk('2026-12-13T10:00')
-
   it('multi-walk order with both walks in window → one email per walk, flags per walk', async () => {
     const a = addRow({ walkId: 'walk-a', walk: { title: 'Утки', meetingPoint: 'Пруд' } })
     const b = addRow({ walkId: 'walk-b', walk: { title: 'Совы', meetingPoint: 'Лес' } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(2)
     const sent = deliverMailMock.mock.calls.map(c => c[0].data as Record<string, string>)
     expect(sent).toEqual(expect.arrayContaining([
@@ -282,7 +304,7 @@ describe('grouping (SC30, SC31)', () => {
   it('multi-walk order with one walk out of window → only that walk is reminded', async () => {
     const a = addRow({ walkId: 'walk-a' })
     const b = addRow({ walkId: 'walk-b', walk: { startsAt: msk('2026-12-20T12:00') } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
     expect(a.reminderSentAt).not.toBeNull()
     expect(b.reminderSentAt).toBeNull()
@@ -291,7 +313,7 @@ describe('grouping (SC30, SC31)', () => {
   it('two items for the same walk → one email, count summed, both flagged', async () => {
     const a = addRow({ quantity: 2 })
     const b = addRow({ quantity: 1 })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
     expect(deliverMailMock.mock.calls[0][0].data.ticketCount).toBe('3')
     expect(a.reminderSentAt).not.toBeNull()
@@ -301,19 +323,17 @@ describe('grouping (SC30, SC31)', () => {
   it('two orders for the same walk → one email each', async () => {
     addRow({ orderId: 'order-1' })
     addRow({ orderId: 'order-2', user: { email: 'other@example.com' } })
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(2)
   })
 })
 
 describe('dedup, failure, concurrency (SC32–SC35)', () => {
-  const NOW = msk('2026-12-13T10:00')
-
-  it('marks rows after success; a second run sends nothing', async () => {
+  it('marks rows after success; a second run in the window sends nothing', async () => {
     const row = addRow()
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     expect(row.reminderSentAt).toBeInstanceOf(Date)
-    await sendWalkReminders(new Date(NOW.getTime() + 3_600_000))
+    await sendWalkReminders(LATER_IN_WINDOW)
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 
@@ -322,13 +342,13 @@ describe('dedup, failure, concurrency (SC32–SC35)', () => {
     const ok = addRow({ orderId: 'order-2' })
     deliverMailMock.mockImplementation(async ({ data }: { data: Record<string, string> }) => data.orderId !== 'order-1')
 
-    const res = await sendWalkReminders(NOW)
+    const res = await sendWalkReminders(IN_WINDOW)
     expect(res).toMatchObject({ sent: 1, failed: 1 })
     expect(failing.reminderSentAt).toBeNull()
     expect(ok.reminderSentAt).not.toBeNull()
 
     deliverMailMock.mockResolvedValue(true)
-    const retry = await sendWalkReminders(new Date(NOW.getTime() + 3_600_000))
+    const retry = await sendWalkReminders(LATER_IN_WINDOW)
     expect(retry.sent).toBe(1)
     expect(failing.reminderSentAt).not.toBeNull()
   })
@@ -336,23 +356,23 @@ describe('dedup, failure, concurrency (SC32–SC35)', () => {
   it('a throwing send is treated as a failure', async () => {
     const row = addRow()
     deliverMailMock.mockRejectedValue(new Error('boom'))
-    const res = await sendWalkReminders(NOW)
+    const res = await sendWalkReminders(IN_WINDOW)
     expect(res.failed).toBe(1)
     expect(row.reminderSentAt).toBeNull()
   })
 
   it('two concurrent runs send only once', async () => {
     addRow()
-    await Promise.all([sendWalkReminders(NOW), sendWalkReminders(NOW)])
+    await Promise.all([sendWalkReminders(IN_WINDOW), sendWalkReminders(IN_WINDOW)])
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 
   it('admin edits after sending do not trigger another reminder', async () => {
     const row = addRow()
-    await sendWalkReminders(NOW)
+    await sendWalkReminders(IN_WINDOW)
     row.walk.startsAt = msk('2026-12-16T12:00')
-    row.walk.reminderDaysBefore = 5
-    await sendWalkReminders(new Date(NOW.getTime() + 3_600_000))
+    row.walk.reminderDaysBefore = 3
+    await sendWalkReminders(msk('2026-12-13T11:00'))
     expect(deliverMailMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -45,8 +45,9 @@ Keeps all current content. When the order contains exactly one walk, additionall
 - **Eligibility** (all must hold, evaluated at run time `now`):
   - `walk.status = ACTIVE`; `order.status = PAID`; `order.user` not deleted (and has an email); items' `reminderSentAt` null.
   - `walk.startsAt > now`.
-  - Window: `1 <= moscowDay(startsAt) - moscowDay(now) <= N` calendar days (never on the walk day itself — the reminder is sent at least one calendar day before), where `N = reminderDaysBefore ?? 1` and `moscowDay` is the Europe/Moscow calendar date (independent of server TZ). Using `<=` (not `==`) means a missed or failed run is caught by later runs the same day, and dedup guarantees one send. The reminder moment is `00:00 Europe/Moscow` of the day `N` days before the walk's Moscow date.
-  - Late purchase: if `order.paidAt >= reminder moment` the reminder is skipped (not marked sent; it stays ineligible on every run). The purchase email already covered it.
+  - Window (exact hours, server-TZ independent): `N = reminderDaysBefore ?? 1`; **reminder moment** `D = startsAt − N×24h − 1h`; **deadline** `L = startsAt − 24h`. Eligible when `D <= now <= L`. With hourly runs this sends in the run one hour before exactly N days ahead (same clock hour), so the email always arrives at least N full days (and never less than 24h) before the start. A failed/missed run is retried by later runs until `L`; for N=1 the window is one hour, so a failed N=1 send is not retried (accepted).
+  - Late purchase: if `order.paidAt >= D` the reminder is skipped (not marked sent; it stays ineligible on every run). The purchase email already covered it.
+  - `daysLeft` in the email = Moscow calendar-day difference between `now` and `startsAt` (always >= 1 inside the window).
 - No resend after the fact: changing `reminderDaysBefore` or `startsAt` after a reminder was sent does not trigger another one.
 
 ## Success criteria
@@ -81,16 +82,16 @@ Job: auth
 - [ ] SC19: `CRON_SECRET` unset or empty -> 500 even when the request sends `Bearer ` (empty); nothing sent.
 
 Job: eligibility (fake timers, `TZ=UTC` test run)
-- [ ] SC20: Walk on 14 Dec 12:00 Moscow, N=1, now = 13 Dec 00:30 Moscow (= 12 Dec 21:30Z) -> reminder sent; now = 12 Dec 23:30 Moscow -> not sent.
-- [ ] SC21: N=3 -> sent from 11 Dec 00:00 Moscow; not before.
+- [ ] SC20: Walk on 14 Dec 12:00 Moscow, N=1 (D = 13 Dec 11:00, L = 13 Dec 12:00): now 13 Dec 10:59 -> not sent; 11:00 -> sent; 12:00 (first run) -> sent; 12:01 -> not sent.
+- [ ] SC21: N=3 -> not sent at 11 Dec 10:59, sent at 11 Dec 11:00 with `daysLeft = 3`.
 - [ ] SC22: `reminderDaysBefore = null` behaves as N=1.
-- [ ] SC23: Hourly runs at 13 Dec 00:00, 01:00, ... 23:00 Moscow send exactly one email in total per (order, walk).
-- [ ] SC24: Missed runs: first run only at 13 Dec 15:00 Moscow (N=1) still sends; walk starting 13 Dec 20:00 Moscow and run at 13 Dec 21:00 -> not sent (past).
-- [ ] SC25: Walk starting later today (same Moscow day, still in future) -> NOT sent, even if never reminded before (minimum one day before); walk in the past -> not sent.
+- [ ] SC23: Hourly runs from 13 Dec 00:00 for 36 hours send exactly one email per (order, walk).
+- [ ] SC24: Missed runs (N=3): first run at 12 Dec 20:00 Moscow still sends (`daysLeft = 2`); walk at 14 Dec 08:00 with first run at 13 Dec 09:00 -> not sent (less than 24h left); walk already started -> not sent.
+- [ ] SC25: Never sent less than 24h before the start: walk 14 Dec 08:00, run 13 Dec 23:00 -> not sent; walk later the same day -> not sent.
 - [ ] SC26: CANCELLED walk, and any non-ACTIVE walk -> not sent.
 - [ ] SC27: Order PENDING / EXPIRED / FAILED (any non-PAID) -> not sent.
 - [ ] SC28: Deleted user -> not sent.
-- [ ] SC29: Late purchase: `paidAt` after the reminder moment -> not sent and `reminderSentAt` stays null; `paidAt` exactly at the reminder moment -> not sent; one millisecond earlier -> sent.
+- [ ] SC29: Late purchase: `paidAt` after `D` -> not sent and `reminderSentAt` stays null; `paidAt` exactly at `D` -> not sent; one millisecond earlier -> sent.
 - [ ] SC30: Multi-walk order with two walks both in window -> two emails, each about its own walk and with its own ticket-info; only the walk in window gets one if the other is not; flags set per walk.
 - [ ] SC31: Order with two items (different ticket types) for the same walk -> exactly one email; count = sum of quantities; both items get `reminderSentAt`.
 
