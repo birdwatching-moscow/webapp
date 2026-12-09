@@ -238,33 +238,27 @@ Notes:
 
 ### 3. Heartbeats (Uptime → Heartbeats)
 
-Each heartbeat expects a ping at least once per period; a missing ping = alert. Pings are sent **only after the job succeeded** (`curl -f` / `--fail-with-body` + `&&`).
+Each heartbeat expects a ping at least once per period; a missing ping = alert. Pings are sent **only after the job succeeded** (`--fail-with-body` / `-f` + `&&`, or the script's own exit code).
 
 | Heartbeat | Period / grace | Pinged by |
 |---|---|---|
 | `walk-reminders-staging` | 1 h / 15 min | staging crontab line — see «Walk reminder cron» |
 | `walk-reminders-prod` | 1 h / 15 min | prod crontab line (pause while prod is stopped) |
-| `server-disk` | 1 h / 15 min | disk check script below |
-| `db-backup-prod` | 1 day / 2 h | backup script below (set up before real orders) |
+| `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
+| `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
+| `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
 
-**Disk space check** (no sudo needed). Pings the heartbeat only while every filesystem is below 80 %; a full disk stops PostgreSQL and both apps at once.
+The scripts live in the repo under `scripts/ops/`, so every staging deploy updates them on the server. The crontab runs them from the **staging** checkout (always present and current), as the `deploy` user — no sudo needed:
 
-```bash
-mkdir -p ~/bin
-cat > ~/bin/check-disk.sh <<'EOF'
-#!/bin/sh
-# Ping the heartbeat only if all real filesystems are below the threshold.
-THRESHOLD=80
-MAX=$(df -P -x tmpfs -x devtmpfs -x overlay | awk 'NR>1 {gsub("%","",$5); if ($5>m) m=$5} END {print m+0}')
-[ "$MAX" -lt "$THRESHOLD" ] && curl -fsS -m 10 "$1" > /dev/null
-EOF
-chmod +x ~/bin/check-disk.sh
-~/bin/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> && echo pinged
 ```
-Crontab (`crontab -e`):
+5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
+10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
+30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
 ```
-5 * * * * /home/deploy/bin/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id>
-```
+- Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
+- Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
+- `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them.
+- Backups: dumps go to `~/backups/prod-YYYY-MM-DD.sql.gz`, 14 days kept. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Copying dumps off the server (e.g. Yandex Object Storage) is recommended, and test a restore into a scratch database at least once.
 
 **pm2 log rotation** — without it pm2 logs grow until the disk is full:
 ```bash
@@ -273,22 +267,19 @@ pm2 set pm2-logrotate:max_size 20M
 pm2 set pm2-logrotate:retain 14
 ```
 
-**Daily production DB backup** (before real orders). Keeps 14 days locally; copying them off the server (e.g. Yandex Object Storage) is recommended, since a server loss takes local backups with it.
+### Creating the monitors and heartbeats in one go
+
+`scripts/ops/betterstack-setup.mjs` creates every monitor (section 1–2) and heartbeat (this section) via the BetterStack API. It is idempotent — anything that already exists with the same name is skipped; nothing is edited or deleted. Run it **from your own machine** (the token and staging password must not be stored on the server or in the repo):
+
 ```bash
-mkdir -p ~/backups
-cat > ~/bin/backup-prod-db.sh <<'EOF'
-#!/bin/sh
-set -e
-# Strip quotes and query params (e.g. ?schema=public) — pg_dump rejects Prisma-only URL params.
-URL=$(grep '^DATABASE_URL=' /home/deploy/prod/birdwatching_moscow/.env.production | cut -d= -f2- | tr -d '"' | sed 's/?.*//')
-FILE=/home/deploy/backups/prod-$(date +%F).sql.gz
-pg_dump "$URL" | gzip > "$FILE"
-find /home/deploy/backups -name 'prod-*.sql.gz' -mtime +14 -delete
-curl -fsS -m 10 "$1" > /dev/null
-EOF
-chmod +x ~/bin/backup-prod-db.sh
+export BETTERSTACK_API_TOKEN=…          # BetterStack → Settings → API tokens (Uptime)
+export PROD_URL=https://birdwatching.moscow STAGING_URL=https://<staging-host>
+export STAGING_BASIC_USER=… STAGING_BASIC_PASS=…
+export PROD_HOME_KEYWORD='…' PROD_WALKS_KEYWORD='…' STAGING_HOME_KEYWORD='…'   # phrases from the page BODY
+node scripts/ops/betterstack-setup.mjs --dry-run   # shows what would be created
+node scripts/ops/betterstack-setup.mjs             # creates, then prints the heartbeat ping URLs
 ```
-`pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Crontab: `30 3 * * * /home/deploy/bin/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1` (03:30 server time). Test a restore into a scratch database at least once.
+Paste the printed heartbeat URLs into the crontab lines. Domain-expiry checks need a paid plan; if the API rejects `domain_expiration`, set it in the UI later. Pause the `prod-*` monitors and the `walk-reminders-prod` heartbeat while production is stopped.
 
 ### 4. Log alerts (Telemetry → logs source → Logs to metrics → dashboard chart → Add alert)
 
@@ -300,6 +291,9 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
 | Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
+| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
+| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
+| Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
 | Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails via `ALERT_EMAIL`; this adds a second channel, e.g. Telegram) |
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
