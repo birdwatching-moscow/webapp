@@ -41,7 +41,7 @@ Keeps all current content. When the order contains exactly one walk, additionall
 - Response 200 `{ sent, skipped, failed }` (numbers).
 - **Dedup field:** new nullable `OrderItem.reminderSentAt` (`@db.Timestamptz`). Placed on `OrderItem`, not `Order`, because one order can contain several walks and each needs its own flag. An order may hold several items for the same walk (ticket types), so the unit of work is the group (orderId, walkId): the claim updates all items of that group at once.
 - **Claim (atomic):** `updateMany({ where: { orderId, walkId, reminderSentAt: null }, data: { reminderSentAt: now } })`; proceed to send only if `count > 0`. Two concurrent invocations: only one gets `count > 0` for a group.
-- **Send outcome:** `sendMail` returns `Promise<boolean>` (true = accepted by provider; false = failed or skipped because `POSTBOX_KEY_ID` unset). Existing callers ignore the value; behaviour unchanged. If the reminder send returns false or throws, release the claim (`reminderSentAt: null` for the group) so the next hourly run retries. Residual risk accepted: process crash between claim and send loses that reminder (at-most-once).
+- **Send outcome:** new `deliverMail` returns `Promise<boolean>` (true = accepted by provider; false = failed or skipped because `POSTBOX_KEY_ID` unset). `sendMail` stays `Promise<void>` and delegates to it. If the reminder send returns false or throws, release the claim (`reminderSentAt: null` for the group) so the next hourly run retries. Residual risk accepted: process crash between claim and send loses that reminder (at-most-once).
 - **Eligibility** (all must hold, evaluated at run time `now`):
   - `walk.status = ACTIVE`; `order.status = PAID`; `order.user` not deleted (and has an email); items' `reminderSentAt` null.
   - `walk.startsAt > now`.
@@ -73,7 +73,7 @@ Purchase email
 
 Reminder email
 - [ ] SC15: Subject equals `Напоминание: «Title» — понедельник, 14 декабря 2026, Location` for `startsAt = 2026-12-14T07:00Z`; for `startsAt = 2026-12-14T22:30Z` (already 15 December in Moscow) the date part is `вторник, 15 декабря 2026`; empty location -> subject ends with `2026`.
-- [ ] SC16: Body has heading «Напоминание о прогулке» and: N=1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
+- [ ] SC16: Body has heading «Напоминание о прогулке» and, by Moscow days left: 0 «Прогулка сегодня.» (walk later the same day), 1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
 - [ ] SC17: Body contains every item listed in C (purchase-email content + ticket-info sections), ticket count summed over the walk's items, ticket-info rules from SC13 apply.
 
 Job: auth
@@ -99,7 +99,7 @@ Job: dedup, failure, concurrency
 - [ ] SC33: `sendMail` resolving false or throwing -> `reminderSentAt` reset to null, counted in `failed`, other orders in the same run still processed; next run retries.
 - [ ] SC34: Two concurrent invocations for the same group -> `sendMail` called once (the second claim gets `count = 0`).
 - [ ] SC35: After sending, admin changes `reminderDaysBefore` or `startsAt` (still in the future) -> next run sends nothing for that group.
-- [ ] SC36: `sendMail` returns true on provider success, false on provider error or missing `POSTBOX_KEY_ID`; existing `order-paid` call sites still work with no changes to their behaviour.
+- [ ] SC36: New `deliverMail` (same args as `sendMail`) returns true on provider success, false on provider error or missing `POSTBOX_KEY_ID`, never throws. `sendMail` keeps returning `void` (delegates to `deliverMail`) so existing callers and tests are untouched. The reminder job uses `deliverMail`.
 
 ## Edge cases
 - Server timezone is UTC: all day arithmetic uses Europe/Moscow; covered by SC15, SC20, SC23.

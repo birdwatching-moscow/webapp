@@ -85,3 +85,20 @@ describe('FAQ', () => {
     for (const f of FAQ) expect(f.answer.trim().length, f.question).toBeGreaterThan(0)
   })
 })
+
+describe('walk emails copy (SC7)', () => {
+  const allText = JSON.stringify({ MANUAL_SECTIONS, FAQ })
+
+  it('does not mention the removed «Письма» tab or its sub-tabs', () => {
+    expect(allText).not.toMatch(/«Письма»/)
+    expect(allText).not.toMatch(/«При покупке»/)
+  })
+
+  it('does not claim the reminder needs a subject and text', () => {
+    expect(allText).not.toMatch(/заполнены и тема, и текст/)
+  })
+
+  it('explains the reminder setting lives in «Информация в билете»', () => {
+    expect(allText).toMatch(/«Информация в билете»[^"]*за сколько дней|за сколько дней[^"]*«Информация в билете»/i)
+  })
+})

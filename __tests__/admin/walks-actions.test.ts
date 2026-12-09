@@ -18,6 +18,8 @@ vi.mock('@/lib/prisma', () => ({
 
 import {
   updateWalkFull,
+  createWalkFull,
+  copyWalk,
   cancelWalk,
   publishWalk,
   deleteWalk,
@@ -108,8 +110,7 @@ const FULL_PAYLOAD = {
   location: 'Парк',
   coverPhotoUrl: 'https://example.com/cover.jpg',
   guideId: 1,
-  emailSubject: 'Напоминание о прогулке',
-  emailBody: 'Ждём вас!',
+  reminderDaysBefore: 3,
   ticketTypes: [
     { name: 'Стандартный', priceKopecks: 50000, capacity: 10 },
   ],
@@ -122,33 +123,47 @@ describe('updateWalkFull — permissions', () => {
   })
 })
 
-describe('updateWalkFull — email fields', () => {
+const DROPPED_EMAIL_FIELDS = ['purchaseEmailSubject', 'purchaseEmailBody', 'emailSubject', 'emailBody']
+
+const writtenData = (mock: ReturnType<typeof vi.fn>) =>
+  (mock.mock.calls[0][0] as { data: Record<string, unknown> }).data
+
+describe('walk actions — email fields removed, reminderDaysBefore kept (SC4)', () => {
   beforeEach(() => {
     walkMock.update.mockResolvedValue({ id: 'walk-1' })
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
     ticketTypeMock.deleteMany.mockResolvedValue({})
     ticketTypeMock.createMany.mockResolvedValue({})
   })
 
-  it('persists emailSubject and emailBody when provided', async () => {
+  it('updateWalkFull persists reminderDaysBefore and writes no email fields', async () => {
     await updateWalkFull('walk-1', FULL_PAYLOAD)
-    expect(walkMock.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          emailSubject: 'Напоминание о прогулке',
-          emailBody: 'Ждём вас!',
-        }),
-      })
-    )
+    const data = writtenData(walkMock.update)
+    expect(data.reminderDaysBefore).toBe(3)
+    for (const f of DROPPED_EMAIL_FIELDS) expect(data).not.toHaveProperty(f)
   })
 
-  it('stores null when email fields are omitted', async () => {
-    const { emailSubject: _s, emailBody: _b, ...payloadWithout } = FULL_PAYLOAD
-    await updateWalkFull('walk-1', payloadWithout)
-    expect(walkMock.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ emailSubject: null, emailBody: null }),
+  it('createWalkFull persists reminderDaysBefore and writes no email fields', async () => {
+    walkMock.findFirst.mockResolvedValue(null)
+    await createWalkFull(FULL_PAYLOAD)
+    const data = writtenData(walkMock.create)
+    expect(data.reminderDaysBefore).toBe(3)
+    for (const f of DROPPED_EMAIL_FIELDS) expect(data).not.toHaveProperty(f)
+  })
+
+  it('copyWalk copies reminderDaysBefore and writes no email fields', async () => {
+    walkMock.findFirst
+      .mockResolvedValueOnce({
+        id: 'walk-1', title: 'Утки', subtitle: null, description: 'd', startsAt: new Date(FUTURE), endsAt: null,
+        location: 'Парк', coverPhotoUrl: 'https://x/y.jpg', priceKopecks: 0, capacity: 0, guideId: 1,
+        reminderDaysBefore: 4, ticketDateTime: null, meetingPoint: null, directions: null, accompaniment: null,
+        importantInfo: null, ticketTypes: [],
       })
-    )
+      .mockResolvedValue(null)
+    await copyWalk('walk-1')
+    const data = writtenData(walkMock.create)
+    expect(data.reminderDaysBefore).toBe(4)
+    for (const f of DROPPED_EMAIL_FIELDS) expect(data).not.toHaveProperty(f)
   })
 })
 
