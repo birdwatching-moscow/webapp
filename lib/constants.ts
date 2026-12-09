@@ -19,13 +19,24 @@ export const BCRYPT_COST = 12
 export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000
 
 // Email one-time login code (USER accounts)
-export const LOGIN_CODE_LENGTH = 6
+export const LOGIN_CODE_LENGTH = 4
 export const LOGIN_CODE_ALPHABET = '0123456789'
 export const LOGIN_CODE_TTL_MS = 5 * 60 * 1000
 export const LOGIN_CODE_MAX_ATTEMPTS = 5
+/** How often a new code may be requested for one email (per-email rate limit window). */
+export const LOGIN_CODE_RESEND_WINDOW_MS = 60_000
 export const ADMIN_CHALLENGE_TTL_MS = 10 * 60 * 1000
+/** Window of the per-IP limit on Auth.js credential sign-in (POST /api/auth/callback/*). */
+export const SIGN_IN_RATE_LIMIT_WINDOW_MS = 60_000
+/**
+ * `error` the sign-in 429 puts in its Auth.js error URL; next-auth/react's signIn()
+ * returns it as `result.error` (and the wait in seconds as `result.code`).
+ */
+export const SIGN_IN_RATE_LIMITED_ERROR = 'RateLimited'
 
 export const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
+
+export const MOS_TZ = 'Europe/Moscow'
 
 export const LOGIN_CODE_PROVIDER_ID = 'login-code'
 export const ADMIN_2FA_PROVIDER_ID = 'admin-2fa'
@@ -55,14 +66,17 @@ export const REGISTERED_PARAM = 'registered'
 
 // Routes that require a session — extend as new protected pages land
 export const LOGIN_PATH = '/login'
-export const PROTECTED_PATH_PREFIXES = ['/profile'] as const
+export const ADMIN_PATH_PREFIX = '/admin'
+export const PROTECTED_PATH_PREFIXES = ['/profile', '/tickets', ADMIN_PATH_PREFIX] as const
 // Pages a signed-in visitor has no business seeing
 export const AUTH_PAGE_PATHS = ['/login', '/register'] as const
 
 export const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60 // 2 weeks
 export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60 // extend at most once per day
 
-export const PAYMENT_HOLD_MINUTES = 20
+export const PAYMENT_HOLD_MINUTES = 15
+
+export const SORT_ASC = { sortOrder: 'asc' } as const
 
 // ЮKassa: `description` and receipt `items[].description` are both capped at 128 chars [verify limit]
 export const YOOKASSA_DESCRIPTION_MAX_LENGTH = 128
@@ -70,8 +84,8 @@ export const YOOKASSA_DESCRIPTION_MAX_LENGTH = 128
 // Return-page reconciliation poll cadence
 export const ORDER_STATUS_POLL_INTERVAL_MS = 2000
 
-// Yandex Cloud Postbox — SMTP gateway is fixed by the provider, not an env var
-export const POSTBOX_SMTP_HOST = 'postbox.cloud.yandex.net'
-export const POSTBOX_SMTP_PORT = 587
+// Yandex Cloud Postbox
 export const POSTBOX_DEFAULT_FROM_ADDRESS = 'no-reply@localhost'
 export const POSTBOX_DEFAULT_FROM_NAME = 'Птицы Москвы'
+
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'birdwatching@mail.ru'

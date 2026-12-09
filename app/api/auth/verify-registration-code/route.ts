@@ -4,31 +4,19 @@ import { verifyRegistrationCodeSchema } from '@/lib/validation/auth'
 import { hashLoginCode } from '@/lib/login-code'
 import { sendMail } from '@/lib/mail'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
 import { verifyLoginCsrfToken } from '@/lib/auth/csrf'
 import {
   LOGIN_CODE_MAX_ATTEMPTS,
-  HTTP_STATUS_CONFLICT,
   HTTP_STATUS_FORBIDDEN,
   HTTP_STATUS_INTERNAL_SERVER_ERROR,
-  HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_UNAUTHORIZED,
 } from '@/lib/constants'
+import { createAppLogger } from '@/lib/appLogger'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
-export async function POST(req: Request) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
+const log = createAppLogger('auth:verify-registration')
 
-  const rateLimit = await checkRateLimit(ip)
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, verifyRegistrationCodeSchema)
   if (!result.success) return result.response
 
@@ -53,11 +41,21 @@ export async function POST(req: Request) {
   })
 
   if (!match) {
+    const expired = await prisma.loginCode.findFirst({
+      where: { email, codeHash: hashLoginCode(code), usedAt: null, expiresAt: { lte: now } },
+      orderBy: { createdAt: 'desc' },
+    })
+    if (expired) {
+      return NextResponse.json({ error: 'expired_code' }, { status: HTTP_STATUS_UNAUTHORIZED })
+    }
     const active = await prisma.loginCode.findFirst({
       where: { email, usedAt: null, expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
     })
     if (active) {
+      if (active.attempts >= LOGIN_CODE_MAX_ATTEMPTS) {
+        return NextResponse.json({ error: 'too_many_attempts' }, { status: HTTP_STATUS_UNAUTHORIZED })
+      }
       await prisma.loginCode.update({
         where: { id: active.id },
         data: { attempts: { increment: 1 } },
@@ -71,19 +69,20 @@ export async function POST(req: Request) {
       where: { email, deletedAt: null },
     })
 
-    if (existing) {
-      return NextResponse.json({ error: 'Email is already taken' }, { status: HTTP_STATUS_CONFLICT })
+    // Already registered: the code was a login code (see /api/auth/register).
+    // Sign them in without touching the stored name; signIn("login-code")
+    // still enforces role and blocked status.
+    if (!existing) {
+      await prisma.user.create({
+        data: { email, name, passwordHash: null, role: 'USER' },
+      })
+
+      sendMail({ to: email, kind: 'welcome', data: { name } }).catch((err) =>
+        log.error('welcome email failed', { err })
+      )
     }
-
-    await prisma.user.create({
-      data: { email, name, passwordHash: null, role: 'USER' },
-    })
-
-    sendMail({ to: email, kind: 'welcome', data: { name } }).catch((err) =>
-      console.error('[register] welcome email failed', err)
-    )
   } catch (err) {
-    console.error('POST /api/auth/verify-registration-code failed', err)
+    log.error('POST /api/auth/verify-registration-code failed', { err })
     return NextResponse.json({ error: 'Internal server error' }, { status: HTTP_STATUS_INTERNAL_SERVER_ERROR })
   }
 
@@ -91,3 +90,5 @@ export async function POST(req: Request) {
   // signIn on the client) will consume it when it creates the session.
   return NextResponse.json({ next: 'session' })
 }
+
+export const POST = withRateLimit('verifyCode', handlePost)

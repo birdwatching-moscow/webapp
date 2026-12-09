@@ -1,0 +1,1 @@
+ALTER TABLE "Walk" ADD COLUMN "ticketDateTime" VARCHAR(300);

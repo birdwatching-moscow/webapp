@@ -1,29 +1,117 @@
-.overlay {
+/* ─── Overlay ───────────────────────────────────────────────────────────────── */
 
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-modal);
+  background: var(--color-background);
+  display: flex;
+  align-items: flex-end;   /* mobile: sheet from bottom */
+  justify-content: center;
+  /* Rendered in place, so it would inherit e.g. nowrap from a table cell */
+  white-space: normal;
 }
+
+/* ─── Dialog ────────────────────────────────────────────────────────────────── */
 
 .dialog {
+  width: 100%;
+  max-height: 92svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+
+  padding: var(--space-5) var(--page-gutter);
+  background: var(--color-background);
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
 }
 
-.header {
+/* ─── Header: title + close button in one row ───────────────────────────────── */
 
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  width: 100%;
 }
 
 .title {
-
+  flex: 1;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 24px;
+  font-style: normal;
+  line-height: 1.2;
+  color: var(--color-foreground);
+  margin: 0;
 }
 
-.close {
-
+.closeBtn {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  color: var(--color-muted-foreground);
+  transition: color 0.15s;
 }
 
-.close:hover {  }
+.closeBtn:hover {
+  color: var(--color-foreground);
+}
+
+.closeBtn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ─── Body / Footer ─────────────────────────────────────────────────────────── */
 
 .body {
-
+  width: 100%;
+  overflow-wrap: anywhere;
+  border: var(--stroke-default) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
 }
 
 .footer {
+  width: 100%;
+}
 
+/* ─── Desktop ───────────────────────────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  /* The overlay scrolls when the dialog is taller than the screen. Centring via
+     margin (not align-items: center) keeps the top reachable instead of clipping it. */
+  .overlay {
+    align-items: flex-start;
+    padding: var(--space-5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog {
+    width: 454px;
+    max-height: none;
+    margin-block: auto;
+    /* The overlay scrolls here; the mobile sheet's own scroll would swallow the wheel */
+    overflow-y: visible;
+    overscroll-behavior: auto;
+    padding: var(--space-5) var(--space-4);
+    justify-content: center;
+    align-items: center;
+  }
 }

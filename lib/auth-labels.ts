@@ -1,8 +1,10 @@
+import { PASSWORD_MIN_LENGTH } from '@/lib/constants'
+
 export const AUTH_LABELS = {
   common: {
-    emailField:   'Email',
+    emailField:    'Почта',
     passwordField: 'Пароль',
-    backToLogin:  'Вернуться ко входу',
+    backToLogin:   'Вернуться ко входу',
   },
 
   register: {
@@ -37,6 +39,7 @@ export const AUTH_LABELS = {
     codeField:         'Код из письма',
     codeSentTo:        'Если аккаунт с этой почтой существует, письмо с кодом уже отправлено.',
     resendCode:        'Отправить код снова',
+    codeResent:        'Новый код отправлен. Проверьте почту.',
     changeEmail:       'Указать другой email',
   },
 
@@ -53,6 +56,8 @@ export const AUTH_LABELS = {
     submit:        'Сохранить и войти',
     submitting:    'Сохраняем…',
     mismatch:      'Пароли не совпадают',
+    tooShort:      `Пароль должен быть не менее ${PASSWORD_MIN_LENGTH} символов`,
+    latinOnly:     'Используйте только латинские буквы, цифры и спецсимволы',
   },
 
   resetRequest: {
@@ -61,7 +66,7 @@ export const AUTH_LABELS = {
     submit:       'Отправить ссылку',
     submitting:   'Отправляем…',
     successTitle: 'Проверьте почту',
-    successText:  'Если этот email зарегистрирован, мы отправили ссылку для сброса пароля.',
+    successText:  'Мы отправили ссылку для сброса пароля.',
   },
 
   resetConfirm: {
@@ -69,5 +74,6 @@ export const AUTH_LABELS = {
     newPasswordField: 'Новый пароль',
     submit:         'Сохранить пароль',
     submitting:     'Сохраняем…',
+    requestNewLink: 'Запросить новую ссылку',
   },
 } as const;

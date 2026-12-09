@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { LocationCard } from '@/components/cards/LocationCard'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, fill, ...props }: { src: string; alt: string; fill?: boolean; [key: string]: unknown }) => (
@@ -14,6 +15,13 @@ const base = {
   description: 'Старейший лесопарк Москвы с богатой орнитофауной.',
   species: 'кряква, зяблик, большая синица',
   imageAlt: 'Фото локации',
+}
+
+const credit = {
+  author: 'Ivtorov',
+  sourceUrl: 'https://commons.wikimedia.org/wiki/File:2016-MSU.jpg',
+  license: 'CC BY-SA 4.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
 }
 
 describe('LocationCard — content', () => {
@@ -41,14 +49,33 @@ describe('LocationCard — content', () => {
 })
 
 describe('LocationCard — image', () => {
-  it('renders placeholder role="img" when imageUrl is not provided', () => {
-    const { container } = render(<LocationCard {...base} />)
-    expect(container.querySelector('[role="img"]')).toBeInTheDocument()
+  it('renders the 16:9 placeholder image when imageUrl is not provided', () => {
+    render(<LocationCard {...base} />)
+    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', IMAGE_PLACEHOLDER['16-9'])
   })
 
   it('renders img element when imageUrl is provided', () => {
     render(<LocationCard {...base} imageUrl="/location.jpg" />)
     expect(screen.getByAltText(base.imageAlt)).toBeInTheDocument()
+  })
+
+  it('photo with a credit has an info icon revealing the author and license links', () => {
+    render(<LocationCard {...base} imageUrl="/location.jpg" photoCredit={credit} />)
+    expect(screen.getByTestId('photo-info-icon')).toBeInTheDocument()
+    expect(screen.getByTestId('photo-caption')).toHaveTextContent('Ivtorov, CC BY-SA 4.0')
+    expect(screen.getByRole('link', { name: 'Ivtorov' })).toHaveAttribute('href', credit.sourceUrl)
+  })
+
+  it('photo without a credit shows the image but no info icon', () => {
+    render(<LocationCard {...base} imageUrl="/location.jpg" />)
+    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', '/location.jpg')
+    expect(screen.queryByTestId('photo-info-icon')).toBeNull()
+    expect(screen.queryByText(/lorem ipsum/i)).toBeNull()
+  })
+
+  it('placeholder (no photo) has no info icon', () => {
+    render(<LocationCard {...base} />)
+    expect(screen.queryByTestId('photo-info-icon')).toBeNull()
   })
 })
 

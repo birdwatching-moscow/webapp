@@ -5,27 +5,19 @@ import { generateLoginCode, hashLoginCode } from '@/lib/login-code'
 import { sendMail } from '@/lib/mail'
 import { LOGIN_CODE_TTL_MS, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
+import { checkEmailCodeRateLimit } from '@/lib/rateLimit'
 import { generateLoginCsrfToken } from '@/lib/auth/csrf'
 import { trackEmailRequestPerIp } from '@/lib/monitoring'
+import { createAppLogger } from '@/lib/appLogger'
+import { getClientIp } from '@/lib/clientIp'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
-// Byte-identical for unknown, privileged, blocked and soft-deleted accounts —
-// anything else would turn this endpoint into an email-enumeration oracle.
+const log = createAppLogger('auth:login-code')
+
 const SAFE_RESPONSE = { ok: true }
 
-export async function POST(req: Request) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
-
-  const rateLimit = await checkRateLimit(ip)
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
+async function handlePost(req: Request) {
+  const ip = getClientIp(req)
 
   const result = await validateRequest(req, requestLoginCodeSchema)
   if (!result.success) {
@@ -34,9 +26,19 @@ export async function POST(req: Request) {
 
   const { email } = result.data
 
+  const emailRateLimit = checkEmailCodeRateLimit(email)
+  if (!emailRateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'code_rate_limited', retryAfterSeconds: emailRateLimit.retryAfterSeconds },
+      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(emailRateLimit.retryAfterSeconds) } }
+    )
+  }
+
   trackEmailRequestPerIp(ip, email).catch((err) =>
-    console.error('[monitoring] trackEmailRequestPerIp failed', err)
+    log.error('trackEmailRequestPerIp failed', { err })
   )
+
+  let registered = false
 
   try {
     const user = await prisma.user.findFirst({
@@ -51,6 +53,10 @@ export async function POST(req: Request) {
 
       const code = generateLoginCode()
 
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[dev] login code for ${email}: ${code} | referer: ${req.headers.get('referer') ?? 'none'}`)
+      }
+
       await prisma.loginCode.create({
         data: {
           email,
@@ -64,19 +70,21 @@ export async function POST(req: Request) {
         kind: 'login-code',
         data: { code },
       })
+
+      registered = true
     }
   } catch (err) {
-    // Log but swallow — the anti-enumeration guarantee must hold even on
-    // infrastructure failure; a 500 would reveal which emails have live accounts.
-    console.error('POST /api/auth/request-login-code failed', err)
+    log.error('POST /api/auth/request-login-code failed', { err })
   }
 
   let csrfToken: string | undefined
   try {
     csrfToken = generateLoginCsrfToken(email)
   } catch (err) {
-    console.error('[auth] csrf token generation failed', err)
+    log.error('csrf token generation failed', { err })
   }
 
-  return NextResponse.json({ ...SAFE_RESPONSE, csrfToken })
+  return NextResponse.json({ ...SAFE_RESPONSE, csrfToken, registered })
 }
+
+export const POST = withRateLimit('sendCode', handlePost)

@@ -1,28 +1,26 @@
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
 import { auth } from '@/lib/auth'
-import { checkRateLimit } from '@/lib/rateLimit'
+import { enforceRateLimit } from '@/lib/api/withRateLimit'
 import { createPayment } from '@/lib/payments/yookassa'
 import { kopecksToString } from '@/lib/payments/money'
 import { buildReceipt, truncateDescription } from '@/lib/payments/receipt'
 import { env } from '@/lib/env'
 import { validateRequest } from '@/lib/api/validate'
+import { checkoutBodySchema } from '@/lib/validation/checkout'
 import {
   PAYMENT_HOLD_MINUTES,
   HTTP_STATUS_CONFLICT,
   HTTP_STATUS_UNAUTHORIZED,
-  HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_BAD_GATEWAY,
 } from '@/lib/constants'
 import type { Prisma } from '@/generated/prisma/client'
+import { createAppLogger } from '@/lib/appLogger'
+import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import type { CheckoutErrorCode, WalkSnapshot, CreatedOrder, OrderLineItem } from '@/types/checkout'
 
-const MS_PER_MINUTE = 60 * 1000
+const log = createAppLogger('checkout')
 
-const checkoutBodySchema = z.object({
-  walkId: z.string().uuid(),
-  quantity: z.number().int().min(1).max(10),
-})
+const MS_PER_MINUTE = 60 * 1000
 
 // NOTE: dynamic import so module resolution is deferred until the handler runs —
 // required for the mocked '@/lib/prisma' module to resolve correctly in tests.
@@ -42,7 +40,8 @@ class CheckoutError extends Error {
 async function createPendingOrder(
   userId: string,
   walkId: string,
-  quantity: number
+  quantity: number,
+  hasBinoculars: boolean
 ): Promise<{ order: CreatedOrder; lineItems: OrderLineItem[] }> {
   const prisma = await getPrisma()
   return prisma.$transaction(async (tx) => {
@@ -62,7 +61,7 @@ async function createPendingOrder(
 
     const orderSeats = activeOrderItems.reduce((sum, item) => sum + item.quantity, 0)
     if (soldCount + orderSeats + quantity > walk.capacity) {
-      throw new CheckoutError('CAPACITY_EXCEEDED', HTTP_STATUS_CONFLICT)
+      throw new CheckoutError(CHECKOUT_ERROR_CODE.capacityExceeded, HTTP_STATUS_CONFLICT)
     }
 
     const totalKopecks = walk.priceKopecks * quantity
@@ -75,7 +74,7 @@ async function createPendingOrder(
         totalKopecks,
         expiresAt,
         orderItems: {
-          create: [{ walkId, quantity, unitPriceKopecks: walk.priceKopecks }],
+          create: [{ walkId, quantity, unitPriceKopecks: walk.priceKopecks, hasBinoculars }],
         },
       } satisfies Prisma.OrderUncheckedCreateInput,
     })
@@ -90,6 +89,77 @@ async function createPendingOrder(
     ]
 
     return { order: order as CreatedOrder, lineItems }
+  })
+}
+
+async function createPendingOrderMultiType(
+  userId: string,
+  walkId: string,
+  lineItems: { ticketTypeId: number; quantity: number }[],
+  hasBinoculars: boolean,
+): Promise<{ order: CreatedOrder; lineItems: OrderLineItem[] }> {
+  const prisma = await getPrisma()
+  return prisma.$transaction(async (tx) => {
+    const now = new Date()
+
+    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${walkId} FOR UPDATE`
+
+    const [walk] = (await tx.walk.findMany({ where: { id: walkId } })) as WalkSnapshot[]
+
+    const ticketTypes = await tx.ticketType.findMany({
+      where: { id: { in: lineItems.map((li) => li.ticketTypeId) }, walkId },
+    })
+    if (ticketTypes.length !== lineItems.length) {
+      throw new CheckoutError('INVALID_TICKET_TYPE', 400)
+    }
+
+    const [soldCount, activeOrderItems] = await Promise.all([
+      tx.ticket.count({ where: { walkId } }),
+      tx.orderItem.findMany({
+        where: { walkId, order: { status: 'AWAITING_PAYMENT', expiresAt: { gt: now } } },
+      }),
+    ])
+
+    const totalQty = lineItems.reduce((sum, li) => sum + li.quantity, 0)
+    const orderSeats = activeOrderItems.reduce((sum, item) => sum + item.quantity, 0)
+    if (soldCount + orderSeats + totalQty > walk.capacity) {
+      throw new CheckoutError(CHECKOUT_ERROR_CODE.capacityExceeded, HTTP_STATUS_CONFLICT)
+    }
+
+    const resolvedItems = lineItems.map((li) => {
+      const type = ticketTypes.find((t) => t.id === li.ticketTypeId)!
+      return {
+        walkId,
+        quantity: li.quantity,
+        unitPriceKopecks: (type.priceKopecks ?? walk.priceKopecks),
+        hasBinoculars,
+        ticketTypeName: type.name,
+      }
+    })
+
+    const totalKopecks = resolvedItems.reduce((sum, item) => sum + item.unitPriceKopecks * item.quantity, 0)
+    const expiresAt = new Date(now.getTime() + PAYMENT_HOLD_MINUTES * MS_PER_MINUTE)
+
+    const order = await tx.order.create({
+      data: {
+        userId,
+        status: 'PENDING',
+        totalKopecks,
+        expiresAt,
+        orderItems: {
+          create: resolvedItems,
+        },
+      } satisfies Prisma.OrderUncheckedCreateInput,
+    })
+
+    const orderLineItems: OrderLineItem[] = resolvedItems.map((item) => ({
+      walkId,
+      title: `${walk.title} – ${item.ticketTypeName}`,
+      quantity: item.quantity,
+      unitPriceKopecks: item.unitPriceKopecks,
+    }))
+
+    return { order: order as CreatedOrder, lineItems: orderLineItems }
   })
 }
 
@@ -116,23 +186,22 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: HTTP_STATUS_UNAUTHORIZED })
   }
 
-  const rateLimit = await checkRateLimit(userId)
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
+  const rateLimited = await enforceRateLimit(userId, 'checkout')
+  if (rateLimited) return rateLimited
 
   const parsed = await validateRequest(req, checkoutBodySchema)
   if (!parsed.success) return parsed.response
 
-  const { walkId, quantity } = parsed.data
+  const { walkId, quantity, lineItems: reqLineItems, hasBinoculars } = parsed.data
 
   let order: CreatedOrder
   let lineItems: OrderLineItem[]
   try {
-    ;({ order, lineItems } = await createPendingOrder(userId, walkId, quantity))
+    if (reqLineItems && reqLineItems.length > 0) {
+      ;({ order, lineItems } = await createPendingOrderMultiType(userId, walkId, reqLineItems, hasBinoculars))
+    } else {
+      ;({ order, lineItems } = await createPendingOrder(userId, walkId, quantity!, hasBinoculars))
+    }
   } catch (error) {
     if (error instanceof CheckoutError) {
       return NextResponse.json({ code: error.code }, { status: error.status })
@@ -159,10 +228,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       idempotenceKey: order.id,
       amount: { value: kopecksToString(order.totalKopecks), currency: 'RUB' },
       capture: true,
-      confirmation: {
-        type: 'redirect',
-        return_url: `${env.APP_URL}/checkout/return?orderId=${order.id}`,
-      },
+      confirmation: { type: 'embedded' },
       description: buildDescription(order.id, lineItems),
       metadata: { orderId: order.id },
       receipt,
@@ -170,9 +236,12 @@ export async function POST(req: Request): Promise<NextResponse> {
 
     await markAwaitingPayment(order.id, paymentResult.id)
 
+    if (paymentResult.confirmationToken) {
+      return NextResponse.json({ orderId: order.id, confirmationToken: paymentResult.confirmationToken })
+    }
     return NextResponse.json({ orderId: order.id, confirmationUrl: paymentResult.confirmationUrl })
   } catch (error) {
-    console.error('[checkout] ЮKassa create payment failed', error)
+    log.error('ЮKassa create payment failed', { err: error })
     return NextResponse.json({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' }, { status: HTTP_STATUS_BAD_GATEWAY })
   }
 }

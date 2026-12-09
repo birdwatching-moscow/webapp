@@ -17,6 +17,7 @@ enum Role {
 enum EventStatus {
   DRAFT
   ACTIVE
+  PAST
   CANCELLED
   DELETED
 }
@@ -30,13 +31,18 @@ enum OrderStatus {
 }
 
 enum RequestType {
-  PRIVATE_WALK
   EXPEDITION
+  CERTIFICATE
+  QUESTION
+  PRIVATE_EVENT
 }
 
 enum RequestStatus {
   NEW
   WAITLIST
+  OPEN
+  IN_PROGRESS
+  CLOSED
 }
 
 model User {
@@ -49,10 +55,12 @@ model User {
   role         Role      @default(USER)
   // NOTE: forces ADMIN/SUPERADMIN password rotation after PASSWORD_MIN_LENGTH was raised to 16
   passwordResetRequired Boolean @default(false)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  deletedAt    DateTime?
-  blockedAt    DateTime?
+  // NOTE: bumped on password reset / block — every JWT carrying an older value is rejected
+  sessionVersion Int @default(0)
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+  deletedAt    DateTime? @db.Timestamptz
+  blockedAt    DateTime? @db.Timestamptz
 
   orders               Order[]
   tickets              Ticket[]
@@ -67,26 +75,52 @@ model Walk {
   id            String      @id @default(uuid())
   slug          String      @unique @db.VarChar(200)
   title         String      @db.VarChar(150)
+  subtitle      String?     @db.VarChar(300)
   description   String      @db.Text
-  startsAt      DateTime
-  duration      String?     @db.VarChar(100)
+  startsAt      DateTime    @db.Timestamptz
+  endsAt        DateTime?   @db.Timestamptz
   location      String      @db.VarChar(100)
   priceKopecks  Int
   capacity      Int
   guideId       Int
   status        EventStatus @default(DRAFT)
-  coverPhotoUrl String      @db.VarChar(2048)
-  galleryUrl    String?     @db.VarChar(2048)
-  publishedAt   DateTime?
+  coverPhotoUrl    String      @db.VarChar(2048)
+  coverPhotoCredit String?     @db.VarChar(500)
+  galleryUrl       String?     @db.VarChar(2048)
+  reminderDaysBefore    Int?
+  ticketDateTime        String?  @db.VarChar(300)
+  meetingPoint          String?  @db.Text
+  directions            String?  @db.Text
+  accompaniment         String?  @db.Text
+  importantInfo         String?  @db.Text
+  publishedAt           DateTime? @db.Timestamptz
   publishedBy   String?
-  createdAt     DateTime    @default(now())
+  createdBy     String?     @db.VarChar(254)
+  createdAt     DateTime    @default(now()) @db.Timestamptz
+  updatedAt     DateTime    @updatedAt @db.Timestamptz
+  updatedBy     String?     @db.VarChar(254)
 
-  guide      TeamMember  @relation(fields: [guideId], references: [id])
-  publisher  User?       @relation("WalkPublisher", fields: [publishedBy], references: [id])
-  tickets    Ticket[]
-  orderItems OrderItem[]
+  guide       TeamMember  @relation("WalkPrimaryGuide",   fields: [guideId],  references: [id])
+  publisher   User?       @relation("WalkPublisher", fields: [publishedBy], references: [id])
+  tickets     Ticket[]
+  orderItems  OrderItem[]
+  ticketTypes TicketType[]
 
   @@index([status, startsAt])
+}
+
+model TicketType {
+  id           Int     @id @default(autoincrement())
+  walkId       String
+  name         String  @db.VarChar(100)
+  priceKopecks Int?
+  capacity     Int     @default(0)
+  sortOrder    Int     @default(0)
+  description  String? @db.Text
+
+  walk Walk @relation(fields: [walkId], references: [id])
+
+  @@index([walkId])
 }
 
 model Expedition {
@@ -94,32 +128,59 @@ model Expedition {
   slug          String      @unique @db.VarChar(200)
   title         String      @db.VarChar(150)
   description   String      @db.Text
-  startsAt      DateTime
-  endsAt        DateTime?
-  location      String      @db.VarChar(100)
+  startsAt      DateTime    @db.Timestamptz
+  endsAt        DateTime?   @db.Timestamptz
   totalSpots    Int
   spotsLeft     Int
   status        EventStatus @default(DRAFT)
-  coverPhotoUrl String      @db.VarChar(2048)
-  galleryUrls   String[]
-  publishedAt   DateTime?
+  coverPhotoUrl    String      @db.VarChar(2048)
+  coverPhotoCredit String?     @db.VarChar(500)
+  galleryItems     Json        @default("[]")
+  checklistItems Json     @default("[]")
+  durationDays   Int?
+  aboutTitle     String?   @db.VarChar(200)
+  aboutText      String?   @db.Text
+  difficulty     Int?
+  includedItems  String[]
+  excludedItems  String[]
+  publishedAt    DateTime? @db.Timestamptz
   publishedBy   String?
-  createdAt     DateTime    @default(now())
+  createdBy     String?   @db.VarChar(254)
+  createdAt     DateTime    @default(now()) @db.Timestamptz
+  updatedAt     DateTime    @updatedAt @db.Timestamptz
+  updatedBy     String?     @db.VarChar(254)
 
-  guides    TeamMember[]
-  publisher User?          @relation("ExpeditionPublisher", fields: [publishedBy], references: [id])
-  days      ExpeditionDay[]
-  requests  Request[]
+  guides      TeamMember[]
+  publisher   User?                   @relation("ExpeditionPublisher", fields: [publishedBy], references: [id])
+  days        ExpeditionDay[]
+  ticketTypes ExpeditionTicketType[]
+  requests    Request[]
 
   @@index([status, startsAt])
 }
 
+model ExpeditionTicketType {
+  id           Int    @id @default(autoincrement())
+  expeditionId String
+  name         String @db.VarChar(100)
+  priceKopecks Int?
+  capacity     Int    @default(0)
+  sortOrder    Int    @default(0)
+  description  String? @db.Text
+
+  expedition Expedition @relation(fields: [expeditionId], references: [id])
+
+  @@index([expeditionId])
+}
+
 model ExpeditionDay {
-  id           String @id @default(uuid())
+  id           String  @id @default(uuid())
   expeditionId String
   dayNumber    Int
-  title        String @db.VarChar(150)
-  description  String @db.Text
+  title        String  @db.VarChar(150)
+  description  String  @db.Text
+  photoUrl     String? @db.VarChar(2048)
+  photoCredit  String? @db.VarChar(300)
 
   expedition Expedition @relation(fields: [expeditionId], references: [id])
 }
@@ -132,9 +193,48 @@ model TeamMember {
   achievements String?  @db.Text
   profileLinks String[]
   sortOrder    Int
+  createdBy    String?  @db.VarChar(254)
 
-  walks       Walk[]
+  walks       Walk[]  @relation("WalkPrimaryGuide")
   expeditions Expedition[]
+  birdIds     BirdId[] @relation("BirdIdTeam")
+}
+
+model BirdId {
+  id                   String    @id @default(uuid())
+  title                String    @default("") @db.VarChar(150)
+  formUrl              String?   @db.VarChar(2048)
+  startsAt             DateTime? @db.Timestamptz
+  endsAt               DateTime? @db.Timestamptz
+  schedule             String?   @db.Text
+  seminars             String?   @db.Text
+  includedInPrice      String[]
+  notIncluded          String[]
+  registrationDeadline DateTime? @db.Timestamptz
+  registrationOpen     Boolean   @default(false)
+  durationDays         Int?
+  durationHours        Int?
+  difficulty           Int?
+  createdAt            DateTime  @default(now()) @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @db.Timestamptz
+  updatedBy            String?   @db.VarChar(254)
+
+  ticketTypes BirdIdTicketType[]
+  team        TeamMember[]       @relation("BirdIdTeam")
+}
+
+model BirdIdTicketType {
+  id           Int     @id @default(autoincrement())
+  birdIdId     String
+  name         String  @db.VarChar(100)
+  priceKopecks Int?
+  capacity     Int     @default(0)
+  sortOrder    Int     @default(0)
+  description  String? @db.Text
+
+  birdId BirdId @relation(fields: [birdIdId], references: [id])
+
+  @@index([birdIdId])
 }
 
 model Order {
@@ -145,12 +245,12 @@ model Order {
   // NOTE: unique index supports idempotent webhook matching — ЮKassa may deliver the same event twice
   yooKassaPaymentId String?     @unique @db.VarChar(100)
   // End of the payment window: now + PAYMENT_HOLD_MINUTES, set at checkout. Lazy-on-read expiry.
-  expiresAt         DateTime
-  paidAt            DateTime?
+  expiresAt         DateTime    @db.Timestamptz
+  paidAt            DateTime?   @db.Timestamptz
   // Non-null flags an order for manual admin attention (amount mismatch, oversell, unexpected provider state)
   paymentIssue      String?
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  createdAt         DateTime    @default(now()) @db.Timestamptz
+  updatedAt         DateTime    @updatedAt @db.Timestamptz
 
   user       User        @relation(fields: [userId], references: [id])
   tickets    Ticket[]
@@ -166,7 +266,12 @@ model OrderItem {
   quantity         Int
   // Snapshot of Walk.priceKopecks at checkout time — a later admin price edit must not change an in-flight order
   unitPriceKopecks Int
-  createdAt        DateTime @default(now())
+  hasBinoculars    Boolean?
+  // Snapshot of TicketType.name at checkout; NULL for orders placed before it was recorded
+  ticketTypeName   String?  @db.VarChar(100)
+  // Set when the walk reminder for this (order, walk) was sent; claimed atomically by the cron job
+  reminderSentAt   DateTime? @db.Timestamptz
+  createdAt        DateTime @default(now()) @db.Timestamptz
 
   order Order @relation(fields: [orderId], references: [id])
   walk  Walk  @relation(fields: [walkId], references: [id])
@@ -175,11 +280,12 @@ model OrderItem {
 }
 
 model Ticket {
-  id        String   @id @default(uuid())
-  orderId   String
-  userId    String
-  walkId    String
-  createdAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  orderId       String
+  userId        String
+  walkId        String
+  hasBinoculars Boolean?
+  createdAt     DateTime @default(now()) @db.Timestamptz
 
   order Order @relation(fields: [orderId], references: [id])
   user  User  @relation(fields: [userId], references: [id])
@@ -193,9 +299,9 @@ model PasswordResetToken {
   id        String    @id @default(uuid())
   userId    String
   tokenHash String    @unique @db.VarChar(64)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id])
 
@@ -206,9 +312,9 @@ model AdminLoginChallenge {
   id        String    @id @default(uuid())
   email     String    @db.VarChar(254)
   tokenHash String    @unique @db.VarChar(64)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
 
   @@index([email])
 }
@@ -219,10 +325,10 @@ model LoginCode {
   email String @db.VarChar(254)
   // NOTE: deliberately NOT @unique — the 6-char space makes collisions realistic; always look up email + codeHash together
   codeHash  String    @db.VarChar(64)
-  expiresAt DateTime
-  usedAt    DateTime?
+  expiresAt DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
   attempts  Int       @default(0)
-  createdAt DateTime  @default(now())
+  createdAt DateTime  @default(now()) @db.Timestamptz
 
   @@index([email])
 }
@@ -230,13 +336,13 @@ model LoginCode {
 model Request {
   id           String        @id @default(uuid())
   type         RequestType
-  // NOTE: set for EXPEDITION requests, null for PRIVATE_WALK
+  // NOTE: set for EXPEDITION requests, null for all other types
   expeditionId String?
   name         String        @db.VarChar(100)
   email        String        @db.VarChar(254)
   message      String        @db.Text
   status       RequestStatus @default(NEW)
-  createdAt    DateTime      @default(now())
+  createdAt    DateTime      @default(now()) @db.Timestamptz
 
   expedition Expedition? @relation(fields: [expeditionId], references: [id])
 
@@ -249,7 +355,7 @@ model RoleChangeLog {
   changedByUserId String
   fromRole        Role
   toRole          Role
-  createdAt       DateTime @default(now())
+  createdAt       DateTime @default(now()) @db.Timestamptz
 
   targetUser    User @relation("RoleChangeTarget", fields: [targetUserId], references: [id])
   changedByUser User @relation("RoleChangeChanger", fields: [changedByUserId], references: [id])

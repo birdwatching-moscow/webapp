@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { AUTH_LABELS } from '@/lib/auth-labels'
+import { signInTooManyAttemptsMessage } from '@/lib/auth/rateLimitMessage'
 
 vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
@@ -10,6 +11,7 @@ vi.mock('next-auth/react', () => ({
 vi.mock('@/lib/api/auth', () => ({
   requestLoginCode: vi.fn(),
   register: vi.fn(),
+  verifyLoginCode: vi.fn(),
 }))
 
 import { AuthFlow } from '@/components/auth/AuthFlow'
@@ -130,9 +132,8 @@ describe('AuthFlow — sign-in submission', () => {
 // ── API wiring — sign-up ─────────────────────────────────────────────────────
 
 describe('AuthFlow — sign-up submission', () => {
-  it('calls register then requestLoginCode on success, then onFlowChange("otp", email)', async () => {
+  it('calls register then onFlowChange("otp", email) without calling requestLoginCode', async () => {
     mockRegister.mockResolvedValueOnce({})
-    mockRequestLoginCode.mockResolvedValueOnce({})
     const onFlowChange = vi.fn()
 
     render(<AuthFlow {...defaultProps} flow="sign-up" onFlowChange={onFlowChange} />)
@@ -142,30 +143,13 @@ describe('AuthFlow — sign-up submission', () => {
 
     await waitFor(() => {
       expect(mockRegister).toHaveBeenCalledWith({ name: 'Иван', email: 'ivan@example.com' })
-      expect(mockRequestLoginCode).toHaveBeenCalledWith({ email: 'ivan@example.com' })
       expect(onFlowChange).toHaveBeenCalledWith('otp', 'ivan@example.com')
     })
+    expect(mockRequestLoginCode).not.toHaveBeenCalled()
   })
 
-  it('shows emailTaken error and does not call onFlowChange when register returns 409', async () => {
-    const err = Object.assign(new Error('Conflict'), { response: { status: 409 } })
-    mockRegister.mockRejectedValueOnce(err)
-    const onFlowChange = vi.fn()
-
-    render(<AuthFlow {...defaultProps} flow="sign-up" onFlowChange={onFlowChange} />)
-    fireEvent.change(screen.getByLabelText(AUTH_LABELS.register.nameField), { target: { value: 'Иван' } })
-    fireEvent.change(screen.getByLabelText(AUTH_LABELS.common.emailField), { target: { value: 'exists@example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.register.submit }))
-
-    await waitFor(() => {
-      expect(screen.getByText(AUTH_ERRORS.emailTaken)).toBeInTheDocument()
-    })
-    expect(onFlowChange).not.toHaveBeenCalled()
-  })
-
-  it('shows network error and does not call onFlowChange when requestLoginCode fails after register', async () => {
-    mockRegister.mockResolvedValueOnce({})
-    mockRequestLoginCode.mockRejectedValueOnce(new Error('Network Error'))
+  it('shows network error and does not call onFlowChange when register fails', async () => {
+    mockRegister.mockRejectedValueOnce(new Error('Network Error'))
     const onFlowChange = vi.fn()
 
     render(<AuthFlow {...defaultProps} flow="sign-up" onFlowChange={onFlowChange} />)
@@ -311,6 +295,41 @@ describe('AuthFlow — OTP back / change email', () => {
     expect(mockRequestLoginCode).not.toHaveBeenCalled()
     expect(mockSignIn).not.toHaveBeenCalled()
   })
+
+  it('otp error clears after going back to sign-in and requesting a new code (screen context)', async () => {
+    mockSignIn.mockResolvedValueOnce({ error: 'CredentialsSignin' })
+    mockRequestLoginCode.mockResolvedValueOnce({})
+    const onFlowChange = vi.fn()
+
+    // Start at OTP with a wrong-code error
+    const { rerender } = render(
+      <AuthFlow {...defaultProps} flow="otp" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'WRONG1' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify }))
+    await waitFor(() => {
+      expect(screen.getByText(AUTH_ERRORS.invalidCode)).toBeInTheDocument()
+    })
+
+    // User clicks back → flow changes to sign-in
+    fireEvent.click(screen.getByText(AUTH_LABELS.loginCode.changeEmail))
+    rerender(
+      <AuthFlow {...defaultProps} flow="sign-in" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+
+    // User requests a new code
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'user@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.requestCode }))
+    await waitFor(() => {
+      expect(onFlowChange).toHaveBeenCalledWith('otp', 'user@example.com')
+    })
+
+    // Flow changes back to OTP — error must not reappear
+    rerender(
+      <AuthFlow {...defaultProps} flow="otp" email="user@example.com" onFlowChange={onFlowChange} />
+    )
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+  })
 })
 
 // ── Loading state ────────────────────────────────────────────────────────────
@@ -328,5 +347,51 @@ describe('AuthFlow — loading state during API call', () => {
       expect(screen.getByRole('button', { name: AUTH_LABELS.loginCode.requestCode })).toBeDisabled()
     })
     expect(screen.getByRole('textbox')).toBeDisabled()
+  })
+})
+
+// ── Sign-in rate limited (Auth.js callback 429) — SC24 ──────────────────────
+
+describe('AuthFlow — sign-in rate limited (SC24)', () => {
+  const RATE_LIMITED = { ok: false, status: 429, error: 'RateLimited', code: '45' }
+
+  const submitCode = () => {
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify }))
+  }
+
+  it('shows "too many sign-in attempts", not invalidCode, and does not call onSuccess', async () => {
+    mockSignIn.mockResolvedValueOnce(RATE_LIMITED)
+    const onSuccess = vi.fn()
+    render(<AuthFlow {...defaultProps} flow="otp" email="user@example.com" onSuccess={onSuccess} />)
+
+    submitCode()
+
+    expect(await screen.findByText(signInTooManyAttemptsMessage(45))).toBeInTheDocument()
+    expect(screen.queryByText(AUTH_ERRORS.invalidCode)).toBeNull()
+    expect(onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('rate-limited submits do not count as wrong attempts', async () => {
+    const RATE_LIMITED_SUBMITS = 5
+    for (let i = 0; i < RATE_LIMITED_SUBMITS; i++) mockSignIn.mockResolvedValueOnce(RATE_LIMITED)
+    mockSignIn.mockResolvedValueOnce({ error: 'CredentialsSignin' })
+    render(<AuthFlow {...defaultProps} flow="otp" email="user@example.com" />)
+
+    for (let i = 0; i < RATE_LIMITED_SUBMITS; i++) {
+      submitCode()
+      await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(i + 1))
+      // Let the signIn result land (button stops being busy) before the next submit.
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: AUTH_LABELS.loginCode.verify })).not.toHaveAttribute('aria-busy')
+      )
+    }
+    // Had those 5 counted, the attempt limit would have locked the input by now.
+    await waitFor(() => expect(screen.getByRole('textbox')).not.toBeDisabled())
+    submitCode()
+
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(RATE_LIMITED_SUBMITS + 1))
+    expect(await screen.findByText(AUTH_ERRORS.invalidCode)).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).not.toBeDisabled()
   })
 })

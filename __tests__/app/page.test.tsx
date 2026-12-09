@@ -1,42 +1,40 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
-const { authMock } = vi.hoisted(() => ({ authMock: vi.fn() }))
-vi.mock('@/lib/auth', () => ({ auth: authMock }))
+vi.mock('@/lib/walks', () => ({ getActiveWalks: vi.fn(() => Promise.resolve([])) }))
+vi.mock('@/lib/expeditions', () => ({ getActiveExpeditions: vi.fn(() => Promise.resolve([])) }))
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} />
+  ),
+  getImageProps: ({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) =>
+    ({ props: { src, srcSet: src, alt, width, height } }),
+}))
+vi.mock('@/lib/footer-birds', () => {
+  const mobile = { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher', width: 1052, height: 571 }
+  const hero = {
+    desktop: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher', width: 3165, height: 1672 },
+    mobile,
+    insetRight: false,
+  }
+  return { getHeroBird: vi.fn(() => hero), getFooterBird: vi.fn(() => mobile) }
+})
 
-import Home from '@/app/page'
+import Home from '@/app/(site)/page'
 
 describe('Home page', () => {
   it('renders without errors', async () => {
-    authMock.mockResolvedValue(null)
     render(await Home())
-    expect(screen.getByRole('main')).toBeDefined()
-  })
-})
-
-describe('Home page admin link', () => {
-  it('renders Админка link to /admin/walks for ADMIN', async () => {
-    authMock.mockResolvedValue({ user: { id: 'u1', role: 'ADMIN', name: 'Admin' } })
-    const { container } = render(await Home())
-    const link = container.querySelector('a[href="/admin/walks"]')
-    expect(link).not.toBeNull()
-    expect(link?.textContent).toBe('Админка')
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
-  it('renders Админка link for SUPERADMIN', async () => {
-    authMock.mockResolvedValue({ user: { id: 'u2', role: 'SUPERADMIN', name: 'SA' } })
-    const { container } = render(await Home())
-    expect(container.querySelector('a[href="/admin/walks"]')).not.toBeNull()
+  it('renders the media section', async () => {
+    render(await Home())
+    expect(screen.getByTestId('home-media')).toBeInTheDocument()
   })
 
-  it('does not render Админка link for USER', async () => {
-    authMock.mockResolvedValue({ user: { id: 'u3', role: 'USER', name: 'User' } })
-    const { container } = render(await Home())
-    expect(container.querySelector('a[href="/admin/walks"]')).toBeNull()
-  })
-
-  it('does not render Админка link when unauthenticated', async () => {
-    authMock.mockResolvedValue(null)
+  it('does not render Админка link', async () => {
     const { container } = render(await Home())
     expect(container.querySelector('a[href="/admin/walks"]')).toBeNull()
   })

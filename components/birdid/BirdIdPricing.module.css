@@ -1,0 +1,85 @@
+/* ─── Mobile ──────────────────────────────────────────────────────────────── */
+
+.section {
+  padding-top: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 320px;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.title {
+  margin: 0;
+}
+
+.tickets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.ticketCard {
+  display: flex;
+  flex: 1 1 var(--size-layout-input);
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border: var(--stroke-default) dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.ticketLabel {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  text-transform: uppercase;
+}
+
+.ticketPrice {
+  margin: 0;
+}
+
+.alert {
+  max-width: none;
+  margin-inline: 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.blockLabel {
+  margin: 0;
+  font-weight: 600;
+}
+
+.blockList {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.blockListItem {
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--color-foreground);
+}
+
+.blockListItem::marker {
+  font-size: 1.3em;
+}
+
+/* ─── Desktop (min-width: 1248px) ─────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  .section {
+    padding-top: var(--space-10);
+    gap: var(--space-6);
+  }
+}

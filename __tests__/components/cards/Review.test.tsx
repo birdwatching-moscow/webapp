@@ -32,14 +32,19 @@ describe('Review — content', () => {
 })
 
 describe('Review — author photo', () => {
-  it('renders placeholder role="img" when authorImageUrl is not provided', () => {
-    const { container } = render(<Review {...base} />)
-    expect(container.querySelector('[role="img"]')).toBeInTheDocument()
+  it('renders img with authorName alt using the default image when authorImageUrl is not provided', () => {
+    render(<Review {...base} />)
+    expect(screen.getByAltText(base.authorName)).toBeInTheDocument()
   })
 
   it('renders img element with authorName as alt when authorImageUrl is provided', () => {
     render(<Review {...base} authorImageUrl="/avatar.jpg" />)
     expect(screen.getByAltText(base.authorName)).toBeInTheDocument()
+  })
+
+  it('requests an avatar-sized image (80px), not a full-width one', () => {
+    render(<Review {...base} authorImageUrl="/avatar.jpg" />)
+    expect(screen.getByAltText(base.authorName)).toHaveAttribute('sizes', '80px')
   })
 })
 

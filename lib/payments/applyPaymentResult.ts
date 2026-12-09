@@ -1,7 +1,11 @@
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
+import { createAppLogger } from '@/lib/appLogger'
+import { formatMoscowDayMonth, formatMoscowTime } from '@/lib/moscowTime'
 import type { Prisma, OrderStatus } from '@/generated/prisma/client'
 import type { ProviderPaymentStatus } from '@/lib/payments/yookassa/types'
+
+const log = createAppLogger('payments:apply-result')
 
 export type { ProviderPaymentStatus }
 
@@ -45,14 +49,46 @@ export async function applyPaymentResult(input: ApplyPaymentResultInput): Promis
 // Runs after the transaction has committed — the DB lock is already released,
 // so a slow or failing mail dispatch never extends it.
 async function sendOrderPaidMail(orderId: string, userId: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } })
+  const [user, items] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+    prisma.orderItem.findMany({
+      where: { orderId },
+      select: {
+        quantity: true,
+        walk: {
+          select: {
+            title: true, startsAt: true, location: true,
+            ticketDateTime: true, meetingPoint: true, directions: true, accompaniment: true, importantInfo: true,
+          },
+        },
+      },
+    }),
+  ])
 
   if (!user) {
-    console.error('[mail] order-paid: user not found for userId', userId)
+    log.error('order-paid: user not found', { userId })
     return
   }
 
-  await sendMail({ kind: 'order-paid', to: user.email, data: { orderId } })
+  const totalTickets = items.reduce((sum, item) => sum + item.quantity, 0)
+  const data: Record<string, string> = { orderId, ticketCount: String(totalTickets) }
+
+  const walks = items.map(item => item.walk)
+  const uniqueTitles = [...new Set(walks.map(w => w.title))]
+  if (uniqueTitles.length === 1 && walks[0]) {
+    const walk = walks[0]
+    data.eventTitle = walk.title
+    data.eventDate = formatMoscowDayMonth(walk.startsAt)
+    data.eventTime = formatMoscowTime(walk.startsAt)
+    data.location = walk.location
+    data.ticketDateTime = walk.ticketDateTime ?? ''
+    data.meetingPoint = walk.meetingPoint ?? ''
+    data.directions = walk.directions ?? ''
+    data.accompaniment = walk.accompaniment ?? ''
+    data.importantInfo = walk.importantInfo ?? ''
+  }
+
+  await sendMail({ kind: 'order-paid', to: user.email, data })
 }
 
 async function findOrder(
@@ -109,6 +145,7 @@ async function handleSucceeded(
       orderId: order.id,
       userId: order.userId,
       walkId: item.walkId,
+      hasBinoculars: item.hasBinoculars ?? null,
     }))
   )
 

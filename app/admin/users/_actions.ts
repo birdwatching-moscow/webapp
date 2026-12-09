@@ -1,8 +1,15 @@
 'use server'
+import { revalidatePath } from 'next/cache'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { isSuperAdmin } from '@/lib/auth/permissions'
+import { isAdmin, isSuperAdmin } from '@/lib/auth/permissions'
 import type { Role } from '@/generated/prisma/client'
+
+async function requireAdmin() {
+  const session = await auth()
+  if (!session || !isAdmin(session.user.role)) throw new Error('Недостаточно прав')
+  return session
+}
 
 async function requireSuperAdmin() {
   const session = await auth()
@@ -35,14 +42,20 @@ export async function changeUserRole(targetUserId: string, newRole: Role): Promi
       },
     })
   })
+  revalidatePath('/admin/users')
 }
 
 export async function blockUser(targetUserId: string): Promise<void> {
-  const session = await requireSuperAdmin()
+  const session = await requireAdmin()
   if (targetUserId === session.user.id) throw new Error('Нельзя заблокировать себя')
 
   const target = await prisma.user.findFirst({ where: { id: targetUserId } })
   if (!target) throw new Error('Пользователь не найден')
+
+  // ADMIN cannot block SUPERADMIN
+  if (!isSuperAdmin(session.user.role) && target.role === 'SUPERADMIN') {
+    throw new Error('Недостаточно прав для блокировки SUPERADMIN')
+  }
 
   if (target.role === 'SUPERADMIN') {
     const nonBlockedCount = await prisma.user.count({
@@ -51,10 +64,42 @@ export async function blockUser(targetUserId: string): Promise<void> {
     if (nonBlockedCount <= 1) throw new Error('Нельзя заблокировать последнего активного SUPERADMIN')
   }
 
-  await prisma.user.update({ where: { id: targetUserId }, data: { blockedAt: new Date() } })
+  // The bump keeps old sessions dead even after a later unblock
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { blockedAt: new Date(), sessionVersion: { increment: 1 } },
+  })
+  revalidatePath('/admin/users')
 }
 
 export async function unblockUser(targetUserId: string): Promise<void> {
-  await requireSuperAdmin()
+  const session = await requireAdmin()
+
+  const target = await prisma.user.findFirst({ where: { id: targetUserId }, select: { role: true } })
+  if (!target) throw new Error('Пользователь не найден')
+  if (!isSuperAdmin(session.user.role) && target.role === 'SUPERADMIN') {
+    throw new Error('Недостаточно прав для разблокировки SUPERADMIN')
+  }
+
   await prisma.user.update({ where: { id: targetUserId }, data: { blockedAt: null } })
+  revalidatePath('/admin/users')
+}
+
+export async function deleteUser(targetUserId: string): Promise<void> {
+  const session = await requireSuperAdmin()
+  if (targetUserId === session.user.id) throw new Error('Нельзя удалить себя')
+
+  const target = await prisma.user.findFirst({ where: { id: targetUserId, deletedAt: null } })
+  if (!target) throw new Error('Пользователь не найден')
+
+  if (target.role === 'SUPERADMIN') {
+    const count = await prisma.user.count({ where: { role: 'SUPERADMIN', deletedAt: null } })
+    if (count <= 1) throw new Error('Нельзя удалить последнего SUPERADMIN')
+  }
+
+  await prisma.user.update({
+    where: { id: targetUserId },
+    data: { deletedAt: new Date(), sessionVersion: { increment: 1 } },
+  })
+  revalidatePath('/admin/users')
 }

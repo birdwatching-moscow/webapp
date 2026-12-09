@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authMock, expeditionMock, expeditionDayMock, requestMock } = vi.hoisted(() => ({
+const { authMock, expeditionMock, expeditionDayMock, requestMock, userMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
   expeditionMock: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   expeditionDayMock: { deleteMany: vi.fn(), createMany: vi.fn() },
   requestMock: { count: vi.fn() },
+  // publishExpedition checks the publishing admin still exists before recording publishedBy
+  userMock: { count: vi.fn().mockResolvedValue(1) },
 }))
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
@@ -13,6 +15,7 @@ vi.mock('@/lib/prisma', () => ({
     expedition: expeditionMock,
     expeditionDay: expeditionDayMock,
     request: requestMock,
+    user: userMock,
   },
 }))
 
@@ -21,9 +24,10 @@ import {
   updateExpedition,
   publishExpedition,
   cancelExpedition,
-  restoreExpedition,
   deleteExpedition,
+  reactivateExpedition,
 } from '@/app/admin/expeditions/_actions'
+import { EventStatus } from '@/generated/prisma/client'
 
 const ADMIN_SESSION = { user: { id: 'u1', role: 'ADMIN' as const, name: 'Admin' } }
 const FUTURE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
@@ -33,13 +37,16 @@ const VALID_EXPEDITION_INPUT = {
   title: 'Test Expedition',
   description: 'Description',
   startsAt: FUTURE,
-  location: 'Mountains',
   coverPhotoUrl: 'https://example.com/photo.jpg',
-  galleryUrls: ['https://example.com/g1.jpg', 'https://example.com/g2.jpg'],
+  galleryItems: [
+    { url: 'https://example.com/g1.jpg', info: 'Bird 1' },
+    { url: 'https://example.com/g2.jpg', info: 'Bird 2' },
+  ],
+  checklistItems: [],
   totalSpots: 10,
   spotsLeft: 10,
   guideIds: ['1', '2'],
-  days: [{ clientId: 'day-1', dayNumber: 1, title: 'Day 1', description: 'Desc' }],
+  days: [{ clientId: 'day-1', dayNumber: 1, title: 'Day 1', description: 'Desc', photoUrl: '', photoCredit: '' }],
 }
 
 beforeEach(() => {
@@ -49,44 +56,44 @@ beforeEach(() => {
   expeditionMock.findFirst.mockResolvedValue(null)
 })
 
-describe('createExpedition — gallery URLs', () => {
-  it('accepts galleryUrls with 5 or fewer items', async () => {
+describe('createExpedition — gallery items', () => {
+  it('accepts galleryItems with 3 or fewer items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryUrls: Array.from({ length: 5 }, (_, i) => `https://example.com/g${i}.jpg`),
+      galleryItems: Array.from({ length: 3 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
     await expect(createExpedition(input)).resolves.not.toThrow()
   })
 
-  it('rejects galleryUrls array longer than 5 items with error containing "не более 5"', async () => {
+  it('rejects galleryItems array longer than 3 items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryUrls: Array.from({ length: 6 }, (_, i) => `https://example.com/g${i}.jpg`),
+      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
-    await expect(createExpedition(input)).rejects.toThrow(/не более 5/)
+    await expect(createExpedition(input)).rejects.toThrow(/не более 3/)
   })
 })
 
-describe('updateExpedition — gallery URLs', () => {
-  it('rejects galleryUrls array longer than 5 items', async () => {
+describe('updateExpedition — gallery items', () => {
+  it('rejects galleryItems array longer than 3 items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryUrls: Array.from({ length: 6 }, (_, i) => `https://example.com/g${i}.jpg`),
+      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
-    await expect(updateExpedition('exp-1', input)).rejects.toThrow(/не более 5/)
+    await expect(updateExpedition('exp-1', input)).rejects.toThrow(/не более 3/)
   })
 })
 
 const ACTIVE_EXPEDITION = {
   id: 'exp-1',
-  status: 'ACTIVE' as const,
+  status: EventStatus.ACTIVE,
   startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   publishedAt: null,
   publishedBy: null,
 }
 
-const DRAFT_EXPEDITION = { ...ACTIVE_EXPEDITION, status: 'DRAFT' as const }
-const CANCELLED_EXPEDITION = { ...ACTIVE_EXPEDITION, status: 'CANCELLED' as const }
+const DRAFT_EXPEDITION = { ...ACTIVE_EXPEDITION, status: EventStatus.DRAFT }
+const CANCELLED_EXPEDITION = { ...ACTIVE_EXPEDITION, status: EventStatus.CANCELLED }
 const PAST_EXPEDITION = { ...CANCELLED_EXPEDITION, startsAt: new Date(Date.now() - 60 * 60 * 1000) }
 
 describe('publishExpedition', () => {
@@ -100,7 +107,7 @@ describe('publishExpedition', () => {
     expeditionMock.update.mockResolvedValue({})
     await publishExpedition('exp-1')
     expect(expeditionMock.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'ACTIVE' }) })
+      expect.objectContaining({ data: expect.objectContaining({ status: EventStatus.ACTIVE }) })
     )
   })
 })
@@ -116,24 +123,28 @@ describe('cancelExpedition', () => {
     expeditionMock.update.mockResolvedValue({})
     await cancelExpedition('exp-1')
     expect(expeditionMock.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'CANCELLED' }) })
+      expect.objectContaining({ data: expect.objectContaining({ status: EventStatus.CANCELLED }) })
     )
   })
 })
 
-describe('restoreExpedition', () => {
-  it('throws when startsAt is in the past and no newStartsAt provided', async () => {
-    expeditionMock.findFirst.mockResolvedValue(PAST_EXPEDITION)
-    await expect(restoreExpedition('exp-1')).rejects.toThrow()
+describe('reactivateExpedition', () => {
+  it('throws when expedition is not CANCELLED', async () => {
+    expeditionMock.findFirst.mockResolvedValue(DRAFT_EXPEDITION)
+    await expect(reactivateExpedition('exp-1')).rejects.toThrow('Экспедиция не отменена')
   })
 
-  it('calls expedition.update with DRAFT when a future newStartsAt is provided', async () => {
+  it('throws when start time is in the past', async () => {
     expeditionMock.findFirst.mockResolvedValue(PAST_EXPEDITION)
+    await expect(reactivateExpedition('exp-1')).rejects.toThrow(/время экспедиции уже прошло/)
+  })
+
+  it('sets status to ACTIVE when CANCELLED and start time is in the future', async () => {
+    expeditionMock.findFirst.mockResolvedValue(CANCELLED_EXPEDITION)
     expeditionMock.update.mockResolvedValue({})
-    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-    await restoreExpedition('exp-1', futureDate)
+    await reactivateExpedition('exp-1')
     expect(expeditionMock.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'DRAFT' }) })
+      expect.objectContaining({ data: expect.objectContaining({ status: EventStatus.ACTIVE }) })
     )
   })
 })

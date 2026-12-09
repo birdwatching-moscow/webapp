@@ -22,6 +22,9 @@ const { sendMailMock, prismaMock } = vi.hoisted(() => {
       user: {
         findUnique: vi.fn(),
       },
+      orderItem: {
+        findMany: vi.fn(),
+      },
       _tx: txMock,
     },
   }
@@ -29,6 +32,11 @@ const { sendMailMock, prismaMock } = vi.hoisted(() => {
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/mail', () => ({ sendMail: sendMailMock }))
+
+const { logErrorMock } = vi.hoisted(() => ({ logErrorMock: vi.fn() }))
+vi.mock('@/lib/appLogger', () => ({
+  createAppLogger: () => ({ error: logErrorMock, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
+}))
 
 import { applyPaymentResult } from '@/lib/payments/applyPaymentResult'
 
@@ -64,6 +72,10 @@ beforeEach(() => {
   tx.$executeRaw.mockResolvedValue(undefined)
   sendMailMock.mockResolvedValue(undefined)
   prismaMock.user.findUnique.mockResolvedValue({ email: 'buyer@example.com' })
+  prismaMock.orderItem.findMany.mockResolvedValue([{
+    quantity: 2,
+    walk: { title: 'Тест прогулка', startsAt: new Date('2025-01-15T07:00:00Z'), location: 'Серебряный бор' },
+  }])
 })
 
 describe('applyPaymentResult — succeeded', () => {
@@ -103,23 +115,23 @@ describe('applyPaymentResult — succeeded', () => {
       expect.objectContaining({ where: { id: 'user-1' } })
     )
     expect(sendMailMock).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'order-paid', to: 'buyer@example.com', data: { orderId: 'order-1' } })
+      expect.objectContaining({ kind: 'order-paid', to: 'buyer@example.com', data: expect.objectContaining({ orderId: 'order-1' }) })
     )
     expect(sendMailMock).not.toHaveBeenCalledWith(expect.objectContaining({ to: 'user-1' }))
   })
 
   it('logs and does not throw when the buyer user record is not found', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null)
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     await expect(
       applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
     ).resolves.not.toThrow()
 
     expect(sendMailMock).not.toHaveBeenCalled()
-    expect(consoleErrorSpy).toHaveBeenCalled()
-
-    consoleErrorSpy.mockRestore()
+    expect(logErrorMock).toHaveBeenCalledWith(
+      expect.stringContaining('user not found'),
+      expect.objectContaining({ userId: 'user-1' }),
+    )
   })
 
   it('is a no-op when order is already PAID (idempotent)', async () => {

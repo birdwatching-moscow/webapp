@@ -1,0 +1,41 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-8);
+}
+
+.noticeBanner {
+  margin-bottom: var(--space-8);
+}
+
+/* ─── Payment section ────────────────────────────────── */
+
+.paymentSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+}
+
+.paymentTitle {
+  margin: 0;
+}
+
+/* ─── Certificate band ───────────────────────────────── */
+
+.certificateBand {
+  margin-top: var(--space-10);
+}
+
+/* ─── Desktop ────────────────────────────────────────── */
+
+@media (min-width: 1248px) {
+  .page {
+    padding-top: var(--space-10);
+  }
+
+  .paymentSection {
+    padding-top: var(--space-10);
+    gap: var(--space-8);
+  }
+}

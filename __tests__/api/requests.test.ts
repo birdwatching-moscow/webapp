@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { expeditionFindUniqueMock, requestCreateMock } = vi.hoisted(() => ({
+const { expeditionFindUniqueMock, requestCreateMock, checkContactFormRateLimitMock, sendMailMock } = vi.hoisted(() => ({
   expeditionFindUniqueMock: vi.fn(),
   requestCreateMock: vi.fn(),
+  checkContactFormRateLimitMock: vi.fn(),
+  sendMailMock: vi.fn(),
 }))
 
 vi.mock('@/lib/prisma', () => ({
@@ -12,14 +14,23 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
+vi.mock('@/lib/rateLimit', () => ({
+  checkContactFormRateLimit: checkContactFormRateLimitMock,
+}))
+
+vi.mock('@/lib/mail', () => ({
+  sendMail: sendMailMock,
+}))
+
 import { POST } from '@/app/api/requests/route'
 import {
   HTTP_STATUS_BAD_REQUEST,
   HTTP_STATUS_NOT_FOUND,
 } from '@/lib/constants'
+import { EventStatus } from '@/generated/prisma/client'
 
 const EXPEDITION_ID = '00000000-0000-4000-8000-000000000001'
-const ACTIVE_EXPEDITION = { id: EXPEDITION_ID, status: 'ACTIVE' }
+const ACTIVE_EXPEDITION = { id: EXPEDITION_ID, status: EventStatus.ACTIVE }
 const CREATED_REQUEST = { id: '00000000-0000-4000-8000-000000000002' }
 
 function makePost(body: unknown) {
@@ -34,6 +45,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   expeditionFindUniqueMock.mockResolvedValue(ACTIVE_EXPEDITION)
   requestCreateMock.mockResolvedValue(CREATED_REQUEST)
+  checkContactFormRateLimitMock.mockReturnValue({ allowed: true, retryAfterSeconds: 0 })
+  sendMailMock.mockResolvedValue(undefined)
 })
 
 // ─── SC1: valid EXPEDITION body ───────────────────────────────────────────────
@@ -65,7 +78,7 @@ describe('POST /api/requests — EXPEDITION happy path', () => {
         data: expect.objectContaining({
           type: 'EXPEDITION',
           expeditionId: EXPEDITION_ID,
-          status: 'NEW',
+          status: 'OPEN',
           name: 'Полина Смехова',
           email: 'polina@example.com',
         }),
@@ -95,12 +108,12 @@ describe('POST /api/requests — EXPEDITION happy path', () => {
   })
 })
 
-// ─── SC2: valid PRIVATE_WALK body ─────────────────────────────────────────────
+// ─── SC2: valid PRIVATE_EVENT body ────────────────────────────────────────────
 
-describe('POST /api/requests — PRIVATE_WALK happy path', () => {
-  it('returns 201 with { id } for a valid PRIVATE_WALK request', async () => {
+describe('POST /api/requests — PRIVATE_EVENT happy path', () => {
+  it('returns 201 with { id } for a valid PRIVATE_EVENT request', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       name: 'Иван Иванов',
       email: 'ivan@example.com',
       message: 'Хочу организовать прогулку',
@@ -110,9 +123,9 @@ describe('POST /api/requests — PRIVATE_WALK happy path', () => {
     expect(body).toEqual({ id: CREATED_REQUEST.id })
   })
 
-  it('creates DB row with type PRIVATE_WALK, status NEW, expeditionId null', async () => {
+  it('creates DB row with type PRIVATE_EVENT, status OPEN, expeditionId null', async () => {
     await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       name: 'Иван Иванов',
       email: 'ivan@example.com',
       message: 'Хочу организовать прогулку',
@@ -120,17 +133,17 @@ describe('POST /api/requests — PRIVATE_WALK happy path', () => {
     expect(requestCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          type: 'PRIVATE_WALK',
+          type: 'PRIVATE_EVENT',
           expeditionId: null,
-          status: 'NEW',
+          status: 'OPEN',
         }),
       }),
     )
   })
 
-  it('does not call expedition lookup for PRIVATE_WALK', async () => {
+  it('does not call expedition lookup for PRIVATE_EVENT', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       name: 'Иван Иванов',
       email: 'ivan@example.com',
       message: 'Хочу организовать прогулку',
@@ -143,14 +156,14 @@ describe('POST /api/requests — PRIVATE_WALK happy path', () => {
 // ─── SC3: EXPEDITION with no expeditionId ────────────────────────────────────
 
 describe('POST /api/requests — EXPEDITION validation', () => {
-  it('returns 400 when type=EXPEDITION and expeditionId is missing', async () => {
+  it('accepts EXPEDITION without expeditionId (general inquiry)', async () => {
     const res = await POST(makePost({
       type: 'EXPEDITION',
       name: 'Полина',
       email: 'polina@example.com',
       message: 'Хочу',
     }))
-    expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
+    expect(res.status).toBe(201)
   })
 
   // ─── SC4: non-existent expeditionId ───────────────────────────────────────
@@ -167,7 +180,7 @@ describe('POST /api/requests — EXPEDITION validation', () => {
 
   // ─── SC5: expedition exists but status !== ACTIVE ─────────────────────────
   it('returns 404 when expedition status is DRAFT (not leaked)', async () => {
-    expeditionFindUniqueMock.mockResolvedValue({ id: EXPEDITION_ID, status: 'DRAFT' })
+    expeditionFindUniqueMock.mockResolvedValue({ id: EXPEDITION_ID, status: EventStatus.DRAFT })
     const res = await POST(makePost({
       type: 'EXPEDITION',
       expeditionId: EXPEDITION_ID,
@@ -178,7 +191,7 @@ describe('POST /api/requests — EXPEDITION validation', () => {
   })
 
   it('returns 404 when expedition status is CANCELLED (not leaked)', async () => {
-    expeditionFindUniqueMock.mockResolvedValue({ id: EXPEDITION_ID, status: 'CANCELLED' })
+    expeditionFindUniqueMock.mockResolvedValue({ id: EXPEDITION_ID, status: EventStatus.CANCELLED })
     const res = await POST(makePost({
       type: 'EXPEDITION',
       expeditionId: EXPEDITION_ID,
@@ -229,23 +242,43 @@ describe('POST /api/requests — required field validation', () => {
     }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
+
+  it('returns 400 when name exceeds 50 chars', async () => {
+    const res = await POST(makePost({
+      type: 'QUESTION',
+      name: 'А'.repeat(51),
+      email: 'polina@example.com',
+      message: 'Вопрос',
+    }))
+    expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
+  })
+
+  it('accepts a name of exactly 50 chars', async () => {
+    const res = await POST(makePost({
+      type: 'QUESTION',
+      name: 'А'.repeat(50),
+      email: 'polina@example.com',
+      message: 'Вопрос',
+    }))
+    expect(res.status).toBe(201)
+  })
 })
 
-// ─── SC9: PRIVATE_WALK requires message ──────────────────────────────────────
+// ─── SC9: PRIVATE_EVENT requires message ─────────────────────────────────────
 
-describe('POST /api/requests — PRIVATE_WALK validation', () => {
-  it('returns 400 when type=PRIVATE_WALK and message is missing', async () => {
+describe('POST /api/requests — PRIVATE_EVENT validation', () => {
+  it('returns 400 when type=PRIVATE_EVENT and message is missing', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       name: 'Иван',
       email: 'ivan@example.com',
     }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
-  it('returns 400 when type=PRIVATE_WALK and message is empty string', async () => {
+  it('returns 400 when type=PRIVATE_EVENT and message is empty string', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       name: 'Иван',
       email: 'ivan@example.com',
       message: '',
@@ -253,10 +286,10 @@ describe('POST /api/requests — PRIVATE_WALK validation', () => {
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
-  // ─── SC10: PRIVATE_WALK with expeditionId supplied ────────────────────────
-  it('returns 400 when type=PRIVATE_WALK and expeditionId is supplied', async () => {
+  // ─── SC10: PRIVATE_EVENT with expeditionId supplied ───────────────────────
+  it('returns 400 when type=PRIVATE_EVENT and expeditionId is supplied', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_WALK',
+      type: 'PRIVATE_EVENT',
       expeditionId: EXPEDITION_ID,
       name: 'Иван',
       email: 'ivan@example.com',

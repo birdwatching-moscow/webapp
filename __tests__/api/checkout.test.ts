@@ -8,6 +8,7 @@ const { authMock, checkRateLimitMock, createPaymentMock } = vi.hoisted(() => ({
 
 const txMock = {
   walk: { findMany: vi.fn() },
+  ticketType: { findMany: vi.fn() },
   ticket: { count: vi.fn() },
   orderItem: { findMany: vi.fn() },
   order: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
@@ -23,6 +24,7 @@ vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: checkRateLimitMock }))
 vi.mock('@/lib/payments/yookassa', () => ({ createPayment: createPaymentMock }))
 
 import { POST } from '@/app/api/checkout/route'
+import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import {
   HTTP_METHOD,
   JSON_HEADERS,
@@ -38,7 +40,7 @@ const WALK_ID = '00000000-0000-4000-8000-000000000000'
 const WALK = { id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: 10 }
 const ORDER = { id: 'order-1', totalKopecks: 150000, status: 'PENDING', yooKassaPaymentId: null }
 
-function makeRequest(body: Record<string, unknown> = { walkId: WALK_ID, quantity: 2 }) {
+function makeRequest(body: Record<string, unknown> = { walkId: WALK_ID, quantity: 2, hasBinoculars: true }) {
   return new Request('http://localhost/api/checkout', {
     method: HTTP_METHOD.POST,
     headers: JSON_HEADERS,
@@ -74,22 +76,27 @@ describe('POST /api/checkout — auth', () => {
 
 describe('POST /api/checkout — request validation', () => {
   it('returns 400 when walkId is missing', async () => {
-    const res = await POST(makeRequest({ quantity: 1 }))
+    const res = await POST(makeRequest({ quantity: 1, hasBinoculars: true }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
   it('returns 400 when quantity is missing', async () => {
-    const res = await POST(makeRequest({ walkId: WALK_ID }))
+    const res = await POST(makeRequest({ walkId: WALK_ID, hasBinoculars: true }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
   it('returns 400 when quantity is 0', async () => {
-    const res = await POST(makeRequest({ walkId: WALK_ID, quantity: 0 }))
+    const res = await POST(makeRequest({ walkId: WALK_ID, quantity: 0, hasBinoculars: true }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
   it('returns 400 when walkId is not a valid uuid', async () => {
-    const res = await POST(makeRequest({ walkId: 'not-a-uuid', quantity: 1 }))
+    const res = await POST(makeRequest({ walkId: 'not-a-uuid', quantity: 1, hasBinoculars: true }))
+    expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
+  })
+
+  it('returns 400 when hasBinoculars is not a boolean', async () => {
+    const res = await POST(makeRequest({ walkId: WALK_ID, quantity: 1, hasBinoculars: 'yes' }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 })
@@ -100,7 +107,7 @@ describe('POST /api/checkout — capacity', () => {
     const res = await POST(makeRequest())
     expect(res.status).toBe(HTTP_STATUS_CONFLICT)
     const body = await res.json()
-    expect(body.code).toBe('CAPACITY_EXCEEDED')
+    expect(body.code).toBe(CHECKOUT_ERROR_CODE.capacityExceeded)
   })
 
   it('returns 409 CAPACITY_EXCEEDED when sold + order seats + quantity exceeds capacity', async () => {
@@ -110,7 +117,7 @@ describe('POST /api/checkout — capacity', () => {
     const res = await POST(makeRequest())
     expect(res.status).toBe(HTTP_STATUS_CONFLICT)
     const body = await res.json()
-    expect(body.code).toBe('CAPACITY_EXCEEDED')
+    expect(body.code).toBe(CHECKOUT_ERROR_CODE.capacityExceeded)
   })
 })
 
@@ -122,24 +129,32 @@ describe('POST /api/checkout — happy path', () => {
     expect(body).toMatchObject({ orderId: 'order-1', confirmationUrl: expect.any(String) })
   })
 
-  it('sets expiresAt to now + 20 minutes', async () => {
+  it('sets expiresAt to now + 15 minutes', async () => {
     await POST(makeRequest())
     const createCall = txMock.order.create.mock.calls[0][0] as {
       data: { expiresAt: Date }
     }
     const diffMs = createCall.data.expiresAt.getTime() - Date.now()
-    expect(diffMs).toBeGreaterThan(19 * 60 * 1000)
-    expect(diffMs).toBeLessThan(21 * 60 * 1000)
+    expect(diffMs).toBeGreaterThan(14 * 60 * 1000)
+    expect(diffMs).toBeLessThan(16 * 60 * 1000)
   })
 
   it('computes totalKopecks from DB walk price — not from request body', async () => {
-    const res = await POST(makeRequest({ walkId: WALK_ID, quantity: 2, totalKopecks: 0 }))
+    const res = await POST(makeRequest({ walkId: WALK_ID, quantity: 2, hasBinoculars: true, totalKopecks: 0 }))
     expect(res.status).toBe(200)
     const createCall = txMock.order.create.mock.calls[0][0] as {
       data: { totalKopecks: number }
     }
     // 2 seats × 75000 kopecks = 150000
     expect(createCall.data.totalKopecks).toBe(150000)
+  })
+
+  it('stores the hasBinoculars answer on the order item', async () => {
+    await POST(makeRequest({ walkId: WALK_ID, quantity: 1, hasBinoculars: false }))
+    const createCall = txMock.order.create.mock.calls[0][0] as {
+      data: { orderItems: { create: Array<{ hasBinoculars: boolean }> } }
+    }
+    expect(createCall.data.orderItems.create[0].hasBinoculars).toBe(false)
   })
 
   it('calls createPayment with idempotence key equal to order.id', async () => {
@@ -178,6 +193,41 @@ describe('POST /api/checkout — happy path', () => {
   it('acquires a FOR UPDATE lock on the walk row before the capacity check', async () => {
     await POST(makeRequest())
     expect(txMock.$executeRaw).toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/checkout — ticket types', () => {
+  const TYPES = [
+    { id: 1, walkId: WALK_ID, name: 'Взрослый', priceKopecks: 150000 },
+    { id: 2, walkId: WALK_ID, name: 'Детский', priceKopecks: null },
+  ]
+
+  beforeEach(() => {
+    txMock.ticketType.findMany.mockResolvedValue(TYPES)
+    // The receipt must add up, so echo back the total checkout computed
+    txMock.order.create.mockImplementation(async ({ data }: { data: { totalKopecks: number } }) => ({
+      ...ORDER, totalKopecks: data.totalKopecks,
+    }))
+  })
+
+  it('stores each ticket type name on its order item', async () => {
+    const res = await POST(makeRequest({
+      walkId: WALK_ID,
+      hasBinoculars: false,
+      lineItems: [{ ticketTypeId: 1, quantity: 2 }, { ticketTypeId: 2, quantity: 1 }],
+    }))
+    expect(res.status).toBe(200)
+    const created = txMock.order.create.mock.calls[0][0].data.orderItems.create
+    expect(created).toEqual([
+      expect.objectContaining({ ticketTypeName: 'Взрослый', quantity: 2, unitPriceKopecks: 150000 }),
+      expect.objectContaining({ ticketTypeName: 'Детский', quantity: 1, unitPriceKopecks: WALK.priceKopecks }),
+    ])
+  })
+
+  it('plain quantity checkout has no ticket type to store', async () => {
+    await POST(makeRequest())
+    const [created] = txMock.order.create.mock.calls[0][0].data.orderItems.create
+    expect(created.ticketTypeName).toBeUndefined()
   })
 })
 

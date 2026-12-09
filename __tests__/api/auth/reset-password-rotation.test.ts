@@ -12,7 +12,7 @@ const { prismaMock, bcryptHashMock } = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('bcryptjs', () => ({ default: { hash: bcryptHashMock, compare: vi.fn() } }))
 
-import { POST } from '@/app/api/auth/reset-password/route'
+import { POST } from '@/app/api/auth/8qfzgof9uev06a/reset-password/route'
 import { HTTP_METHOD, JSON_HEADERS, HTTP_STATUS_BAD_REQUEST, PASSWORD_MIN_LENGTH } from '@/lib/constants'
 
 const VALID_TOKEN_ROW = {
@@ -97,6 +97,15 @@ describe('POST /api/auth/reset-password — token already used', () => {
     const res = await POST(makeReq({ token: 'rawtoken123', newPassword: '1234567890123456' }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
     expect(prismaMock.user.update).not.toHaveBeenCalled()
+  })
+
+  it('returns the machine-readable code "invalid_link" so the page can explain it', async () => {
+    prismaMock.passwordResetToken.findUnique.mockResolvedValue({
+      ...VALID_TOKEN_ROW,
+      usedAt: new Date(),
+    })
+    const res = await POST(makeReq({ token: 'rawtoken123', newPassword: '1234567890123456' }))
+    expect((await res.json()).code).toBe('invalid_link')
   })
 })
 

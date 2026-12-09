@@ -3,27 +3,14 @@ import { prisma } from '@/lib/prisma'
 import { verifyLoginCodeSchema } from '@/lib/validation/auth'
 import { hashLoginCode } from '@/lib/login-code'
 import { generateChallengeToken, hashChallengeToken } from '@/lib/auth/challenge'
-import { LOGIN_CODE_MAX_ATTEMPTS, ADMIN_CHALLENGE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_TOO_MANY_REQUESTS } from '@/lib/constants'
+import { LOGIN_CODE_MAX_ATTEMPTS, ADMIN_CHALLENGE_TTL_MS, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNAUTHORIZED } from '@/lib/constants'
 import { validateRequest } from '@/lib/api/validate'
-import { checkRateLimit } from '@/lib/rateLimit'
 import { verifyLoginCsrfToken } from '@/lib/auth/csrf'
+import { withRateLimit } from '@/lib/api/withRateLimit'
 
 const sessionResponse = () => NextResponse.json({ next: 'session' })
 
-export async function POST(req: Request) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
-
-  const rateLimit = await checkRateLimit(ip)
-  if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: HTTP_STATUS_TOO_MANY_REQUESTS, headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) } }
-    )
-  }
-
+async function handlePost(req: Request) {
   const result = await validateRequest(req, verifyLoginCodeSchema)
   if (!result.success) return result.response
 
@@ -54,11 +41,21 @@ export async function POST(req: Request) {
   })
 
   if (!match) {
+    const expired = await prisma.loginCode.findFirst({
+      where: { email, codeHash: hashLoginCode(code), usedAt: null, expiresAt: { lte: now } },
+      orderBy: { createdAt: 'desc' },
+    })
+    if (expired) {
+      return NextResponse.json({ error: 'expired_code' }, { status: HTTP_STATUS_UNAUTHORIZED })
+    }
     const active = await prisma.loginCode.findFirst({
       where: { email, usedAt: null, expiresAt: { gt: now } },
       orderBy: { createdAt: 'desc' },
     })
     if (active) {
+      if (active.attempts >= LOGIN_CODE_MAX_ATTEMPTS) {
+        return NextResponse.json({ error: 'too_many_attempts' }, { status: HTTP_STATUS_UNAUTHORIZED })
+      }
       await prisma.loginCode.update({
         where: { id: active.id },
         data: { attempts: { increment: 1 } },
@@ -84,3 +81,5 @@ export async function POST(req: Request) {
   const next = user.passwordHash ? 'password' : 'set-password'
   return NextResponse.json({ next, challengeToken: rawToken })
 }
+
+export const POST = withRateLimit('verifyCode', handlePost)

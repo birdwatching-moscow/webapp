@@ -1,0 +1,112 @@
+/* ─── Mobile: flex column ─────────────────────────────────────────────────── */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-8);
+  padding-inline: var(--page-gutter);
+  background: var(--color-background);
+}
+
+.heading { display: block; }
+
+/* Mobile: the bird spans the content width; its height follows the file's proportions */
+.heroMedia {
+  width: 100%;
+}
+
+/* Birds are transparent cutouts cropped by the designer — never crop them again.
+   No `width` here: on desktop the size comes from the <source> width/height (file px ÷ 2). */
+.birdImage {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-left: auto;
+}
+
+.subheading {
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+
+/* ─── Desktop ─────────────────────────────────────────────────────────────── */
+/*
+  Text sits in the left column, vertically centred. The bird is taken out of
+  the grid and pinned to the hero's bottom-right corner (Figma: bottom edge on
+  the hero's bottom, right edge on the content edge), at its own size.
+
+  ┌─────────────────┬─────────────────┐
+  │  heading        │                 │
+  │  subheading     │           ┌─────┤
+  │  cta            │           │bird │
+  └─────────────────┴───────────┴─────┘
+*/
+
+@media (min-width: 1248px) {
+  .hero {
+    /* Values from the Figma hero (1440 frame) */
+    --hero-min-height: 633px;
+    --hero-bird-inset: 86px;    /* right inset for birds the mockup sets in (swift) */
+
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    column-gap: var(--space-7);
+    row-gap: var(--space-3);
+    min-height: var(--hero-min-height);
+    padding-top: var(--space-10);
+    padding-bottom: var(--space-10);
+  }
+
+  .heading,
+  .subheading,
+  .cta {
+    position: relative;
+    z-index: 1;
+  }
+
+  .heading {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .heroMedia {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%; /* the right half — the bird never covers the text */
+    right: var(--page-gutter);
+    width: auto;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+
+  .heroMedia[data-inset='right'] {
+    right: calc(var(--page-gutter) + var(--hero-bird-inset));
+  }
+
+  /* Never taller than the hero; if capped, keep proportions and stay bottom-right */
+  .birdImage {
+    max-height: 100%;
+    object-fit: contain;
+    object-position: right bottom;
+  }
+
+  .subheading {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .cta {
+    grid-column: 1;
+    grid-row: 3;
+    /* row-gap 12px + this margin = 32px total gap from subheading to button */
+    margin-top: var(--space-4a);
+    max-width: 406px;
+  }
+}

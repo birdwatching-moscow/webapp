@@ -1,24 +1,41 @@
-import { ImagePlaceholder } from '@/components/ui/image-placeholder/ImagePlaceholder'
+import { AspectRatioImage } from '@/components/ui/aspect-ratio-image/AspectRatioImage'
 import styles from './Review.module.css'
 
 export type ReviewProps = {
   authorImageUrl?: string
   authorName: string
   body: string
+  href?: string
   className?: string
 }
 
-export const Review = ({ authorImageUrl, authorName, body, className }: ReviewProps) => {
-  const cls = [styles.root, className].filter(Boolean).join(' ')
-  return (
-    <article className={cls}>
+// Matches .photoWrapper in Review.module.css
+const AVATAR_SIZES = '80px'
+
+export const Review = ({ authorImageUrl, authorName, body, href, className }: ReviewProps) => {
+  const cls = [styles.root, href && styles.linked, className].filter(Boolean).join(' ')
+
+  const content = (
+    <>
       <div className={styles.header}>
         <div className={styles.photoWrapper}>
-          <ImagePlaceholder ratio="1-1" src={authorImageUrl} alt={authorName} />
+          <AspectRatioImage ratio="1-1" src={authorImageUrl} alt={authorName} sizes={AVATAR_SIZES} />
         </div>
         <p className="text-h2">{authorName}</p>
       </div>
       <p className={`text-body-l ${styles.body}`}>{body}</p>
+    </>
+  )
+
+  return (
+    <article className={cls}>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={styles.inner}>
+          {content}
+        </a>
+      ) : (
+        <div className={styles.inner}>{content}</div>
+      )}
     </article>
   )
 }
