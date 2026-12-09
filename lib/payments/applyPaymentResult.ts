@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { sendMail } from '@/lib/mail'
 import { createAppLogger } from '@/lib/appLogger'
+import { formatMoscowDayMonth, formatMoscowTime } from '@/lib/moscowTime'
 import type { Prisma, OrderStatus } from '@/generated/prisma/client'
 import type { ProviderPaymentStatus } from '@/lib/payments/yookassa/types'
 
@@ -52,7 +53,15 @@ async function sendOrderPaidMail(orderId: string, userId: string): Promise<void>
     prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
     prisma.orderItem.findMany({
       where: { orderId },
-      select: { quantity: true, walk: { select: { title: true, startsAt: true, location: true } } },
+      select: {
+        quantity: true,
+        walk: {
+          select: {
+            title: true, startsAt: true, location: true,
+            ticketDateTime: true, meetingPoint: true, directions: true, accompaniment: true, importantInfo: true,
+          },
+        },
+      },
     }),
   ])
 
@@ -68,12 +77,15 @@ async function sendOrderPaidMail(orderId: string, userId: string): Promise<void>
   const uniqueTitles = [...new Set(walks.map(w => w.title))]
   if (uniqueTitles.length === 1 && walks[0]) {
     const walk = walks[0]
-    const dateFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long' })
-    const timeFormatter = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
     data.eventTitle = walk.title
-    data.eventDate = dateFormatter.format(walk.startsAt)
-    data.eventTime = timeFormatter.format(walk.startsAt)
+    data.eventDate = formatMoscowDayMonth(walk.startsAt)
+    data.eventTime = formatMoscowTime(walk.startsAt)
     data.location = walk.location
+    data.ticketDateTime = walk.ticketDateTime ?? ''
+    data.meetingPoint = walk.meetingPoint ?? ''
+    data.directions = walk.directions ?? ''
+    data.accompaniment = walk.accompaniment ?? ''
+    data.importantInfo = walk.importantInfo ?? ''
   }
 
   await sendMail({ kind: 'order-paid', to: user.email, data })

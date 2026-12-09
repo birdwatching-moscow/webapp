@@ -53,54 +53,54 @@ Keeps all current content. When the order contains exactly one walk, additionall
 ## Success criteria
 
 Admin UI / cleanup
-- [ ] SC1: Edit and new walk forms render no «Письма» tab, no «При покупке»/«Напоминание» sub-tabs and no subject/body inputs.
-- [ ] SC2: «Информация в билете» exists in both the new and the edit form and shows «За сколько дней до прогулки» with buttons 1-5, default 1 on a new walk (and on an existing walk with null), selected value = stored `reminderDaysBefore` on edit, and the new help text exactly as in A2; the old help text is absent.
-- [ ] SC3: Publishing a walk no longer requires or validates any email subject/body; `getEmailPairErrors` no longer exists; other publish rules unchanged.
-- [ ] SC4: Create, update and copy walk actions neither read nor write the four dropped fields; `reminderDaysBefore` is still persisted and copied.
-- [ ] SC5: Walk Excel export has no columns for the four fields; other columns unchanged.
-- [ ] SC6: The Prisma migration drops exactly the four columns and adds `OrderItem.reminderSentAt`; `pnpm typecheck` passes with no references to the dropped fields (`Grep` for `purchaseEmail|emailSubject|emailBody` in app/lib/components/__tests__ returns nothing, except migration files).
-- [ ] SC7: Admin manual copy contains no reference to the «Письма» tab.
+- [x] SC1: Edit and new walk forms render no «Письма» tab, no «При покупке»/«Напоминание» sub-tabs and no subject/body inputs.
+- [x] SC2: «Информация в билете» exists in both the new and the edit form and shows «За сколько дней до прогулки» with buttons 1-5, default 1 on a new walk (and on an existing walk with null), selected value = stored `reminderDaysBefore` on edit, and the new help text exactly as in A2; the old help text is absent.
+- [x] SC3: Publishing a walk no longer requires or validates any email subject/body; `getEmailPairErrors` no longer exists; other publish rules unchanged.
+- [x] SC4: Create, update and copy walk actions neither read nor write the four dropped fields; `reminderDaysBefore` is still persisted and copied.
+- [x] SC5: Walk Excel export has no columns for the four fields; other columns unchanged.
+- [x] SC6: The Prisma migration drops exactly the four columns and adds `OrderItem.reminderSentAt`; `pnpm typecheck` passes with no references to the dropped fields (`Grep` for `purchaseEmail|emailSubject|emailBody` in app/lib/components/__tests__ returns nothing, except migration files).
+- [x] SC7: Admin manual copy contains no reference to the «Письма» tab.
 
 Rendering helper
-- [ ] SC8: `[Карта](https://example.com/a?b=1&c=2)` -> `<a href="https://example.com/a?b=1&amp;c=2">Карта</a>` in HTML and `Карта (https://example.com/a?b=1&c=2)` in text.
-- [ ] SC9: `[x](javascript:alert(1))` and `[x](data:...)` produce no `<a>`; rendered as escaped literal text.
-- [ ] SC10: `<script>alert(1)</script>` or `<b>` in any ticket-info field or link text is escaped in HTML output.
-- [ ] SC11: Newlines in a field become `<br>` in HTML and stay newlines in text.
+- [x] SC8: `[Карта](https://example.com/a?b=1&c=2)` -> `<a href="https://example.com/a?b=1&amp;c=2">Карта</a>` in HTML and `Карта (https://example.com/a?b=1&c=2)` in text.
+- [x] SC9: `[x](javascript:alert(1))` and `[x](data:...)` produce no `<a>`; rendered as escaped literal text.
+- [x] SC10: `<script>alert(1)</script>` or `<b>` in any ticket-info field or link text is escaped in HTML output.
+- [x] SC11: Newlines in a field become `<br>` in HTML and stay newlines in text.
 
 Purchase email
-- [ ] SC12: Single-walk order with all five ticket-info fields set -> HTML and text contain all five sections in the specified order with their headings, plus all pre-existing content (title, date/time, location, count, «Смотреть билеты», «Заказ: id»).
-- [ ] SC13: Empty or whitespace-only fields are omitted, heading included; all five empty -> email identical in content to today's.
-- [ ] SC14: Multi-walk order -> no ticket-info sections.
+- [x] SC12: Single-walk order with all five ticket-info fields set -> HTML and text contain all five sections in the specified order with their headings, plus all pre-existing content (title, date/time, location, count, «Смотреть билеты», «Заказ: id»).
+- [x] SC13: Empty or whitespace-only fields are omitted, heading included; all five empty -> email identical in content to today's.
+- [x] SC14: Multi-walk order -> no ticket-info sections.
 
 Reminder email
-- [ ] SC15: Subject equals `Напоминание: «Title» — понедельник, 14 декабря 2026, Location` for `startsAt = 2026-12-14T07:00Z`; for `startsAt = 2026-12-14T22:30Z` (already 15 December in Moscow) the date part is `вторник, 15 декабря 2026`; empty location -> subject ends with `2026`.
-- [ ] SC16: Body has heading «Напоминание о прогулке» and, by Moscow days left: 1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
-- [ ] SC17: Body contains every item listed in C (purchase-email content + ticket-info sections), ticket count summed over the walk's items, ticket-info rules from SC13 apply.
+- [x] SC15: Subject equals `Напоминание: «Title» — понедельник, 14 декабря 2026, Location` for `startsAt = 2026-12-14T07:00Z`; for `startsAt = 2026-12-14T22:30Z` (already 15 December in Moscow) the date part is `вторник, 15 декабря 2026`; empty location -> subject ends with `2026`.
+- [x] SC16: Body has heading «Напоминание о прогулке» and, by Moscow days left: 1 «Прогулка завтра.», N=2 «Прогулка уже через 2 дня.», N=5 «Прогулка уже через 5 дней.».
+- [x] SC17: Body contains every item listed in C (purchase-email content + ticket-info sections), ticket count summed over the walk's items, ticket-info rules from SC13 apply.
 
 Job: auth
-- [ ] SC18: No/incorrect `Authorization` header -> 401, nothing queried, nothing sent. Correct bearer -> 200.
-- [ ] SC19: `CRON_SECRET` unset or empty -> 500 even when the request sends `Bearer ` (empty); nothing sent.
+- [x] SC18: No/incorrect `Authorization` header -> 401, nothing queried, nothing sent. Correct bearer -> 200.
+- [x] SC19: `CRON_SECRET` unset or empty -> 500 even when the request sends `Bearer ` (empty); nothing sent.
 
 Job: eligibility (fake timers, `TZ=UTC` test run)
-- [ ] SC20: Walk on 14 Dec 12:00 Moscow, N=1 (D = 13 Dec 11:00, L = 13 Dec 12:00): now 13 Dec 10:59 -> not sent; 11:00 -> sent; 12:00 (first run) -> sent; 12:01 -> not sent.
-- [ ] SC21: N=3 -> not sent at 11 Dec 10:59, sent at 11 Dec 11:00 with `daysLeft = 3`.
-- [ ] SC22: `reminderDaysBefore = null` behaves as N=1.
-- [ ] SC23: Hourly runs from 13 Dec 00:00 for 36 hours send exactly one email per (order, walk).
-- [ ] SC24: Missed runs (N=3): first run at 12 Dec 20:00 Moscow still sends (`daysLeft = 2`); walk at 14 Dec 08:00 with first run at 13 Dec 09:00 -> not sent (less than 24h left); walk already started -> not sent.
-- [ ] SC25: Never sent less than 24h before the start: walk 14 Dec 08:00, run 13 Dec 23:00 -> not sent; walk later the same day -> not sent.
-- [ ] SC26: CANCELLED walk, and any non-ACTIVE walk -> not sent.
-- [ ] SC27: Order PENDING / EXPIRED / FAILED (any non-PAID) -> not sent.
-- [ ] SC28: Deleted user -> not sent.
-- [ ] SC29: Late purchase: `paidAt` after `D` -> not sent and `reminderSentAt` stays null; `paidAt` exactly at `D` -> not sent; one millisecond earlier -> sent.
-- [ ] SC30: Multi-walk order with two walks both in window -> two emails, each about its own walk and with its own ticket-info; only the walk in window gets one if the other is not; flags set per walk.
-- [ ] SC31: Order with two items (different ticket types) for the same walk -> exactly one email; count = sum of quantities; both items get `reminderSentAt`.
+- [x] SC20: Walk on 14 Dec 12:00 Moscow, N=1 (D = 13 Dec 11:00, L = 13 Dec 12:00): now 13 Dec 10:59 -> not sent; 11:00 -> sent; 12:00 (first run) -> sent; 12:01 -> not sent.
+- [x] SC21: N=3 -> not sent at 11 Dec 10:59, sent at 11 Dec 11:00 with `daysLeft = 3`.
+- [x] SC22: `reminderDaysBefore = null` behaves as N=1.
+- [x] SC23: Hourly runs from 13 Dec 00:00 for 36 hours send exactly one email per (order, walk).
+- [x] SC24: Missed runs (N=3): first run at 12 Dec 20:00 Moscow still sends (`daysLeft = 2`); walk at 14 Dec 08:00 with first run at 13 Dec 09:00 -> not sent (less than 24h left); walk already started -> not sent.
+- [x] SC25: Never sent less than 24h before the start: walk 14 Dec 08:00, run 13 Dec 23:00 -> not sent; walk later the same day -> not sent.
+- [x] SC26: CANCELLED walk, and any non-ACTIVE walk -> not sent.
+- [x] SC27: Order PENDING / EXPIRED / FAILED (any non-PAID) -> not sent.
+- [x] SC28: Deleted user -> not sent.
+- [x] SC29: Late purchase: `paidAt` after `D` -> not sent and `reminderSentAt` stays null; `paidAt` exactly at `D` -> not sent; one millisecond earlier -> sent.
+- [x] SC30: Multi-walk order with two walks both in window -> two emails, each about its own walk and with its own ticket-info; only the walk in window gets one if the other is not; flags set per walk.
+- [x] SC31: Order with two items (different ticket types) for the same walk -> exactly one email; count = sum of quantities; both items get `reminderSentAt`.
 
 Job: dedup, failure, concurrency
-- [ ] SC32: After a successful send, `reminderSentAt` is non-null on the group's items and a second run sends nothing.
-- [ ] SC33: `sendMail` resolving false or throwing -> `reminderSentAt` reset to null, counted in `failed`, other orders in the same run still processed; next run retries.
-- [ ] SC34: Two concurrent invocations for the same group -> `sendMail` called once (the second claim gets `count = 0`).
-- [ ] SC35: After sending, admin changes `reminderDaysBefore` or `startsAt` (still in the future) -> next run sends nothing for that group.
-- [ ] SC36: New `deliverMail` (same args as `sendMail`) returns true on provider success, false on provider error or missing `POSTBOX_KEY_ID`, never throws. `sendMail` keeps returning `void` (delegates to `deliverMail`) so existing callers and tests are untouched. The reminder job uses `deliverMail`.
+- [x] SC32: After a successful send, `reminderSentAt` is non-null on the group's items and a second run sends nothing.
+- [x] SC33: `sendMail` resolving false or throwing -> `reminderSentAt` reset to null, counted in `failed`, other orders in the same run still processed; next run retries.
+- [x] SC34: Two concurrent invocations for the same group -> `sendMail` called once (the second claim gets `count = 0`).
+- [x] SC35: After sending, admin changes `reminderDaysBefore` or `startsAt` (still in the future) -> next run sends nothing for that group.
+- [x] SC36: New `deliverMail` (same args as `sendMail`) returns true on provider success, false on provider error or missing `POSTBOX_KEY_ID`, never throws. `sendMail` keeps returning `void` (delegates to `deliverMail`) so existing callers and tests are untouched. The reminder job uses `deliverMail`.
 
 ## Edge cases
 - Server timezone is UTC: all day arithmetic uses Europe/Moscow; covered by SC15, SC20, SC23.

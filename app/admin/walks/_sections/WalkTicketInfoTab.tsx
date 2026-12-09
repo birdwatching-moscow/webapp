@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/buttons/Button'
 import styles from '../[id]/walk-edit.module.css'
 import tabStyles from './walk-ticket-info-tab.module.css'
+import { WalkReminderDays } from './WalkReminderDays'
 
 type Sel = { start: number; end: number; text: string }
 
@@ -102,18 +103,20 @@ interface Props {
   directions: string
   accompaniment: string
   importantInfo: string
+  reminderDaysBefore: number
   onTicketDateTime: (v: string) => void
   onMeetingPoint: (v: string) => void
   onDirections: (v: string) => void
   onAccompaniment: (v: string) => void
   onImportantInfo: (v: string) => void
+  onReminderDaysBefore: (v: number) => void
   disabled?: boolean
   requireAll?: boolean
 }
 
 export function WalkTicketInfoTab({
-  ticketDateTime, meetingPoint, directions, accompaniment, importantInfo,
-  onTicketDateTime, onMeetingPoint, onDirections, onAccompaniment, onImportantInfo,
+  ticketDateTime, meetingPoint, directions, accompaniment, importantInfo, reminderDaysBefore,
+  onTicketDateTime, onMeetingPoint, onDirections, onAccompaniment, onImportantInfo, onReminderDaysBefore,
   disabled, requireAll,
 }: Props) {
   return (
@@ -171,6 +174,8 @@ export function WalkTicketInfoTab({
           placeholder="Например: Возьмите резиновые сапоги и тёплую одежду"
         />
       </section>
+
+      <WalkReminderDays value={reminderDaysBefore} onChange={onReminderDaysBefore} disabled={disabled} />
     </div>
   )
 }

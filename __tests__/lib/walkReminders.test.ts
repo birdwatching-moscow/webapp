@@ -43,7 +43,7 @@ const { store, deliverMailMock, prismaMock } = vi.hoisted(() => {
     prismaMock: {
       orderItem: {
         // Simulates the DB: only rows not yet reminded. All other filtering is the job's business.
-        findMany: vi.fn(async () => store.rows.filter(r => r.reminderSentAt === null).map(clone)),
+        findMany: vi.fn<(args?: unknown) => Promise<Row[]>>(async () => store.rows.filter(r => r.reminderSentAt === null).map(clone)),
         updateMany: vi.fn(async ({ where, data }: { where: Record<string, unknown>; data: { reminderSentAt: Date | null } }) => {
           const hit = store.rows.filter(r => matches(r, where))
           hit.forEach(r => { r.reminderSentAt = data.reminderSentAt })

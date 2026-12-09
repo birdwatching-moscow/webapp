@@ -25,10 +25,6 @@ export type UpdateWalkFullData = {
   coverPhotoCredit?: string
   guideId: number
   ticketTypes: TicketTypeInput[]
-  purchaseEmailSubject?: string
-  purchaseEmailBody?: string
-  emailSubject?: string
-  emailBody?: string
   reminderDaysBefore?: number
   ticketDateTime?: string
   meetingPoint?: string
@@ -56,10 +52,6 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
         guide:  { connect: { id: data.guideId } },
         priceKopecks,
         capacity,
-        purchaseEmailSubject: data.purchaseEmailSubject ?? null,
-        purchaseEmailBody: data.purchaseEmailBody ?? null,
-        emailSubject: data.emailSubject ?? null,
-        emailBody: data.emailBody ?? null,
         reminderDaysBefore: data.reminderDaysBefore ?? null,
         ticketDateTime: data.ticketDateTime ?? null,
         meetingPoint: data.meetingPoint ?? null,
@@ -111,10 +103,6 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<string> 
       priceKopecks,
       capacity,
       guideId: data.guideId,
-      purchaseEmailSubject: data.purchaseEmailSubject ?? null,
-      purchaseEmailBody: data.purchaseEmailBody ?? null,
-      emailSubject: data.emailSubject ?? null,
-      emailBody: data.emailBody ?? null,
       reminderDaysBefore: data.reminderDaysBefore ?? null,
       ticketDateTime: data.ticketDateTime ?? null,
       meetingPoint: data.meetingPoint ?? null,
@@ -225,10 +213,6 @@ export async function copyWalk(id: string): Promise<string> {
       priceKopecks: walk.priceKopecks,
       capacity: walk.capacity,
       guideId: walk.guideId,
-      purchaseEmailSubject: walk.purchaseEmailSubject,
-      purchaseEmailBody: walk.purchaseEmailBody,
-      emailSubject: walk.emailSubject,
-      emailBody: walk.emailBody,
       reminderDaysBefore: walk.reminderDaysBefore,
       ticketDateTime: walk.ticketDateTime,
       meetingPoint: walk.meetingPoint,

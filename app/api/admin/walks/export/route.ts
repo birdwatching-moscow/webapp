@@ -49,8 +49,6 @@ export async function GET(req: NextRequest) {
     { header: 'Мест всего',     key: 'capacity',      width: 12 },
     { header: 'Обложка URL',    key: 'coverPhotoUrl', width: 50 },
     { header: 'Галерея URL',    key: 'galleryUrl',    width: 50 },
-    { header: 'Тема письма',    key: 'emailSubject',  width: 40 },
-    { header: 'Текст письма',   key: 'emailBody',     width: 60 },
     { header: 'Опубликовано',   key: 'publishedAt',   width: 20 },
     { header: 'Создано',        key: 'createdAt',     width: 20 },
     { header: 'Типы билетов',   key: 'ticketTypes',   width: 60 },
@@ -74,8 +72,6 @@ export async function GET(req: NextRequest) {
       capacity:     w.capacity,
       coverPhotoUrl: w.coverPhotoUrl,
       galleryUrl:   w.galleryUrl ?? '',
-      emailSubject: w.emailSubject ?? '',
-      emailBody:    w.emailBody ?? '',
       publishedAt:  w.publishedAt ?? '',
       createdAt:    w.createdAt,
       ticketTypes:  w.ticketTypes.map(t =>

@@ -15,11 +15,11 @@ import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDate
 import { WalkSectionGuides } from '@/app/admin/walks/_sections/WalkSectionGuides'
 import { WalkSectionCover } from '@/app/admin/walks/_sections/WalkSectionCover'
 import { WalkSectionTickets } from '@/app/admin/walks/_sections/WalkSectionTickets'
-import { WalkEmailTab } from '@/app/admin/walks/_sections/WalkEmailTab'
 import { WalkTicketInfoTab } from '@/app/admin/walks/_sections/WalkTicketInfoTab'
 import { WalkTicketsTab } from '@/app/admin/walks/_sections/WalkTicketsTab'
 import styles from './walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
 
 type WalkData = {
   id: string
@@ -33,10 +33,6 @@ type WalkData = {
   coverPhotoCredit: string | null
   guideId: number
   status: string
-  purchaseEmailSubject: string | null
-  purchaseEmailBody: string | null
-  emailSubject: string | null
-  emailBody: string | null
   reminderDaysBefore: number | null
   ticketDateTime: string | null
   meetingPoint: string | null
@@ -91,11 +87,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
   const [guideId, setGuideId]           = useState(String(walk.guideId))
   const [tickets, setTickets]           = useState<TicketTypeRow[]>(() => initialTickets(walk.ticketTypes))
-  const [purchaseEmailSubject, setPurchaseEmailSubject] = useState(walk.purchaseEmailSubject ?? '')
-  const [purchaseEmailBody, setPurchaseEmailBody]       = useState(walk.purchaseEmailBody ?? '')
-  const [emailSubject, setEmailSubject] = useState(walk.emailSubject ?? '')
-  const [emailBody, setEmailBody]       = useState(walk.emailBody ?? '')
-  const [reminderDaysBefore, setReminderDaysBefore] = useState(walk.reminderDaysBefore ?? 1)
+  const [reminderDaysBefore, setReminderDaysBefore] = useState(walk.reminderDaysBefore ?? DEFAULT_REMINDER_DAYS)
   const [ticketDateTime, setTicketDateTime] = useState(() => {
     if (walk.ticketDateTime) return walk.ticketDateTime
     if (!walk.startsAt) return ''
@@ -105,7 +97,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [directions, setDirections]     = useState(walk.directions ?? '')
   const [accompaniment, setAccompaniment] = useState(walk.accompaniment ?? '')
   const [importantInfo, setImportantInfo] = useState(walk.importantInfo ?? '')
-  const [formTab, setFormTab]           = useState<'walk' | 'email' | 'info' | 'tickets'>('walk')
+  const [formTab, setFormTab]           = useState<'walk' | 'info' | 'tickets'>('walk')
 
   const [isDirty, setIsDirty]       = useState(false)
   const [publishSuccess, setPublishSuccess] = useState(false)
@@ -138,8 +130,6 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!coverUrl.trim()) errors.push('URL фото')
     if (!tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')) errors.push('хотя бы один билет с названием, ценой и количеством')
 
-    if (!purchaseEmailSubject.trim()) errors.push('Тема письма при покупке')
-    if (!purchaseEmailBody.trim()) errors.push('Текст письма при покупке')
     if (!ticketDateTime.trim()) errors.push('Дата и время (информация в билете)')
     if (!meetingPoint.trim()) errors.push('Место встречи')
     if (!directions.trim()) errors.push('Как добраться')
@@ -187,10 +177,6 @@ export function WalkEditForm({ walk, guides }: Props) {
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
       guideId: Number(guideId),
-      purchaseEmailSubject: purchaseEmailSubject.trim() || undefined,
-      purchaseEmailBody: purchaseEmailBody.trim() || undefined,
-      emailSubject: emailSubject.trim() || undefined,
-      emailBody: emailBody.trim() || undefined,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
       meetingPoint: meetingPoint.trim() || undefined,
@@ -206,20 +192,9 @@ export function WalkEditForm({ walk, guides }: Props) {
     }
   }
 
-  function getEmailPairErrors(): string[] {
-    const errors: string[] = []
-    if (purchaseEmailSubject.trim() && !purchaseEmailBody.trim()) errors.push('Заполните текст письма при покупке')
-    if (!purchaseEmailSubject.trim() && purchaseEmailBody.trim()) errors.push('Заполните тему письма при покупке')
-    if (emailSubject.trim() && !emailBody.trim()) errors.push('Заполните текст письма-напоминания')
-    if (!emailSubject.trim() && emailBody.trim()) errors.push('Заполните тему письма-напоминания')
-    return errors
-  }
-
   function handleSave() {
     setError(null)
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
-    const emailErrors = getEmailPairErrors()
-    if (emailErrors.length > 0) { showError(emailErrors[0]); setFormTab('email'); return }
     if (walk.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
       if (errors.length > 0) {
@@ -244,8 +219,6 @@ export function WalkEditForm({ walk, guides }: Props) {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
-    const emailErrors = getEmailPairErrors()
-    if (emailErrors.length > 0) { showError(emailErrors[0]); setFormTab('email'); return }
     const errors = getPublishErrors()
     if (errors.length > 0) {
       showError(`Нельзя опубликовать: не заполнены — ${errors.join(', ')}`)
@@ -360,13 +333,6 @@ export function WalkEditForm({ walk, guides }: Props) {
         </button>
         <button
           type="button"
-          className={[styles.formTab, formTab === 'email' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
-          onClick={() => setFormTab('email')}
-        >
-          Письма
-        </button>
-        <button
-          type="button"
           className={[styles.formTab, formTab === 'info' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
           onClick={() => setFormTab('info')}
         >
@@ -432,11 +398,13 @@ export function WalkEditForm({ walk, guides }: Props) {
           directions={directions}
           accompaniment={accompaniment}
           importantInfo={importantInfo}
+          reminderDaysBefore={reminderDaysBefore}
           onTicketDateTime={v => { setTicketDateTime(v); markDirty() }}
           onMeetingPoint={v => { setMeetingPoint(v); markDirty() }}
           onDirections={v => { setDirections(v); markDirty() }}
           onAccompaniment={v => { setAccompaniment(v); markDirty() }}
           onImportantInfo={v => { setImportantInfo(v); markDirty() }}
+          onReminderDaysBefore={v => { setReminderDaysBefore(v); markDirty() }}
           disabled={!isEditable}
           requireAll={requireAll}
         />
@@ -444,23 +412,6 @@ export function WalkEditForm({ walk, guides }: Props) {
 
       {formTab === 'tickets' && walk.status !== EventStatus.DRAFT && (
         <WalkTicketsTab walkId={walk.id} />
-      )}
-
-      {formTab === 'email' && (
-        <WalkEmailTab
-          purchaseEmailSubject={purchaseEmailSubject}
-          purchaseEmailBody={purchaseEmailBody}
-          emailSubject={emailSubject}
-          emailBody={emailBody}
-          reminderDaysBefore={reminderDaysBefore}
-          onPurchaseEmailSubject={v => { setPurchaseEmailSubject(v); markDirty() }}
-          onPurchaseEmailBody={v => { setPurchaseEmailBody(v); markDirty() }}
-          onEmailSubject={v => { setEmailSubject(v); markDirty() }}
-          onEmailBody={v => { setEmailBody(v); markDirty() }}
-          onReminderDaysBefore={v => { setReminderDaysBefore(v); markDirty() }}
-          disabled={!isEditable}
-          requireAll={requireAll}
-        />
       )}
 
       {isEditable && formTab !== 'tickets' && (
