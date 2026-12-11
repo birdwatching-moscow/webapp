@@ -61,7 +61,7 @@ export async function saveAlertRecipients(
       return { ok: false, error: CONCURRENT_EDIT }
     }
     // Unexpected (e.g. DB down, missing migration): the admin only sees a generic message, so the cause goes to the logs.
-    log.error('saving alert recipients failed', { actorId, err })
+    log.error('saving alert recipients failed', { actorId, err: err instanceof Error ? err.message : String(err) })
     return { ok: false, error: GENERIC_ERROR }
   }
 
