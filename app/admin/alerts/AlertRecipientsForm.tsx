@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, useTransition } from 'react'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/buttons/Button'
 import { Input } from '@/components/ui/input/Input'
 import { MAX_ALERT_RECIPIENTS } from '@/lib/alerts/recipientsSchema'
@@ -39,11 +39,15 @@ export const AlertRecipientsForm = ({ recipients }: Props) => {
   const [pending, startTransition] = useTransition()
   const inputId = useId()
 
-  useEffect(() => {
-    if (!status) return
-    const timer = setTimeout(() => setStatus(null), STATUS_HIDE_MS)
-    return () => clearTimeout(timer)
-  }, [status])
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (hideTimer.current) clearTimeout(hideTimer.current) }, [])
+
+  /** Show a success message and start its hide timer right away (not in an effect, so it's never late). */
+  const showStatus = (message: string) => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    setStatus(message)
+    hideTimer.current = setTimeout(() => setStatus(null), STATUS_HIDE_MS)
+  }
 
   const atLimit = list.length >= MAX_ALERT_RECIPIENTS
   const isLastOne = list.length <= 1
@@ -57,7 +61,7 @@ export const AlertRecipientsForm = ({ recipients }: Props) => {
       const result = await saveAlertRecipients(null, formData)
       if (result?.ok) {
         setList(next)
-        setStatus(successMessage)
+        showStatus(successMessage)
         onSuccess?.()
       } else if (result) {
         setError(result.error)
