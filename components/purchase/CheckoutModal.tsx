@@ -8,6 +8,8 @@ import { AuthFlow, type AuthFlowStep } from '@/components/auth/AuthFlow'
 import { YookassaWidget } from './YookassaWidget'
 import { formatKopecksShort } from '@/utils/formatMoney'
 import { API_ROUTES, ROUTES } from '@/utils/routes'
+import { reportClientError } from '@/lib/api/reportClientError'
+import { useClientErrorReporter } from '@/hooks/useClientErrorReporter'
 import styles from './CheckoutModal.module.css'
 
 const PAYMENT_HOLD_SECONDS = 15 * 60
@@ -48,6 +50,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
 
   const { status } = useSession()
   const isLoggedIn = status === 'authenticated'
+  useClientErrorReporter('checkout', open)
 
   const [flow, setFlow] = useState<AuthFlowStep>('sign-in')
   const [authEmail, setAuthEmail] = useState('')
@@ -210,8 +213,11 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
   }
 
   const triggerWidgetError = (error: string, currentOrderId: string | null) => {
+    const ref = errorRef ?? (currentOrderId ? makeSupportReference(currentOrderId) : 'BW-' + Math.random().toString(36).slice(2, 6).toUpperCase())
     setWidgetError(error)
-    setErrorRef(ref => ref ?? (currentOrderId ? makeSupportReference(currentOrderId) : 'BW-' + Math.random().toString(36).slice(2, 6).toUpperCase()))
+    setErrorRef(ref)
+    // Same reference the buyer sees as «Номер обращения», so a support email can be matched to the log.
+    reportClientError({ page: 'checkout', source: 'checkout-widget', message: error, errorRef: ref, detail: error })
   }
 
   const handleProceed = async () => {
