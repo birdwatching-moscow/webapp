@@ -1,8 +1,10 @@
 'use client'
 
-import { useId, useState, useTransition } from 'react'
+import { useEffect, useId, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/buttons/Button'
-import { MAX_ALERT_RECIPIENTS, isValidRecipient } from '@/lib/alerts/recipientsSchema'
+import { Input } from '@/components/ui/input/Input'
+import { MAX_ALERT_RECIPIENTS } from '@/lib/alerts/recipientsSchema'
+import { validateEmail } from '@/utils/validateAuthFields'
 import { saveAlertRecipients } from './_actions'
 import styles from './page.module.css'
 
@@ -11,8 +13,10 @@ interface Props {
   recipients: string[]
 }
 
+/** Success messages hide by themselves after this long. */
+const STATUS_HIDE_MS = 4000
+
 const MSG = {
-  invalid: 'Похоже, в адресе ошибка — проверьте, что он выглядит как name@example.ru',
   duplicate: 'Этот адрес уже в списке',
   limit: `Можно добавить не больше ${MAX_ALERT_RECIPIENTS} адресов`,
   lastOne: 'Должен остаться хотя бы один адрес',
@@ -34,6 +38,12 @@ export const AlertRecipientsForm = ({ recipients }: Props) => {
   const [status, setStatus] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const inputId = useId()
+
+  useEffect(() => {
+    if (!status) return
+    const timer = setTimeout(() => setStatus(null), STATUS_HIDE_MS)
+    return () => clearTimeout(timer)
+  }, [status])
 
   const atLimit = list.length >= MAX_ALERT_RECIPIENTS
   const isLastOne = list.length <= 1
@@ -57,10 +67,11 @@ export const AlertRecipientsForm = ({ recipients }: Props) => {
 
   const add = (e: React.FormEvent) => {
     e.preventDefault()
+    if (atLimit) return
+    // Same check and messages as the sign-in / registration email field.
+    const emailError = validateEmail(draft)
+    if (emailError) { setHint(emailError); return }
     const email = draft.trim().toLowerCase()
-    setHint(null)
-    if (!email || atLimit) return
-    if (!isValidRecipient(email)) { setHint(MSG.invalid); return }
     if (list.includes(email)) { setHint(MSG.duplicate); return }
     save([...list, email], MSG.added, () => setDraft(''))
   }
@@ -106,26 +117,25 @@ export const AlertRecipientsForm = ({ recipients }: Props) => {
       {isLastOne && <p className={styles.note}>{MSG.lastOne}</p>}
 
       <form onSubmit={add} className={styles.addForm} noValidate>
-        <label htmlFor={inputId} className={styles.label}>Добавить адрес</label>
         <div className={styles.addRow}>
-          <input
+          <Input
             id={inputId}
-            type="text"
+            label="Добавить адрес"
+            type="email"
             inputMode="email"
             autoComplete="off"
             spellCheck={false}
-            className={styles.textInput}
+            className={styles.addInput}
             placeholder="name@example.ru"
             value={draft}
             onChange={e => { setDraft(e.target.value); setHint(null) }}
-            aria-describedby={hint ? `${inputId}-hint` : undefined}
+            error={hint ?? undefined}
           />
-          <Button type="submit" className={styles.addButton} disabled={pending || !draft.trim() || atLimit}>
+          <Button type="submit" className={styles.addButton} disabled={pending || atLimit}>
             Добавить
           </Button>
         </div>
         {atLimit && <p className={styles.note}>{MSG.limit}</p>}
-        {hint && <p id={`${inputId}-hint`} className={styles.formError}>{hint}</p>}
       </form>
 
       {error && <p role="alert" className={styles.formError}>{error}</p>}

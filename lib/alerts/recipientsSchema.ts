@@ -1,17 +1,13 @@
 import { z } from 'zod'
+import { emailField } from '@/lib/validation/fields'
 
 export const MAX_ALERT_RECIPIENTS = 10
-const MAX_EMAIL_LENGTH = 254
 const SEPARATORS = /[\n,;]+/
-const emailField = z.string().email().max(MAX_EMAIL_LENGTH)
-
-/** Same rule as the server uses; for instant feedback in the admin form. */
-export const isValidRecipient = (email: string): boolean => emailField.safeParse(email).success
 
 /**
- * Textarea input → normalized recipient list: split on newline/comma/semicolon,
+ * Submitted list → normalized recipient list: split on newline/comma/semicolon,
  * trimmed, lower-cased, empties dropped, duplicates removed (first wins), 1–10 valid emails.
- * Shared by the admin form and the server action.
+ * Each address uses the same `emailField` rule as sign-in and registration.
  */
 export const alertRecipientsSchema = z.string().transform((input, ctx) => {
   const list = [...new Set(input.split(SEPARATORS).map(s => s.trim().toLowerCase()).filter(Boolean))]
