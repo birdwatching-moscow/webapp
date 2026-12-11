@@ -17,8 +17,6 @@ async function readRecipients(): Promise<{ list: string[]; fromAdmin: boolean }>
   return { list: fallbackAlertRecipients(), fromAdmin: false }
 }
 
-/** The form shows one address per line. */
-const NEWLINE = '\n'
 
 export default async function AdminAlertsPage() {
   const [session, recipients] = await Promise.all([auth(), readRecipients()])
@@ -47,7 +45,7 @@ export default async function AdminAlertsPage() {
           {recipients.fromAdmin ? 'Список задан в админке' : 'Список по умолчанию на сервере'}
         </p>
         {canEdit ? (
-          <AlertRecipientsForm initialValue={recipients.list.join(NEWLINE)} />
+          <AlertRecipientsForm recipients={recipients.list} />
         ) : (
           <>
             <ul className={styles.recipientList}>

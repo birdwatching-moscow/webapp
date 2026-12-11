@@ -5,6 +5,9 @@ const MAX_EMAIL_LENGTH = 254
 const SEPARATORS = /[\n,;]+/
 const emailField = z.string().email().max(MAX_EMAIL_LENGTH)
 
+/** Same rule as the server uses; for instant feedback in the admin form. */
+export const isValidRecipient = (email: string): boolean => emailField.safeParse(email).success
+
 /**
  * Textarea input → normalized recipient list: split on newline/comma/semicolon,
  * trimmed, lower-cased, empties dropped, duplicates removed (first wins), 1–10 valid emails.

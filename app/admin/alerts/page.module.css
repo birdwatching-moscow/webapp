@@ -125,22 +125,77 @@
   color: var(--color-foreground);
 }
 
-.textarea {
-  width: 100%;
+.recipientRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.recipientRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.recipientEmail {
+  flex: 1 1 12rem;
+  min-width: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--font-size-md);
-  line-height: 1.5;
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+.confirmText {
+  flex-basis: 100%;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.rowActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.addForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.addRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.textInput {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-md);
   color: var(--color-foreground);
   background: var(--color-background);
   border: 1px solid var(--color-input-border);
   border-radius: var(--radius-lg);
-  resize: vertical;
 }
 
-.textarea:focus-visible {
+.textInput:focus-visible {
   outline: 2px solid var(--color-foreground);
   outline-offset: 2px;
+}
+
+.addButton {
+  width: 100%;
 }
 
 .formError {
@@ -160,7 +215,13 @@
     font-size: var(--font-size-3xl);
   }
 
-  .saveButton {
-    max-width: 240px;
+  .addRow {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .addButton {
+    width: auto;
+    flex-shrink: 0;
   }
 }

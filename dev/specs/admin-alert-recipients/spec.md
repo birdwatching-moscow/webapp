@@ -124,11 +124,11 @@ Mail template (`__tests__/lib/mail.test.ts`, extended)
 - [x] SC27: `alert-recipients-changed` renders subject «Получатели алертов изменены», both lists, actor name and a Moscow-time timestamp in HTML and text; all interpolated values escaped.
 
 Page (`__tests__/admin/alerts-page.test.tsx`)
-- [ ] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», every address listed with an «Удалить <address>» button, an input labelled «Добавить адрес» and an «Добавить» button.
+- [x] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», every address listed with an «Удалить <address>» button, an input labelled «Добавить адрес» and an «Добавить» button.
 - [x] SC29: ADMIN: the list and the note «Изменять список может только суперадминистратор.» are shown; no textarea, no «Сохранить».
 - [x] SC30: Source label is «Список задан в админке» when the DB list is non-empty and «Список по умолчанию на сервере» when empty; the BetterStack sentence is present for both roles.
 - [x] SC31: Prisma read failure on the page -> page renders with the fallback list and default label, no throw.
-- [ ] SC32: Form: adding a valid address sends the full list (old + new) and shows «Адрес добавлен»; Enter adds; invalid / duplicate addresses show their messages without calling the action; «Добавить» disabled when empty and at 10 addresses (with hint); «Удалить» asks «Удалить этот адрес?», «Отмена» does nothing, «Да» sends the list without it and shows «Адрес удалён»; the last address cannot be removed (disabled + hint); a server error appears in `role="alert"`.
+- [x] SC32: Form: adding a valid address sends the full list (old + new) and shows «Адрес добавлен»; Enter adds; invalid / duplicate addresses show their messages without calling the action; «Добавить» disabled when empty and at 10 addresses (with hint); «Удалить» asks «Удалить этот адрес?», «Отмена» does nothing, «Да» sends the list without it and shows «Адрес удалён»; the last address cannot be removed (disabled + hint); a server error appears in `role="alert"`.
 
 Migration / docs
 - [x] SC33: Migration SQL creates `"AlertRecipient"` with a unique index on `email` and the `createdById` FK `ON DELETE SET NULL`; `prisma validate` and `pnpm typecheck` pass.
