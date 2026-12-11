@@ -77,7 +77,7 @@ Heading «Кому приходят письма об ошибках». Shows:
 - one sentence: «Уведомления BetterStack (мониторинг доступности и логов) приходят участникам команды в BetterStack и настраиваются там.»
 
 ADMIN: list read-only, no form, no save button, note «Изменять список может только суперадминистратор.»
-SUPERADMIN: a form with one `<textarea>` (label «Адреса, по одному в строке», prefilled with the effective list, one per line; chosen over add/remove rows because it is a single labelled control and needs no dynamic row state), button «Сохранить», pending state while submitting, success «Получатели сохранены» (changed) or «Список не изменился» (no-op), error text from the action in a `role="alert"` region. The form is a small client component using the server action (`useActionState`); the rest of the page stays a server component. Mobile-first CSS module additions in `page.module.css`, existing design tokens, full-width button on mobile.
+SUPERADMIN (revised 2026-12-11 for non-technical admins): a **list of addresses**, each with an «Удалить» button (accessible name «Удалить <address>») that turns into an inline confirmation «Удалить этот адрес?» with «Да» / «Отмена»; below it an input labelled «Добавить адрес» (placeholder `name@example.ru`) with an «Добавить» button (Enter also adds). Every add/remove **saves immediately** by sending the full new list to `saveAlertRecipients` (one notification email per change — changes are rare). Client-side checks before sending: invalid address → «Похоже, в адресе ошибка — проверьте, что он выглядит как name@example.ru»; duplicate (case-insensitive) → «Этот адрес уже в списке»; «Добавить» disabled while the input is empty and at 10 addresses with the hint «Можно добавить не больше 10 адресов»; the «Удалить» button of the last remaining address is disabled with the hint «Должен остаться хотя бы один адрес». Success messages «Адрес добавлен» / «Адрес удалён» (`role="status"`), server errors in `role="alert"`. Buttons disabled while saving. The form is a small client component; the rest of the page stays a server component.
 
 The page reads the list fresh from the DB (`select: { email }`), not from the cache. If that read fails, the page renders the fallback list with the default-source label rather than crashing.
 
@@ -124,11 +124,11 @@ Mail template (`__tests__/lib/mail.test.ts`, extended)
 - [x] SC27: `alert-recipients-changed` renders subject «Получатели алертов изменены», both lists, actor name and a Moscow-time timestamp in HTML and text; all interpolated values escaped.
 
 Page (`__tests__/admin/alerts-page.test.tsx`)
-- [x] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», labelled textarea prefilled with the list, «Сохранить» button.
+- [ ] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», every address listed with an «Удалить <address>» button, an input labelled «Добавить адрес» and an «Добавить» button.
 - [x] SC29: ADMIN: the list and the note «Изменять список может только суперадминистратор.» are shown; no textarea, no «Сохранить».
 - [x] SC30: Source label is «Список задан в админке» when the DB list is non-empty and «Список по умолчанию на сервере» when empty; the BetterStack sentence is present for both roles.
 - [x] SC31: Prisma read failure on the page -> page renders with the fallback list and default label, no throw.
-- [x] SC32: Form component shows «Получатели сохранены» on `changed: true`, «Список не изменился» on `changed: false`, and the action's error text in a `role="alert"` element on failure.
+- [ ] SC32: Form: adding a valid address sends the full list (old + new) and shows «Адрес добавлен»; Enter adds; invalid / duplicate addresses show their messages without calling the action; «Добавить» disabled when empty and at 10 addresses (with hint); «Удалить» asks «Удалить этот адрес?», «Отмена» does nothing, «Да» sends the list without it and shows «Адрес удалён»; the last address cannot be removed (disabled + hint); a server error appears in `role="alert"`.
 
 Migration / docs
 - [x] SC33: Migration SQL creates `"AlertRecipient"` with a unique index on `email` and the `createdById` FK `ON DELETE SET NULL`; `prisma validate` and `pnpm typecheck` pass.

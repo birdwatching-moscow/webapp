@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 const { authMock, findManyMock, saveMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
@@ -16,7 +16,7 @@ import AdminAlertsPage from '@/app/admin/alerts/page'
 import { AlertRecipientsForm } from '@/app/admin/alerts/AlertRecipientsForm'
 
 const HEADING = 'Кому приходят письма об ошибках'
-const TEXTAREA_LABEL = 'Адреса, по одному в строке'
+const ADD_LABEL = 'Добавить адрес'
 const ADMIN_NOTE = 'Изменять список может только суперадминистратор.'
 const BETTERSTACK_NOTE = 'Уведомления BetterStack (мониторинг доступности и логов) приходят участникам команды в BetterStack и настраиваются там.'
 
@@ -25,10 +25,14 @@ const renderAs = async (role: 'ADMIN' | 'SUPERADMIN') => {
   return render(await AdminAlertsPage())
 }
 
+/** The list the form sent to the server action. */
+const sentList = (call = 0) => String((saveMock.mock.calls[call][1] as FormData).get('recipients')).split('\n')
+
 beforeEach(() => {
   vi.clearAllMocks()
   process.env.ALERT_EMAIL = 'env1@x.ru,env2@x.ru'
   findManyMock.mockResolvedValue([{ email: 'a@x.ru' }, { email: 'b@x.ru' }])
+  saveMock.mockResolvedValue({ ok: true, changed: true })
 })
 
 afterEach(() => {
@@ -36,11 +40,13 @@ afterEach(() => {
 })
 
 describe('/admin/alerts — recipients section', () => {
-  it('SC28: SUPERADMIN gets the heading, a labelled textarea prefilled one per line, and «Сохранить»', async () => {
+  it('SC28: SUPERADMIN gets the heading, every address with «Удалить», and an add field with «Добавить»', async () => {
     await renderAs('SUPERADMIN')
     expect(screen.getByRole('heading', { level: 2, name: HEADING })).toBeInTheDocument()
-    expect(screen.getByLabelText(TEXTAREA_LABEL)).toHaveValue('a@x.ru\nb@x.ru')
-    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Удалить a@x.ru' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Удалить b@x.ru' })).toBeInTheDocument()
+    expect(screen.getByLabelText(ADD_LABEL)).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeInTheDocument()
     expect(screen.getByText(BETTERSTACK_NOTE)).toBeInTheDocument()
   })
 
@@ -50,7 +56,7 @@ describe('/admin/alerts — recipients section', () => {
     expect(screen.getByText('b@x.ru')).toBeInTheDocument()
     expect(screen.getByText(ADMIN_NOTE)).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Удалить|Добавить/ })).toBeNull()
   })
 
   it('SC30: source label «Список задан в админке» when the DB list is non-empty (both roles)', async () => {
@@ -69,7 +75,8 @@ describe('/admin/alerts — recipients section', () => {
     findManyMock.mockRejectedValue(new Error('db down'))
     await renderAs('SUPERADMIN')
     expect(screen.getByText('Список по умолчанию на сервере')).toBeInTheDocument()
-    expect(screen.getByLabelText(TEXTAREA_LABEL)).toHaveValue('env1@x.ru\nenv2@x.ru')
+    expect(screen.getByRole('button', { name: 'Удалить env1@x.ru' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Удалить env2@x.ru' })).toBeInTheDocument()
   })
 
   it('reads only the email column from the DB', async () => {
@@ -78,33 +85,85 @@ describe('/admin/alerts — recipients section', () => {
   })
 })
 
-describe('AlertRecipientsForm (SC32)', () => {
-  const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+describe('AlertRecipientsForm — adding (SC32)', () => {
+  const type = (value: string) => fireEvent.change(screen.getByLabelText(ADD_LABEL), { target: { value } })
+  const clickAdd = () => fireEvent.click(screen.getByRole('button', { name: 'Добавить' }))
 
-  it.each([
-    [{ ok: true, changed: true }, 'Получатели сохранены'],
-    [{ ok: true, changed: false }, 'Список не изменился'],
-  ])('result %j → «%s»', async (result, message) => {
-    saveMock.mockResolvedValue(result)
-    render(<AlertRecipientsForm initialValue="a@x.ru" />)
-    submit()
-    expect(await screen.findByText(message)).toBeInTheDocument()
+  it('adds a valid address: sends old + new list and shows «Адрес добавлен»', async () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type(' New@X.ru ')
+    clickAdd()
+    expect(await screen.findByText('Адрес добавлен')).toBeInTheDocument()
+    expect(sentList()).toEqual(['a@x.ru', 'new@x.ru'])
   })
 
-  it('shows the action error in a role="alert" region', async () => {
-    saveMock.mockResolvedValue({ ok: false, error: 'Нужен хотя бы один адрес' })
-    render(<AlertRecipientsForm initialValue="" />)
-    submit()
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Нужен хотя бы один адрес'))
-  })
-
-  it('sends the textarea value as "recipients"', async () => {
-    saveMock.mockResolvedValue({ ok: true, changed: true })
-    render(<AlertRecipientsForm initialValue="a@x.ru" />)
-    fireEvent.change(screen.getByLabelText(TEXTAREA_LABEL), { target: { value: 'c@x.ru' } })
-    submit()
+  it('Enter in the field adds too', async () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type('c@x.ru')
+    fireEvent.submit(screen.getByLabelText(ADD_LABEL).closest('form')!)
     await waitFor(() => expect(saveMock).toHaveBeenCalled())
-    const formData = saveMock.mock.calls[0][1] as FormData
-    expect(formData.get('recipients')).toBe('c@x.ru')
+    expect(sentList()).toEqual(['a@x.ru', 'c@x.ru'])
+  })
+
+  it('an invalid address shows a friendly message and is not sent', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type('not an email')
+    clickAdd()
+    expect(screen.getByText('Похоже, в адресе ошибка — проверьте, что он выглядит как name@example.ru')).toBeInTheDocument()
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  it('a duplicate (any case) shows «Этот адрес уже в списке» and is not sent', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type('A@X.RU')
+    clickAdd()
+    expect(screen.getByText('Этот адрес уже в списке')).toBeInTheDocument()
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  it('«Добавить» is disabled while the field is empty', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled()
+  })
+
+  it('at 10 addresses «Добавить» is disabled with a hint', () => {
+    render(<AlertRecipientsForm recipients={Array.from({ length: 10 }, (_, i) => `u${i}@x.ru`)} />)
+    type('c@x.ru')
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled()
+    expect(screen.getByText('Можно добавить не больше 10 адресов')).toBeInTheDocument()
+  })
+
+  it('a server error is shown in role="alert"', async () => {
+    saveMock.mockResolvedValue({ ok: false, error: 'Нет доступа' })
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type('c@x.ru')
+    clickAdd()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Нет доступа'))
+  })
+})
+
+describe('AlertRecipientsForm — removing (SC32)', () => {
+  it('asks for confirmation; «Отмена» does nothing', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru', 'b@x.ru']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить a@x.ru' }))
+    expect(screen.getByText('Удалить этот адрес?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }))
+    expect(screen.queryByText('Удалить этот адрес?')).toBeNull()
+    expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  it('«Да» sends the list without the address and shows «Адрес удалён»', async () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru', 'b@x.ru']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить a@x.ru' }))
+    const row = screen.getByText('Удалить этот адрес?').closest('li')!
+    fireEvent.click(within(row).getByRole('button', { name: 'Да' }))
+    expect(await screen.findByText('Адрес удалён')).toBeInTheDocument()
+    expect(sentList()).toEqual(['b@x.ru'])
+  })
+
+  it('the last address cannot be removed (disabled, with a hint)', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    expect(screen.getByRole('button', { name: 'Удалить a@x.ru' })).toBeDisabled()
+    expect(screen.getByText('Должен остаться хотя бы один адрес')).toBeInTheDocument()
   })
 })
