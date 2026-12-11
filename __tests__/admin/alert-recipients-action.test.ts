@@ -175,6 +175,21 @@ describe('no-op and failures (SC22, SC24, SC25, SC26)', () => {
     expect(sendMailMock).not.toHaveBeenCalled()
   })
 
+  it('an unexpected DB error is logged at error level (alert email), without addresses', async () => {
+    store.failWith = new Error('relation "AlertRecipient" does not exist')
+    await save('new@x.ru')
+    expect(log.error).toHaveBeenCalledTimes(1)
+    expect(log.error.mock.calls[0][0]).toBe('saving alert recipients failed')
+    expect(JSON.stringify(log.error.mock.calls)).toContain('AlertRecipient')
+    expect(JSON.stringify(log.error.mock.calls)).not.toContain('new@x.ru')
+  })
+
+  it('a concurrent-edit conflict is not logged as an error (expected, user retries)', async () => {
+    store.failWith = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' })
+    await save('new@x.ru')
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
   it('missing actor user row → generic error before saving', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null)
     const res = await save('new@x.ru')
