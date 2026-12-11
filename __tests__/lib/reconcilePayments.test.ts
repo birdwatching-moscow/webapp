@@ -207,7 +207,7 @@ describe('reconcilePayments — pacing (SC-B8)', () => {
 
 describe('reconcilePayments — missing amount (SC-B9)', () => {
   it('treats a succeeded payment without amount as a failure for that order', async () => {
-    getPaymentMock.mockResolvedValue(payment(1, 'succeeded', undefined))
+    getPaymentMock.mockResolvedValue({ id: 'pay-1', status: 'succeeded' })
     const result = await run()
     expect(applyMock).not.toHaveBeenCalled()
     expect(log.error).toHaveBeenCalledWith('payment reconciliation failed for order order-1', expect.anything())

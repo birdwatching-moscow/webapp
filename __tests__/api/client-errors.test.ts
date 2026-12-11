@@ -96,7 +96,7 @@ describe('client-errors — size (SC-A4)', () => {
   it('truncates message to 300, stack to 2000 and detail to 100 chars', async () => {
     await post({ ...widgetBody, message: 'm'.repeat(400), stack: 's'.repeat(2500), detail: 'd'.repeat(150) })
     const ctx = log.error.mock.calls[0][1] as Record<string, string>
-    expect(ctx.message).toHaveLength(300)
+    expect(ctx.errorMessage).toHaveLength(300)
     expect(ctx.stack).toHaveLength(2000)
     expect(ctx.detail).toHaveLength(100)
   })
@@ -111,10 +111,10 @@ describe('client-errors — privacy (SC-A5, SC-A6)', () => {
       expect(json).not.toContain(fragment)
     }
     const ctx = log.error.mock.calls[0][1] as Record<string, string>
-    expect(ctx.message).toContain('[email]')
-    expect(ctx.message).toContain('[n]')
-    expect(ctx.message).toContain('[id]')
-    expect(ctx.message).toContain('https://x.ru/p')
+    expect(ctx.errorMessage).toContain('[email]')
+    expect(ctx.errorMessage).toContain('[n]')
+    expect(ctx.errorMessage).toContain('[id]')
+    expect(ctx.errorMessage).toContain('https://x.ru/p')
   })
 
   it('logs a valid support reference', async () => {
