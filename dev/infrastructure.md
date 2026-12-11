@@ -210,6 +210,26 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 
 **Local development:** with `POSTBOX_KEY_ID` unset, sends count as failed and nothing is marked as sent. Trigger manually with `curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/walk-reminders` (set `CRON_SECRET` in `.env.local` first).
 
+## Payment reconciliation cron
+
+**Role:** catches payments that ЮKassa charged but whose webhook never arrived (buyer charged, no tickets). Route: `GET|POST /api/cron/reconcile-payments`, implemented in `lib/jobs/reconcilePayments.ts`. Spec: `dev/specs/browser-errors-and-payment-reconciliation/spec.md` (Part B).
+
+- Every **10 minutes** it selects up to 50 `PENDING`/`AWAITING_PAYMENT` orders that have a `yooKassaPaymentId` and were created between 48 h and 20 min ago, and asks ЮKassa (`GET /payments/{id}`, read-only) for each one, one call every 250 ms.
+- `succeeded` → `applyPaymentResult` (tickets + «order-paid» email, exactly like the webhook) and an **error** log `payment reconciled after missed webhook: order <id>` → alert email + BetterStack. `canceled` → order `FAILED`, warn log. `pending` → skipped.
+- One failing order doesn't stop the rest; a 429 from ЮKassa ends the run early. Any failure → HTTP 500 → no heartbeat ping.
+- Same auth as the walk reminders (`Authorization: Bearer $CRON_SECRET`, shared `lib/api/cronAuth.ts`), so the existing header files are reused.
+- In `YOOKASSA_MODE=stub` every payment reads as `pending`, so the job changes nothing.
+
+**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments` → `200` and counts):
+
+```
+*/10 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments >> /home/deploy/cron-reconcile-payments.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<payment-reconcile-staging-id> > /dev/null
+```
+
+**Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-reconcile-payments-prod.log` and the `payment-reconcile-prod` heartbeat.
+
+The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by hand (see §3 below).
+
 ---
 
 ## Monitoring and alerts (BetterStack)
@@ -256,6 +276,8 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 |---|---|---|
 | `walk-reminders-staging` | 1 h / 15 min | staging crontab line — see «Walk reminder cron» |
 | `walk-reminders-prod` | 1 h / 15 min | prod crontab line (pause while prod is stopped) |
+| `payment-reconcile-staging` | 10 min / 10 min | staging crontab line — see «Payment reconciliation cron» (create by hand) |
+| `payment-reconcile-prod` | 10 min / 10 min | prod crontab line (pause while prod is stopped; create by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
 | `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
@@ -311,6 +333,8 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
 | Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
 | Email sending failed (login codes, tickets not delivered) | `message = 'mail send failed'` (Explore logs → quoted search `"mail send failed"` → Create alert) | > 0 in 10 min; context: `kind`, `errorName`, `statusCode`, `errorMessage` (addresses redacted). By design **no alert email** — the `mail` logger skips `alertSink`, so this BetterStack alert is the only channel |
+| Payment reconciled (webhook missed) | `message LIKE 'payment reconciled after missed webhook%'` (quoted search `"payment reconciled after missed webhook"`) | ≥ 1 (already emails the alert recipients, one email per order); context: `orderId`, `paymentId`, `amountKopecks` |
+| Browser errors spike (login / checkout) | `message LIKE 'client error on%'` (quoted search `"client error on"`) | ≥ 10 in 10 min; context: `page`, `source`, `errorMessage`, `stack`, `userAgent` (redacted). A signed-in buyer's widget failure is logged separately as error `checkout widget failed` (alert email) |
 
 Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
 - `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.

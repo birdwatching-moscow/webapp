@@ -41,12 +41,15 @@ export const MOS_TZ = 'Europe/Moscow'
 export const LOGIN_CODE_PROVIDER_ID = 'login-code'
 export const ADMIN_2FA_PROVIDER_ID = 'admin-2fa'
 
+export const HTTP_STATUS_OK = 200
 export const HTTP_STATUS_CREATED = 201
+export const HTTP_STATUS_NO_CONTENT = 204
 export const HTTP_STATUS_BAD_REQUEST = 400
 export const HTTP_STATUS_UNAUTHORIZED = 401
 export const HTTP_STATUS_FORBIDDEN = 403
 export const HTTP_STATUS_NOT_FOUND = 404
 export const HTTP_STATUS_CONFLICT = 409
+export const HTTP_STATUS_PAYLOAD_TOO_LARGE = 413
 export const HTTP_STATUS_TOO_MANY_REQUESTS = 429
 export const HTTP_STATUS_INTERNAL_SERVER_ERROR = 500
 export const HTTP_STATUS_BAD_GATEWAY = 502
@@ -75,6 +78,14 @@ export const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60 // 2 weeks
 export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60 // extend at most once per day
 
 export const PAYMENT_HOLD_MINUTES = 15
+
+// Stuck-payment reconciliation (lib/jobs/reconcilePayments.ts, cron every 10 min)
+export const RECONCILE_LOOKBACK_HOURS = 48
+// Older than the hold plus a margin, so in-flight webhooks are never raced
+export const RECONCILE_MIN_AGE_MINUTES = PAYMENT_HOLD_MINUTES + 5
+export const RECONCILE_BATCH_SIZE = 50
+// Pause between ЮKassa calls — our own conservative pacing, not a documented limit
+export const RECONCILE_CALL_DELAY_MS = 250
 
 export const SORT_ASC = { sortOrder: 'asc' } as const
 

@@ -1,19 +1,11 @@
-import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { sendWalkReminders } from '@/lib/reminders/sendWalkReminders'
 import { createAppLogger } from '@/lib/appLogger'
+import { isAuthorizedCronRequest } from '@/lib/api/cronAuth'
 
 export const dynamic = 'force-dynamic'
 
 const log = createAppLogger('cron:walk-reminders')
-const BEARER_PREFIX = 'Bearer '
-
-const isAuthorized = (header: string | null, secret: string): boolean => {
-  if (!header?.startsWith(BEARER_PREFIX)) return false
-  const given = Buffer.from(header.slice(BEARER_PREFIX.length))
-  const expected = Buffer.from(secret)
-  return given.length === expected.length && timingSafeEqual(given, expected)
-}
 
 async function handle(req: Request): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET
@@ -22,7 +14,7 @@ async function handle(req: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Not configured' }, { status: 500 })
   }
   const authHeader = req.headers.get('authorization')
-  if (!isAuthorized(authHeader, secret)) {
+  if (!isAuthorizedCronRequest(authHeader, secret)) {
     // Warning, not error: a wrong secret should be visible in logs without sending alert emails.
     log.warn('unauthorized walk reminders call', { hasAuthHeader: authHeader != null })
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

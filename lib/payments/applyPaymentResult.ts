@@ -23,13 +23,20 @@ interface OrderRecord {
   totalKopecks: number
 }
 
+/** What applyPaymentResult did — lets the reconciliation job tell "settled now" from "a webhook beat me". */
+export type ApplyPaymentOutcome = 'paid' | 'already-paid' | 'canceled' | 'amount-mismatch' | 'no-order' | 'pending'
+
+type TransactionResult =
+  | { outcome: 'paid'; orderId: string; userId: string }
+  | { outcome: Exclude<ApplyPaymentOutcome, 'paid'> }
+
 /**
- * The single state machine both the webhook and the return-page reconciliation call.
+ * The single state machine the webhook and the payment reconciliation job call.
  * Runs in a transaction, re-reads the order, and is a no-op if the order is already
  * in the target state — safe to call twice with the same notification.
  */
-export async function applyPaymentResult(input: ApplyPaymentResultInput): Promise<void> {
-  const paidOrder = await prisma.$transaction(async (tx) => {
+export async function applyPaymentResult(input: ApplyPaymentResultInput): Promise<ApplyPaymentOutcome> {
+  const result = await prisma.$transaction(async (tx): Promise<TransactionResult> => {
     const order = await findOrder(tx, input)
     if (!order) {
       if (input.status === 'succeeded') {
@@ -40,20 +47,21 @@ export async function applyPaymentResult(input: ApplyPaymentResultInput): Promis
           amountKopecks: input.amountKopecks,
         })
       }
-      return null
+      return { outcome: 'no-order' }
     }
 
-    if (input.status === 'pending') return null
+    if (input.status === 'pending') return { outcome: 'pending' }
     if (input.status === 'canceled') {
       await handleCanceled(tx, order)
-      return null
+      return { outcome: 'canceled' }
     }
     return handleSucceeded(tx, order, input.amountKopecks, input.paymentId)
   })
 
-  if (paidOrder) {
-    await sendOrderPaidMail(paidOrder.orderId, paidOrder.userId)
+  if (result.outcome === 'paid') {
+    await sendOrderPaidMail(result.orderId, result.userId)
   }
+  return result.outcome
 }
 
 // Runs after the transaction has committed — the DB lock is already released,
@@ -126,12 +134,12 @@ async function handleSucceeded(
   order: OrderRecord,
   amountKopecks: number,
   paymentId: string
-): Promise<{ orderId: string; userId: string } | null> {
+): Promise<TransactionResult> {
   // Pessimistic lock — concurrent webhook deliveries queue here; the second one
   // reads the PAID status committed by the first and exits without re-issuing tickets.
   await tx.$executeRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`
   const fresh = await tx.order.findUnique({ where: { id: order.id }, select: { status: true } })
-  if (!fresh || fresh.status === 'PAID') return null // idempotent — already settled
+  if (!fresh || fresh.status === 'PAID') return { outcome: 'already-paid' } // idempotent — already settled
 
   if (amountKopecks !== order.totalKopecks) {
     await tx.order.update({
@@ -148,7 +156,7 @@ async function handleSucceeded(
       expectedKopecks: order.totalKopecks,
       receivedKopecks: amountKopecks,
     })
-    return null
+    return { outcome: 'amount-mismatch' }
   }
 
   // Honour a successful payment even if our own hold expired — the customer's
@@ -172,5 +180,5 @@ async function handleSucceeded(
     await tx.ticket.createMany({ data: ticketsData })
   }
 
-  return { orderId: order.id, userId: order.userId }
+  return { outcome: 'paid', orderId: order.id, userId: order.userId }
 }

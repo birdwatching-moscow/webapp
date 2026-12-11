@@ -7,6 +7,7 @@ export type YooKassaNotificationEvent = 'payment.succeeded' | 'payment.canceled'
 export interface YooKassaPaymentResponse {
   id: string
   status: YooKassaPaymentStatus
+  amount?: { value: string; currency: string }
   confirmation?: {
     confirmation_url?: string
     confirmation_token?: string
@@ -38,6 +39,8 @@ export interface PaymentInput {
 export interface PaymentResult {
   id: string
   status: YooKassaPaymentStatus
+  /** Provider amount; undefined when ЮKassa sent none (or the stub). */
+  amountKopecks?: number
   confirmationToken?: string
   confirmationUrl?: string
 }
