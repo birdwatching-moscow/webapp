@@ -5,6 +5,8 @@ const { sendMailMock, prismaMock, tx } = vi.hoisted(() => {
     order: { findUnique: vi.fn(), update: vi.fn() },
     ticket: { createMany: vi.fn() },
     orderItem: { findMany: vi.fn() },
+    // Oversell check (spec oversell-detection O-1): no walk row → never oversold.
+    walk: { findMany: vi.fn().mockResolvedValue([]) },
     $executeRaw: vi.fn(),
   }
   return {

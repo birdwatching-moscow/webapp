@@ -13,6 +13,9 @@ const { sendMailMock, prismaMock } = vi.hoisted(() => {
     orderItem: {
       findMany: vi.fn(),
     },
+    walk: {
+      findMany: vi.fn(),
+    },
     $executeRaw: vi.fn(),
   }
   return {
@@ -70,6 +73,8 @@ beforeEach(() => {
   tx.ticket.count.mockResolvedValue(0)
   tx.orderItem.findMany.mockResolvedValue(baseItems)
   tx.$executeRaw.mockResolvedValue(undefined)
+  // Oversell check (spec oversell-detection O-1): no walk row → never oversold.
+  ;(tx as unknown as { walk: { findMany: ReturnType<typeof vi.fn> } }).walk.findMany.mockResolvedValue([])
   sendMailMock.mockResolvedValue(undefined)
   prismaMock.user.findUnique.mockResolvedValue({ email: 'buyer@example.com' })
   prismaMock.orderItem.findMany.mockResolvedValue([{
