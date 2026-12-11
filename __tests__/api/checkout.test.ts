@@ -238,7 +238,7 @@ describe('POST /api/checkout — provider failure', () => {
     expect(res.status).toBe(HTTP_STATUS_BAD_GATEWAY)
   })
 
-  it('order stays PENDING with null yooKassaPaymentId on provider failure', async () => {
+  it('order is never marked AWAITING_PAYMENT on provider failure', async () => {
     createPaymentMock.mockRejectedValue(new Error('Timeout'))
     await POST(makeRequest())
     const awaitingCall = (txMock.order.update.mock.calls as Array<[{ data: { status?: string } }]>).find(
