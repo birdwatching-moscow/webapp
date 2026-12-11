@@ -60,6 +60,8 @@ export async function saveAlertRecipients(
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === UNIQUE_CONSTRAINT_FAILED) {
       return { ok: false, error: CONCURRENT_EDIT }
     }
+    // Unexpected (e.g. DB down, missing migration): the admin only sees a generic message, so the cause goes to the logs.
+    log.error('saving alert recipients failed', { actorId, err })
     return { ok: false, error: GENERIC_ERROR }
   }
 
