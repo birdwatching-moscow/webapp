@@ -32,6 +32,7 @@ const EXPECTED_ALERTS = [
   'ЮKassa IP not allowlisted',
   'Email sending failed',
   'Payment reconciled',
+  'Browser errors spike',
 ]
 
 const allAlerts = () => ALERT_GROUPS.flatMap(g => g.alerts)
