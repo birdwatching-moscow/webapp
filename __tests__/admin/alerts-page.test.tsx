@@ -4,6 +4,10 @@ import { ROUTES } from '@/utils/routes'
 import { ALERT_GROUPS } from '@/lib/admin/alertsContent'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin/walks' }))
+// The page is now an async server component reading the viewer and the recipient list.
+vi.mock('@/lib/auth', () => ({ auth: vi.fn().mockResolvedValue({ user: { id: 'me', role: 'ADMIN' } }) }))
+vi.mock('@/lib/prisma', () => ({ prisma: { alertRecipient: { findMany: vi.fn().mockResolvedValue([]) } } }))
+vi.mock('@/app/admin/alerts/_actions', () => ({ saveAlertRecipients: vi.fn() }))
 
 import { AdminNav } from '@/components/admin/AdminNav'
 import AdminAlertsPage from '@/app/admin/alerts/page'
@@ -57,16 +61,16 @@ describe('alerts content', () => {
 })
 
 describe('/admin/alerts page', () => {
-  it('has one h1 «Алерты» and never skips a heading level', () => {
-    const { container } = render(<AdminAlertsPage />)
+  it('has one h1 «Алерты» and never skips a heading level', async () => {
+    const { container } = render(await AdminAlertsPage())
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(ALERTS_LABEL)
     const levels = [...container.querySelectorAll('h1, h2, h3, h4')].map(h => Number(h.tagName[1]))
     expect(levels.filter(l => l === 1)).toHaveLength(1)
     for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeLessThanOrEqual(levels[i - 1] + 1)
   })
 
-  it('shows every group and every alert with its description and action', () => {
-    render(<AdminAlertsPage />)
+  it('shows every group and every alert with its description and action', async () => {
+    render(await AdminAlertsPage())
     for (const group of ALERT_GROUPS) {
       expect(screen.getByRole('heading', { level: 2, name: group.title })).toBeInTheDocument()
     }
@@ -77,8 +81,8 @@ describe('/admin/alerts page', () => {
     }
   })
 
-  it('explains who sends the emails and to acknowledge them', () => {
-    render(<AdminAlertsPage />)
+  it('explains who sends the emails and to acknowledge them', async () => {
+    render(await AdminAlertsPage())
     expect(screen.getByText(/alerts@alerts\.betterstack\.com/)).toBeInTheDocument()
     expect(screen.getAllByText(/Acknowledge/).length).toBeGreaterThan(0)
   })
