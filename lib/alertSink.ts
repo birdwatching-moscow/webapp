@@ -1,6 +1,6 @@
 import { type LogSink } from '@/lib/logger'
 import { sendMail } from '@/lib/mail'
-import { ADMIN_EMAIL } from '@/lib/constants'
+import { getAlertRecipients } from '@/lib/alertRecipients'
 
 const COOLDOWN_MS = 5 * 60 * 1000
 const lastSent = new Map<string, number>()
@@ -8,8 +8,8 @@ const lastSent = new Map<string, number>()
 export const alertSink: LogSink = (record, _line) => {
   if (record.level !== 'error') return
 
-  const raw = process.env.ALERT_EMAIL || ADMIN_EMAIL
-  const alertTo = raw.split(',').map(s => s.trim()).filter(Boolean)
+  // Cached admin list → ALERT_EMAIL → ADMIN_EMAIL; synchronous, never waits for the DB.
+  const alertTo = getAlertRecipients()
   if (alertTo.length === 0) return
 
   const key = `${record.scope}:${record.msg.slice(0, 60)}`

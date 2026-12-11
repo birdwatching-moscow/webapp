@@ -101,7 +101,7 @@ Responses:
 
 | Failure | How you learn about it |
 |---|---|
-| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
+| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to the alert recipients (/admin/alerts, fallback `ALERT_EMAIL`; `lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
 | Wrong secret (401) | Warning in the logs (BetterStack if `LOGTAIL_TOKEN` is set) — no email. Caught by the heartbeat. |
 | App down / 502 / connection refused, cron not running, server rebooted, crontab line removed | Only the heartbeat — the app is never reached, so it cannot report anything. |
 
@@ -222,8 +222,11 @@ LOGTAIL_TOKEN=<source token>
 LOGTAIL_INGESTING_HOST=<source ingesting host, e.g. s1234567.us-west-2a.betterstackdata.com>
 APP_ENV=staging            # or production — labels every record; without it staging is labelled "production"
 ```
-Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}
-" -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`. The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`.
+
+**The app's own error emails.** Every **error-level** log is emailed by the app itself (`lib/alertSink.ts`, max one per message per 5 min) to the **alert recipients**. A SUPERADMIN edits the list on **/admin/alerts** («Кому приходят письма об ошибках»; stored in the `AlertRecipient` table; every change is emailed to the old and new recipients). While that list is empty, `ALERT_EMAIL` from `.env.production` is used, then `ADMIN_EMAIL`. The app caches the list in memory and re-reads it every 60 s, so alerts still go out when the DB is down (to the last known list, else `ALERT_EMAIL`). Everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+
+Admins see a short, non-technical description of every alert at **/admin/alerts** (`lib/admin/alertsContent.ts`). When an alert is added, renamed or removed in BetterStack, update that file too; `__tests__/admin/alerts-page.test.tsx` lists the expected names.
 
 Priority order: 1 → 2 → 3 before launch; 4 before real orders; 5–6 when convenient.
 
@@ -290,34 +293,23 @@ node scripts/ops/betterstack-setup.mjs             # creates, then prints the he
 ```
 Paste the printed heartbeat URLs into the crontab lines. SSL- and domain-expiry checks need a paid BetterStack plan: on the free plan the script creates the monitors without them and prints a warning. Until then, the certificate is still checked on every request (`verify_ssl`) — an **expired** certificate makes the monitor fail, just without the advance warning. Pause the `prod-*` monitors and the `walk-reminders-prod` heartbeat while production is stopped.
 
-### 4. Log alerts (Telemetry → Explore logs → search → alert)
+### 4. Log alerts (Telemetry → logs source → Logs to metrics → dashboard chart → Add alert)
 
-The app ships every log record with the fields `level`, `message`, `scope`, `environment` (from `APP_ENV`). Each environment has **its own source** (`bm-staging`, later `bm-production`), so picking the source already separates environments — no `environment` filter is needed.
+The app ships every log record with the fields `level`, `message`, `scope`, `environment` (from `APP_ENV`, e.g. `staging` / `production`). For each alert, add a Boolean metric with a `CASE … END` expression on those fields, chart it filtered to `= 1`, and add a **threshold** alert on the chart. Always filter by `environment` so staging noise doesn't page for production.
 
-**What works on the free plan (verified on staging):**
-- **Message-based alerts → Explore logs, not «Logs to metrics».** Custom metrics created in the chart builder's *Create metric* form are numeric-only, wrap the SQL expression on their own and did not collect data. Use a log-filtering exploration instead:
-  1. Telemetry → Live tail → ⋯ (top right) → **Explore logs**. Source: the environment's source.
-  2. Mode **Log filtering** (keeps `Query: count()`). In **Search**, type the message **in double quotes**, e.g. `"admin action: role changed"` → **Run query** → `N matched` must equal the number of such lines in Live tail.
-  3. Visualization **Bar**; rename the query (pencil) to the alert name; **Save** (optionally *Add to dashboard*).
-  4. **⚠ tab → Create alert.** The form pre-fills `> 2`, *every 30 minutes*, *last 30 minutes* — change them to the table values below: Threshold · any series · *is higher than* N · *create a single incident*; **Run this alert: every minute**; **on data from**: the table window; **Confirmation period: Immediately**; **If data is missing: Don't start an incident** (no matching logs = no data — must not alert); E-mail ✓; **Incident name**: the alert name (shown as the email subject).
-  5. Test by triggering the event on staging **after** the alert is saved; within 1–2 min an incident opens and the email arrives (`alerts@alerts.betterstack.com`).
-- **Level-based alerts → dashboard chart.** `level` is extracted automatically (Metrics → Schema). Metrics → *Create dashboard* → **Blank dashboard** (not *Create with AI* — paid) → add chart (Drag & drop): Y `sum(logs_count)`, Where `level = error` → alert on the chart the same way.
-- Avoid *AI SRE* and *Create with AI* — they lead to the paid plan.
-
-| Alert (incident name) | How | Search / filter | Alert when value > | on data from |
-|---|---|---|---|---|
-| Error spike (staging) | dashboard chart | `level = error` | `10` | last 5 minutes |
-| Admin role changed (staging) | exploration | `"admin action: role changed"` | `0` | last 5 minutes |
-| User blocked/deleted (staging) | exploration | `"admin action: user"` (blocked, unblocked, deleted) | `0` | last 5 minutes |
-| Admin password guessing (staging) | exploration | `"admin sign-in: wrong password"` | `4` (≥ 5) | last 15 minutes |
-| Rate-limit burst (staging) | exploration | `"rate limited"` | `50` | last 10 minutes |
-| Email-code anomaly (staging) | exploration | `"email-code anomaly detected"` | `0` | last 10 minutes |
-| Cron endpoint probing (staging) | exploration | `"unauthorized walk reminders call"` | `1` (≥ 2) | last 60 minutes |
-| ЮKassa IP not allowlisted (staging) | exploration | `"webhook from non-allowlisted IP"` | `2` (≥ 3) | last 60 minutes — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
-
-Payment and webhook **errors** — `payment amount mismatch …`, `payment … succeeded but matches no order …`, `webhook notification failed validation`, `webhook processing failed …` — need no separate BetterStack alert: they are error-level, so the app already emails each one to `ALERT_EMAIL`, and they count towards *Error spike*.
-
-When production goes live, repeat the same alerts on the `bm-production` source with `(production)` in the incident names.
+| Alert | Condition | Threshold |
+|---|---|---|
+| Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
+| Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
+| Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
+| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
+| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
+| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
+| Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram) |
+| Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
+| User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
+| Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
 
 Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
 - `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
