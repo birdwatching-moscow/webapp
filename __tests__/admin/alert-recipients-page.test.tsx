@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 
 const { authMock, findManyMock, saveMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
@@ -17,6 +17,8 @@ import { AlertRecipientsForm } from '@/app/admin/alerts/AlertRecipientsForm'
 
 const HEADING = 'Кому приходят письма об ошибках'
 const ADD_LABEL = 'Добавить адрес'
+/** Success messages hide after ~4 s. */
+const STATUS_HIDE_MS_EXPECTED = 4000
 const ADMIN_NOTE = 'Изменять список может только суперадминистратор.'
 const BETTERSTACK_NOTE = 'Уведомления BetterStack (мониторинг доступности и логов) приходят участникам команды в BetterStack и настраиваются там.'
 
@@ -105,12 +107,21 @@ describe('AlertRecipientsForm — adding (SC32)', () => {
     expect(sentList()).toEqual(['a@x.ru', 'c@x.ru'])
   })
 
-  it('an invalid address shows a friendly message and is not sent', () => {
+  it('an invalid address shows the same message as the login form, marks the field invalid, and is not sent', () => {
     render(<AlertRecipientsForm recipients={['a@x.ru']} />)
     type('not an email')
     clickAdd()
-    expect(screen.getByText('Похоже, в адресе ошибка — проверьте, что он выглядит как name@example.ru')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Введите почту в формате name@example.ru')
+    expect(screen.getByLabelText(ADD_LABEL)).toHaveAttribute('aria-invalid', 'true')
     expect(saveMock).not.toHaveBeenCalled()
+  })
+
+  it('the error disappears as soon as the address is edited', () => {
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    type('not an email')
+    clickAdd()
+    type('not an email@')
+    expect(screen.queryByText('Введите почту в формате name@example.ru')).toBeNull()
   })
 
   it('a duplicate (any case) shows «Этот адрес уже в списке» and is not sent', () => {
@@ -121,9 +132,11 @@ describe('AlertRecipientsForm — adding (SC32)', () => {
     expect(saveMock).not.toHaveBeenCalled()
   })
 
-  it('«Добавить» is disabled while the field is empty', () => {
+  it('an empty field shows «Введите почту, чтобы продолжить» (as on the login page) and is not sent', () => {
     render(<AlertRecipientsForm recipients={['a@x.ru']} />)
-    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled()
+    clickAdd()
+    expect(screen.getByRole('alert')).toHaveTextContent('Введите почту, чтобы продолжить')
+    expect(saveMock).not.toHaveBeenCalled()
   })
 
   it('at 10 addresses «Добавить» is disabled with a hint', () => {
@@ -139,6 +152,34 @@ describe('AlertRecipientsForm — adding (SC32)', () => {
     type('c@x.ru')
     clickAdd()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Нет доступа'))
+  })
+})
+
+describe('AlertRecipientsForm — success message hides by itself (SC32)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('«Адрес удалён» disappears after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<AlertRecipientsForm recipients={['a@x.ru', 'b@x.ru']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить a@x.ru' }))
+    fireEvent.click(within(screen.getByText('Удалить этот адрес?').closest('li')!).getByRole('button', { name: 'Да' }))
+    expect(await screen.findByText('Адрес удалён')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(STATUS_HIDE_MS_EXPECTED) })
+    expect(screen.queryByText('Адрес удалён')).toBeNull()
+  })
+
+  it('«Адрес добавлен» disappears after a few seconds, but not immediately', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<AlertRecipientsForm recipients={['a@x.ru']} />)
+    fireEvent.change(screen.getByLabelText(ADD_LABEL), { target: { value: 'c@x.ru' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить' }))
+    expect(await screen.findByText('Адрес добавлен')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(screen.getByText('Адрес добавлен')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(STATUS_HIDE_MS_EXPECTED) })
+    expect(screen.queryByText('Адрес добавлен')).toBeNull()
   })
 })
 
