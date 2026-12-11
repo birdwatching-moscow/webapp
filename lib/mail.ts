@@ -5,6 +5,8 @@ import {
 } from '@/lib/constants'
 import { escapeHtml, ticketInfoToHtml, ticketInfoToText } from '@/lib/ticketInfoEmail'
 import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/lib/moscowTime'
+import { createLogger, composeSinks, defaultSink, type Logger, type LogContext } from '@/lib/logger'
+import { createLogtailSink } from '@/lib/logtailSink'
 
 export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed'
 
@@ -385,12 +387,51 @@ type MailArgs = {
   data: Record<string, string>
 }
 
+// ── Failure logging ────────────────────────────────────────────────────────
+
+const MAIL_LOG_SCOPE = 'mail'
+const EMAIL_ADDRESS = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+/g
+const REDACTED_EMAIL = '[email]'
+
+let mailLogger: Logger | null = null
+let notConfiguredLogged = false
+
+/**
+ * Console + BetterStack only. Never the alert sink: an alert email about failing email
+ * would loop (alert → sendMail → fail → alert) and could not arrive anyway.
+ * Created on first use so LOGTAIL_* env is read at runtime, not at import.
+ */
+function getMailLogger(): Logger {
+  if (!mailLogger) {
+    const logtail = createLogtailSink()
+    mailLogger = createLogger(MAIL_LOG_SCOPE, { sink: logtail ? composeSinks(defaultSink, logtail) : defaultSink })
+  }
+  return mailLogger
+}
+
+/** Provider error details without the recipient: SES messages can quote the address. */
+function describeSendError(err: unknown): LogContext {
+  if (!(err instanceof Error)) return { errorName: typeof err, errorMessage: String(err).replace(EMAIL_ADDRESS, REDACTED_EMAIL) }
+  const statusCode = (err as Error & { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode
+  return {
+    errorName: err.name,
+    errorMessage: err.message.replace(EMAIL_ADDRESS, REDACTED_EMAIL),
+    ...(typeof statusCode === 'number' && { statusCode }),
+  }
+}
+
 /**
  * Sends a mail and reports whether the provider accepted it.
  * Never throws: returns false on provider error or when mail is not configured.
  */
 export async function deliverMail(args: MailArgs): Promise<boolean> {
-  if (!process.env.POSTBOX_KEY_ID) return false
+  if (!process.env.POSTBOX_KEY_ID) {
+    if (!notConfiguredLogged) {
+      notConfiguredLogged = true
+      getMailLogger().warn('mail not configured', { kind: args.kind })
+    }
+    return false
+  }
 
   const fromAddress = process.env.POSTBOX_FROM_ADDRESS || POSTBOX_DEFAULT_FROM_ADDRESS
   const fromName = process.env.POSTBOX_FROM_NAME || POSTBOX_DEFAULT_FROM_NAME
@@ -413,7 +454,7 @@ export async function deliverMail(args: MailArgs): Promise<boolean> {
     }))
     return true
   } catch (err) {
-    console.error('[mail] send failed:', err)
+    getMailLogger().error('mail send failed', { kind: args.kind, ...describeSendError(err) })
     return false
   }
 }
