@@ -29,6 +29,7 @@ const EXPECTED_ALERTS = [
   'Email-code anomaly',
   'Cron endpoint probing',
   'ЮKassa IP not allowlisted',
+  'Email sending failed',
 ]
 
 const allAlerts = () => ALERT_GROUPS.flatMap(g => g.alerts)
