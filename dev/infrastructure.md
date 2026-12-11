@@ -310,6 +310,7 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
 | Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
+| Email sending failed (login codes, tickets not delivered) | `message = 'mail send failed'` (Explore logs → quoted search `"mail send failed"` → Create alert) | > 0 in 10 min; context: `kind`, `errorName`, `statusCode`, `errorMessage` (addresses redacted). By design **no alert email** — the `mail` logger skips `alertSink`, so this BetterStack alert is the only channel |
 
 Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
 - `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
