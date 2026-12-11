@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { env } from '@/lib/env'
 import { HTTP_STATUS_TOO_MANY_REQUESTS, HTTP_STATUS_INTERNAL_SERVER_ERROR } from '@/lib/constants'
-import { kopecksToString } from '@/lib/payments/money'
+import { kopecksToString, rublesStringToKopecks } from '@/lib/payments/money'
 import type { PaymentInput, PaymentResult, YooKassaClient, YooKassaPaymentResponse } from './types'
 
 const YOOKASSA_TIMEOUT_MS = 10_000
@@ -57,6 +57,7 @@ function toPaymentResult(data: YooKassaPaymentResponse): PaymentResult {
   return {
     id: data.id,
     status: data.status,
+    amountKopecks: data.amount ? rublesStringToKopecks(data.amount.value) : undefined,
     confirmationUrl: data.confirmation?.confirmation_url,
     confirmationToken: data.confirmation?.confirmation_token,
   }

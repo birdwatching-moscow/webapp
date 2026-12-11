@@ -30,6 +30,8 @@ export const RATE_LIMITS = {
   resetPassword:        { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/checkout — keyed by user id */
   checkout:             { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  /** POST /api/client-errors — public browser error reports */
+  clientError:          { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
 } as const
 
 export type RateLimitScope = keyof typeof RATE_LIMITS

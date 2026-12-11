@@ -18,6 +18,7 @@ const ALERTS_LABEL = 'Алерты'
 const EXPECTED_ALERTS = [
   'prod-site / prod-walks / staging-site',
   'walk-reminders-staging / walk-reminders-prod',
+  'payment-reconcile-staging / payment-reconcile-prod',
   'server-disk',
   'server-pm2',
   'db-backup-prod',
@@ -30,6 +31,8 @@ const EXPECTED_ALERTS = [
   'Cron endpoint probing',
   'ЮKassa IP not allowlisted',
   'Email sending failed',
+  'Payment reconciled',
+  'Browser errors spike',
 ]
 
 const allAlerts = () => ALERT_GROUPS.flatMap(g => g.alerts)
