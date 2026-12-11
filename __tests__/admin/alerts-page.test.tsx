@@ -33,6 +33,7 @@ const EXPECTED_ALERTS = [
   'Email sending failed',
   'Payment reconciled',
   'Browser errors spike',
+  'Walk oversold',
 ]
 
 const allAlerts = () => ALERT_GROUPS.flatMap(g => g.alerts)

@@ -6,8 +6,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const { sendMailMock, prismaMock, tx } = vi.hoisted(() => {
   const txMock = {
     order: { findUnique: vi.fn(), update: vi.fn() },
-    ticket: { createMany: vi.fn() },
+    ticket: { createMany: vi.fn(), count: vi.fn() },
     orderItem: { findMany: vi.fn() },
+    walk: { findMany: vi.fn() },
     $executeRaw: vi.fn(),
   }
   return {
@@ -47,6 +48,9 @@ beforeEach(() => {
   tx.ticket.createMany.mockResolvedValue({ count: 2 })
   tx.orderItem.findMany.mockResolvedValue([{ walkId: 'walk-1', quantity: 2, hasBinoculars: null }])
   tx.$executeRaw.mockResolvedValue(undefined)
+  // Oversell check (spec oversell-detection O-1): no walk row → never oversold.
+  tx.walk.findMany.mockResolvedValue([])
+  tx.ticket.count.mockResolvedValue(0)
   sendMailMock.mockResolvedValue(undefined)
   prismaMock.user.findUnique.mockResolvedValue({ email: 'buyer@example.com' })
   prismaMock.orderItem.findMany.mockResolvedValue([])
