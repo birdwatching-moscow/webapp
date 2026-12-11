@@ -45,7 +45,6 @@ beforeEach(() => {
 afterEach(() => {
   if (ORIGINAL_RUNTIME === undefined) delete process.env.NEXT_RUNTIME
   else process.env.NEXT_RUNTIME = ORIGINAL_RUNTIME
-  vi.doUnmock('@/lib/appLogger')
 })
 
 describe('onRequestError — contract (SC-1)', () => {
@@ -171,7 +170,12 @@ describe('onRequestError — never throws (SC-8)', () => {
   it('resolves when importing the logger fails', async () => {
     vi.resetModules()
     vi.doMock('@/lib/appLogger', () => { throw new Error('import failed') })
-    const fresh = await import('@/instrumentation')
-    await expect(fresh.onRequestError(new Error('boom'), request(), context())).resolves.toBeUndefined()
+    try {
+      const fresh = await import('@/instrumentation')
+      await expect(fresh.onRequestError(new Error('boom'), request(), context())).resolves.toBeUndefined()
+    } finally {
+      // Restore the file-level mock (vi.doUnmock would drop it for later tests).
+      vi.doMock('@/lib/appLogger', () => ({ createAppLogger: createAppLoggerMock }))
+    }
   })
 })
