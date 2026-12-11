@@ -87,10 +87,80 @@
   color: var(--color-muted-foreground);
 }
 
+/* ─── Alert recipients ────────────────────────────────────────────────────── */
+
+.recipientList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-size-md);
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+.source {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+}
+
+.note {
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+}
+
+.recipientsForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+  color: var(--color-foreground);
+  background: var(--color-background);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-lg);
+  resize: vertical;
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: 2px;
+}
+
+.formError {
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}
+
+.formSuccess {
+  font-size: var(--font-size-sm);
+  color: var(--color-foreground);
+}
+
 /* ─── Wide screens ────────────────────────────────────────────────────────── */
 
 @media (min-width: 1248px) {
   .title {
     font-size: var(--font-size-3xl);
+  }
+
+  .saveButton {
+    max-width: 240px;
   }
 }

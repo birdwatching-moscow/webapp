@@ -87,53 +87,53 @@ The page reads the list fresh from the DB (`select: { email }`), not from the ca
 ## Success criteria
 
 Resolution and cache (`__tests__/lib/alertRecipients.test.ts`, fake loader and fake clock)
-- [ ] SC1: Never loaded -> `getRecipients()` returns the fallback immediately (synchronously) and calls `load` exactly once.
-- [ ] SC2: After the loader resolves `['a@x.ru']`, `getRecipients()` returns `['a@x.ru']` regardless of `ALERT_EMAIL`.
-- [ ] SC3: Loader resolves `[]` -> returns `ALERT_EMAIL` list; with `ALERT_EMAIL` unset -> `[ADMIN_EMAIL]`; with `ALERT_EMAIL=" a@x.ru , ,b@x.ru"` -> `['a@x.ru','b@x.ru']`.
-- [ ] SC4: Within `ttlMs` no second load; at `now >= lastAttempt + ttlMs` exactly one background refresh starts, and `getRecipients()` still returns the old value synchronously.
-- [ ] SC5: Loader rejects (and, separately, throws synchronously) -> `getRecipients()` does not throw, the previously cached list is retained, no `error`-level log is emitted; the next attempt happens only after `ttlMs`.
-- [ ] SC6: Two `getRecipients()` calls while a load is pending -> `load` called once.
-- [ ] SC7: `setRecipients(['n@x.ru'])` -> immediately returned; a slower in-flight load that resolves afterwards with older data does not overwrite it.
+- [x] SC1: Never loaded -> `getRecipients()` returns the fallback immediately (synchronously) and calls `load` exactly once.
+- [x] SC2: After the loader resolves `['a@x.ru']`, `getRecipients()` returns `['a@x.ru']` regardless of `ALERT_EMAIL`.
+- [x] SC3: Loader resolves `[]` -> returns `ALERT_EMAIL` list; with `ALERT_EMAIL` unset -> `[ADMIN_EMAIL]`; with `ALERT_EMAIL=" a@x.ru , ,b@x.ru"` -> `['a@x.ru','b@x.ru']`.
+- [x] SC4: Within `ttlMs` no second load; at `now >= lastAttempt + ttlMs` exactly one background refresh starts, and `getRecipients()` still returns the old value synchronously.
+- [x] SC5: Loader rejects (and, separately, throws synchronously) -> `getRecipients()` does not throw, the previously cached list is retained, no `error`-level log is emitted; the next attempt happens only after `ttlMs`.
+- [x] SC6: Two `getRecipients()` calls while a load is pending -> `load` called once.
+- [x] SC7: `setRecipients(['n@x.ru'])` -> immediately returned; a slower in-flight load that resolves afterwards with older data does not overwrite it.
 
 Alert sink (`__tests__/lib/alertSink.test.ts`, extended)
-- [ ] SC8: An `error` record sends `error-alert` to the effective list from the cache (single address -> string, several -> array, as today).
-- [ ] SC9: Non-error records send nothing; cooldown per `scope:msg[0..60]` (5 min) unchanged.
-- [ ] SC10: With the loader rejecting (DB down) the sink still sends to the fallback and returns synchronously (returns `undefined`, not a promise).
+- [x] SC8: An `error` record sends `error-alert` to the effective list from the cache (single address -> string, several -> array, as today).
+- [x] SC9: Non-error records send nothing; cooldown per `scope:msg[0..60]` (5 min) unchanged.
+- [x] SC10: With the loader rejecting (DB down) the sink still sends to the fallback and returns synchronously (returns `undefined`, not a promise).
 
 Validation (`__tests__/lib/recipientsSchema.test.ts`)
-- [ ] SC11: `" A@X.ru \nb@x.ru,\nA@x.ru"` -> `['a@x.ru','b@x.ru']` (trimmed, lower-cased, deduplicated, split on newline/comma/semicolon).
-- [ ] SC12: Empty or whitespace-only input -> «Нужен хотя бы один адрес».
-- [ ] SC13: 11 distinct valid addresses -> «Не больше 10 адресов»; exactly 10 passes.
-- [ ] SC14: `not-an-email` -> «Некорректный адрес: not-an-email»; an address over 254 chars is rejected.
+- [x] SC11: `" A@X.ru \nb@x.ru,\nA@x.ru"` -> `['a@x.ru','b@x.ru']` (trimmed, lower-cased, deduplicated, split on newline/comma/semicolon).
+- [x] SC12: Empty or whitespace-only input -> «Нужен хотя бы один адрес».
+- [x] SC13: 11 distinct valid addresses -> «Не больше 10 адресов»; exactly 10 passes.
+- [x] SC14: `not-an-email` -> «Некорректный адрес: not-an-email»; an address over 254 chars is rejected.
 
 Server action (`__tests__/admin/alerts-actions.test.ts`, mocked `auth`, `prisma`, `sendMail`, logger)
-- [ ] SC15: ADMIN, USER and no session -> `{ ok: false }`, no Prisma call, no `sendMail`, no audit log.
-- [ ] SC16: SUPERADMIN, valid new list -> rows replaced inside one `$transaction` with `createdById = actorId`; returns `{ ok: true, changed: true }`.
-- [ ] SC17: Invalid input (SC12–SC14 cases) -> `{ ok: false, error }` with the exact Russian message; no transaction, mail or log.
-- [ ] SC18: After a change, `sendMail` is called once with `kind: 'alert-recipients-changed'` and `to` = union of old effective and new addresses (deduplicated); an address present only in the old list is included.
-- [ ] SC19: When the DB list was empty, the old effective list (from `ALERT_EMAIL`, or `ADMIN_EMAIL` if unset) is included in `to` and in the old-list body data.
-- [ ] SC20: Email data contains the actor's `name` (from `User.name`), not the id; a name containing `<script>` is escaped in the rendered HTML.
-- [ ] SC21: Audit log: exactly one `log.warn('admin action: alert recipients changed', { actorId, oldCount, newCount })`; serialised log call arguments contain no `@`.
-- [ ] SC22: Saving a set identical to the DB list (different order or case) -> `{ ok: true, changed: false }`; no write, no mail, no log, cache unchanged.
-- [ ] SC23: After a change, `getAlertRecipients()` returns the new list immediately and `revalidatePath('/admin/alerts')` was called.
-- [ ] SC24: `sendMail` rejecting or resolving without sending -> action still returns `{ ok: true, changed: true }`, list saved.
-- [ ] SC25: Transaction throws `P2002` -> `{ ok: false, error: 'Список изменили одновременно, попробуйте ещё раз' }`, no mail, no audit log, cache unchanged. Any other DB error -> `{ ok: false, error: 'Не удалось сохранить список' }`, no mail.
-- [ ] SC26: Two sequential saves A then B -> the final DB state and cache equal B (last write wins).
+- [x] SC15: ADMIN, USER and no session -> `{ ok: false }`, no Prisma call, no `sendMail`, no audit log.
+- [x] SC16: SUPERADMIN, valid new list -> rows replaced inside one `$transaction` with `createdById = actorId`; returns `{ ok: true, changed: true }`.
+- [x] SC17: Invalid input (SC12–SC14 cases) -> `{ ok: false, error }` with the exact Russian message; no transaction, mail or log.
+- [x] SC18: After a change, `sendMail` is called once with `kind: 'alert-recipients-changed'` and `to` = union of old effective and new addresses (deduplicated); an address present only in the old list is included.
+- [x] SC19: When the DB list was empty, the old effective list (from `ALERT_EMAIL`, or `ADMIN_EMAIL` if unset) is included in `to` and in the old-list body data.
+- [x] SC20: Email data contains the actor's `name` (from `User.name`), not the id; a name containing `<script>` is escaped in the rendered HTML.
+- [x] SC21: Audit log: exactly one `log.warn('admin action: alert recipients changed', { actorId, oldCount, newCount })`; serialised log call arguments contain no `@`.
+- [x] SC22: Saving a set identical to the DB list (different order or case) -> `{ ok: true, changed: false }`; no write, no mail, no log, cache unchanged.
+- [x] SC23: After a change, `getAlertRecipients()` returns the new list immediately and `revalidatePath('/admin/alerts')` was called.
+- [x] SC24: `sendMail` rejecting or resolving without sending -> action still returns `{ ok: true, changed: true }`, list saved.
+- [x] SC25: Transaction throws `P2002` -> `{ ok: false, error: 'Список изменили одновременно, попробуйте ещё раз' }`, no mail, no audit log, cache unchanged. Any other DB error -> `{ ok: false, error: 'Не удалось сохранить список' }`, no mail.
+- [x] SC26: Two sequential saves A then B -> the final DB state and cache equal B (last write wins).
 
 Mail template (`__tests__/lib/mail.test.ts`, extended)
-- [ ] SC27: `alert-recipients-changed` renders subject «Получатели алертов изменены», both lists, actor name and a Moscow-time timestamp in HTML and text; all interpolated values escaped.
+- [x] SC27: `alert-recipients-changed` renders subject «Получатели алертов изменены», both lists, actor name and a Moscow-time timestamp in HTML and text; all interpolated values escaped.
 
 Page (`__tests__/admin/alerts-page.test.tsx`)
-- [ ] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», labelled textarea prefilled with the list, «Сохранить» button.
-- [ ] SC29: ADMIN: the list and the note «Изменять список может только суперадминистратор.» are shown; no textarea, no «Сохранить».
-- [ ] SC30: Source label is «Список задан в админке» when the DB list is non-empty and «Список по умолчанию на сервере» when empty; the BetterStack sentence is present for both roles.
-- [ ] SC31: Prisma read failure on the page -> page renders with the fallback list and default label, no throw.
-- [ ] SC32: Form component shows «Получатели сохранены» on `changed: true`, «Список не изменился» on `changed: false`, and the action's error text in a `role="alert"` element on failure.
+- [x] SC28: SUPERADMIN: heading «Кому приходят письма об ошибках», labelled textarea prefilled with the list, «Сохранить» button.
+- [x] SC29: ADMIN: the list and the note «Изменять список может только суперадминистратор.» are shown; no textarea, no «Сохранить».
+- [x] SC30: Source label is «Список задан в админке» when the DB list is non-empty and «Список по умолчанию на сервере» when empty; the BetterStack sentence is present for both roles.
+- [x] SC31: Prisma read failure on the page -> page renders with the fallback list and default label, no throw.
+- [x] SC32: Form component shows «Получатели сохранены» on `changed: true`, «Список не изменился» on `changed: false`, and the action's error text in a `role="alert"` element on failure.
 
 Migration / docs
-- [ ] SC33: Migration SQL creates `"AlertRecipient"` with a unique index on `email` and the `createdById` FK `ON DELETE SET NULL`; `prisma validate` and `pnpm typecheck` pass.
-- [ ] SC34: `.env.example` and `dev/infrastructure.md` describe `ALERT_EMAIL` as the fallback used while the admin list is empty (file-content test or manual check).
-- [ ] SC35: `pnpm lint`, `pnpm typecheck` and `pnpm test:run` pass.
+- [x] SC33: Migration SQL creates `"AlertRecipient"` with a unique index on `email` and the `createdById` FK `ON DELETE SET NULL`; `prisma validate` and `pnpm typecheck` pass.
+- [x] SC34: `.env.example` and `dev/infrastructure.md` describe `ALERT_EMAIL` as the fallback used while the admin list is empty (file-content test or manual check).
+- [x] SC35: `pnpm lint`, `pnpm typecheck` and `pnpm test:run` pass.
 
 ## Edge cases
 - DB down: alerts still go out to the cached list, else to the env/default fallback (SC5, SC10). The admin page degrades (SC31); saving fails with a generic error (SC25).

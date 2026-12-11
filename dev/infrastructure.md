@@ -101,7 +101,7 @@ Responses:
 
 | Failure | How you learn about it |
 |---|---|
-| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
+| Job crashed, reminder send failed, `CRON_SECRET` missing | Error alert email to the alert recipients (/admin/alerts, fallback `ALERT_EMAIL`; `lib/alertSink.ts`, max one per error per 5 min). Caveat: the alert also goes through Postbox, so a Postbox outage hides it. **Also** caught by the heartbeat. |
 | Wrong secret (401) | Warning in the logs (BetterStack if `LOGTAIL_TOKEN` is set) — no email. Caught by the heartbeat. |
 | App down / 502 / connection refused, cron not running, server rebooted, crontab line removed | Only the heartbeat — the app is never reached, so it cannot report anything. |
 
@@ -222,8 +222,9 @@ LOGTAIL_TOKEN=<source token>
 LOGTAIL_INGESTING_HOST=<source ingesting host, e.g. s1234567.us-west-2a.betterstackdata.com>
 APP_ENV=staging            # or production — labels every record; without it staging is labelled "production"
 ```
-Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}
-" -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`. The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
+Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`.
+
+**The app's own error emails.** Every **error-level** log is emailed by the app itself (`lib/alertSink.ts`, max one per message per 5 min) to the **alert recipients**. A SUPERADMIN edits the list on **/admin/alerts** («Кому приходят письма об ошибках»; stored in the `AlertRecipient` table; every change is emailed to the old and new recipients). While that list is empty, `ALERT_EMAIL` from `.env.production` is used, then `ADMIN_EMAIL`. The app caches the list in memory and re-reads it every 60 s, so alerts still go out when the DB is down (to the last known list, else `ALERT_EMAIL`). Everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
 
 Admins see a short, non-technical description of every alert at **/admin/alerts** (`lib/admin/alertsContent.ts`). When an alert is added, renamed or removed in BetterStack, update that file too; `__tests__/admin/alerts-page.test.tsx` lists the expected names.
 
@@ -302,10 +303,10 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
 | Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
-| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
+| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
 | ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
-| Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails via `ALERT_EMAIL`) |
-| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails via `ALERT_EMAIL`; this adds a second channel, e.g. Telegram) |
+| Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram) |
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
 | Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |

@@ -6,7 +6,7 @@ import {
 import { escapeHtml, ticketInfoToHtml, ticketInfoToText } from '@/lib/ticketInfoEmail'
 import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/lib/moscowTime'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed'
 
 interface MailTemplate {
   subject: string
@@ -311,6 +311,27 @@ function contactRequestTemplate(data: Record<string, string>): MailTemplate {
   }
 }
 
+/** Sent to the old AND new alert recipients, so a list change can never go unnoticed. */
+function alertRecipientsChangedTemplate(data: Record<string, string>): MailTemplate {
+  const oldList = (data.oldList ?? '').split('\n').filter(Boolean)
+  const newList = (data.newList ?? '').split('\n').filter(Boolean)
+  const actorName = data.actorName ?? ''
+  const changedAt = new Date(data.changedAt ?? '')
+  const when = `${formatMoscowDayMonth(changedAt)}, ${formatMoscowTime(changedAt)} (МСК)`
+  const htmlList = (list: string[]) => list.map(esc).join('<br>')
+
+  return {
+    subject: 'Получатели алертов изменены',
+    html: emailHtml([
+      rowHero('Получатели алертов изменены', `Изменил: ${esc(actorName)}`),
+      rowSection('Было', htmlList(oldList)),
+      rowSection('Стало', htmlList(newList)),
+      rowNote(`${esc(when)}. Если вы не ожидали этого изменения — сообщите разработчикам.`, 32),
+    ]),
+    text: `Получатели писем об ошибках изменены.\n\nИзменил: ${actorName}\nКогда: ${when}\n\nБыло:\n${oldList.join('\n')}\n\nСтало:\n${newList.join('\n')}\n\nЕсли вы не ожидали этого изменения — сообщите разработчикам.`,
+  }
+}
+
 function errorAlertTemplate(data: Record<string, string>): MailTemplate {
   const { scope = 'unknown', msg = '', time = '', detail = '' } = data
   const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -354,6 +375,7 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'contact-request':   return contactRequestTemplate(data)
     case 'contact-confirmation': return contactConfirmationTemplate(data)
     case 'error-alert':       return errorAlertTemplate(data)
+    case 'alert-recipients-changed': return alertRecipientsChangedTemplate(data)
   }
 }
 
