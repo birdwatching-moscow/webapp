@@ -225,6 +225,8 @@ APP_ENV=staging            # or production — labels every record; without it s
 Both values are on the source's page (Telemetry → Sources → the source). The old shared host `in.logs.betterstack.com` rejects these tokens (401). Restart the app after changing them (`pm2 restart birdwatching`). If shipping fails, the app writes `[logtail] sending logs to … failed: HTTP 401` to the pm2 log (at most once per 5 min). Quick check from the server: `curl -sS -o /dev/null -w "%{http_code}
 " -X POST https://<ingesting-host> -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"message":"test"}'` → `202`. The app itself sends **error-level** logs as alert emails to `ALERT_EMAIL` (`lib/alertSink.ts`, max one per message per 5 min); everything below covers what the app cannot report on its own. Set recipients once in BetterStack (team members / email / Telegram) and use them for every monitor.
 
+Admins see a short, non-technical description of every alert at **/admin/alerts** (`lib/admin/alertsContent.ts`). When an alert is added, renamed or removed in BetterStack, update that file too; `__tests__/admin/alerts-page.test.tsx` lists the expected names.
+
 Priority order: 1 → 2 → 3 before launch; 4 before real orders; 5–6 when convenient.
 
 ### 1. Uptime monitors (Uptime → Monitors → Create monitor)

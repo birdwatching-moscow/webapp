@@ -16,6 +16,7 @@ const SECONDARY = [
   { label: 'Команда',      href: ROUTES.admin.team },
   { label: 'Пользователи', href: ROUTES.admin.users },
   { label: 'Инструкция',   href: ROUTES.admin.help },
+  { label: 'Алерты',       href: ROUTES.admin.alerts },
 ]
 
 export const AdminNav = () => {
