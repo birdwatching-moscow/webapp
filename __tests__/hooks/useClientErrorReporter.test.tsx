@@ -9,10 +9,19 @@ vi.mock('@/lib/api/reportClientError', () => ({ reportClientError: reportMock })
 import { useClientErrorReporter } from '@/hooks/useClientErrorReporter'
 import { useAuthForm } from '@/hooks/useAuthForm'
 
+// Vitest's jsdom setup reports a window ErrorEvent with no user listener as an uncaught
+// exception; a no-op listener marks the synthetic event as handled.
+const handled = () => {}
+
 const fireWindowError = (message: string) => {
-  act(() => {
-    window.dispatchEvent(new ErrorEvent('error', { message, error: new Error(message) }))
-  })
+  window.addEventListener('error', handled)
+  try {
+    act(() => {
+      window.dispatchEvent(new ErrorEvent('error', { message, error: new Error(message) }))
+    })
+  } finally {
+    window.removeEventListener('error', handled)
+  }
 }
 
 const fireRejection = (reason: unknown) => {
