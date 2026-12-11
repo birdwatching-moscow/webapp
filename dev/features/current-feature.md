@@ -2,18 +2,17 @@
 
 ## Status
 
-In progress
+Not started — waiting for the spec (Gate 1)
 
 ## Goals
 
-- Build `components/CTABand/CTABand.tsx` — reusable CTA card, mobile-first, matching Figma nodes 1697:1912 and 1697:1913 ✅
-- Desktop (≥1248px): horizontal layout — text group fills remaining space, button fixed 406px
-- Mobile (<1248px): stacked column, button full width
-- Build `app/birdid/page.tsx` (no CTABand — content TBD)
+- Every unhandled server error in any route, server action or page reaches the logs at error level (alert email + BetterStack) via `onRequestError` in `instrumentation.ts` — closes the silent failures in sign-in code check, check-email, set-initial-password, checkout order creation and the order status route
+- Email sending failures (login codes, tickets) are logged to BetterStack without going through `alertSink`, plus a BetterStack «Email sending failed» log alert, an entry on `/admin/alerts` and in `dev/infrastructure.md`
+- No secrets, addresses, codes, headers or request bodies in any log record
 
 ## Notes
 
-- Figma file: `MpZRXolbzistBaW20SYXsR`, nodes `1697:1912` and `1697:1913`
-- Server Component — no `'use client'`
-- Border: 2px solid `--color-border`, `--radius-lg` (12px), no background fill
-- Branch: `cta-band`
+- **Read first:** `dev/specs/alert-coverage-gaps/handoff.md` — verified gaps with file paths, design constraints (no alert loops, stable messages for de-duplication, privacy), process and gotchas
+- Full SDD: BA agent writes `dev/specs/alert-coverage-gaps/spec.md` → human approval → failing tests committed first → implementation
+- Out of scope here (separate specs later): browser error reporting on login/checkout, reconciliation of stuck payments
+- Branch: created by the human from `staging` after PR #153 is merged; PR into `staging`
