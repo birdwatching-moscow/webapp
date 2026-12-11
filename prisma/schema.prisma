@@ -69,6 +69,7 @@ model User {
   passwordResetTokens  PasswordResetToken[]
   roleChangesAsTarget  RoleChangeLog[]      @relation("RoleChangeTarget")
   roleChangesAsChanger RoleChangeLog[]      @relation("RoleChangeChanger")
+  alertRecipientsAdded AlertRecipient[]
 }
 
 model Walk {
@@ -362,4 +363,15 @@ model RoleChangeLog {
 
   @@index([targetUserId])
   @@index([createdAt])
+}
+
+// Recipients of the site's own error-alert emails, editable by SUPERADMIN on /admin/alerts.
+// Empty table = fall back to ALERT_EMAIL from the environment. Addresses stored trimmed + lower-cased.
+model AlertRecipient {
+  id          String   @id @default(uuid())
+  email       String   @unique @db.VarChar(254)
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  createdById String?
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 }
