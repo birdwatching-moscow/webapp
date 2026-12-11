@@ -21,13 +21,50 @@ interface OrderRecord {
   userId: string
   status: OrderStatus
   totalKopecks: number
+  expiresAt?: Date | null
+}
+
+type OversoldWalk = { walkId: string; capacity: number; paidTickets: number }
+
+const MS_PER_MINUTE = 60_000
+
+/** Whole minutes past the payment hold; 0 when the payment was on time. */
+const minutesPast = (expiresAt: Date | null | undefined): number =>
+  expiresAt ? Math.max(0, Math.floor((Date.now() - expiresAt.getTime()) / MS_PER_MINUTE)) : 0
+
+/** Walks (sorted by id) whose tickets now exceed capacity. Counts every ticket, as checkout does. */
+async function findOversoldWalks(tx: Prisma.TransactionClient, walkIds: string[]): Promise<OversoldWalk[]> {
+  if (walkIds.length === 0) return []
+  const walks = await tx.walk.findMany({ where: { id: { in: walkIds } }, select: { id: true, capacity: true } })
+  const oversold: OversoldWalk[] = []
+  for (const walk of [...walks].sort((a, b) => a.id.localeCompare(b.id))) {
+    const paidTickets = await tx.ticket.count({ where: { walkId: walk.id } })
+    if (paidTickets > walk.capacity) oversold.push({ walkId: walk.id, capacity: walk.capacity, paidTickets })
+  }
+  return oversold
+}
+
+/** One alert per order (order id inside the 60-char cooldown key); the email carries only the message. */
+function logOversold(orderId: string, oversold: OversoldWalk[], minutesLate: number): void {
+  const [first] = oversold
+  log.error(
+    `walk oversold: order ${orderId} — walk ${first.walkId} has ${first.paidTickets} tickets for capacity ${first.capacity}`,
+    {
+      orderId,
+      walkId: first.walkId,
+      capacity: first.capacity,
+      paidTickets: first.paidTickets,
+      minutesLate,
+      ...(oversold.length > 1 && { walks: oversold }),
+    },
+  )
 }
 
 /** What applyPaymentResult did — lets the reconciliation job tell "settled now" from "a webhook beat me". */
 export type ApplyPaymentOutcome = 'paid' | 'already-paid' | 'canceled' | 'amount-mismatch' | 'no-order' | 'pending'
 
 type TransactionResult =
-  | { outcome: 'paid'; orderId: string; userId: string }
+  | { outcome: 'paid'; orderId: string; userId: string; oversold: OversoldWalk[]; minutesLate: number }
   | { outcome: Exclude<ApplyPaymentOutcome, 'paid'> }
 
 /**
@@ -59,6 +96,8 @@ export async function applyPaymentResult(input: ApplyPaymentResultInput): Promis
   })
 
   if (result.outcome === 'paid') {
+    // After commit, so a rolled-back transaction never alerts; before the mail, which may fail.
+    if (result.oversold.length > 0) logOversold(result.orderId, result.oversold, result.minutesLate)
     await sendOrderPaidMail(result.orderId, result.userId)
   }
   return result.outcome
@@ -167,6 +206,14 @@ async function handleSucceeded(
   })
 
   const items = await tx.orderItem.findMany({ where: { orderId: order.id } })
+  const walkIds = [...new Set(items.map((item) => item.walkId))].sort()
+
+  // Lock the walks BEFORE inserting tickets: a Ticket insert takes a KEY SHARE lock on its Walk,
+  // so locking afterwards could deadlock two payments for the same walk. Ascending id = no cycles.
+  for (const walkId of walkIds) {
+    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${walkId} FOR UPDATE`
+  }
+
   const ticketsData = items.flatMap((item) =>
     Array.from({ length: item.quantity }, () => ({
       orderId: order.id,
@@ -180,5 +227,24 @@ async function handleSucceeded(
     await tx.ticket.createMany({ data: ticketsData })
   }
 
-  return { outcome: 'paid', orderId: order.id, userId: order.userId }
+  // Detect, don't refuse: the buyer has paid, so tickets stay; the order is flagged for a human.
+  const oversold = await findOversoldWalks(tx, walkIds)
+  if (oversold.length > 0) {
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        paymentIssue: oversold
+          .map((w) => `Oversold: walk ${w.walkId} has ${w.paidTickets} paid tickets for capacity ${w.capacity}`)
+          .join('; '),
+      },
+    })
+  }
+
+  return {
+    outcome: 'paid',
+    orderId: order.id,
+    userId: order.userId,
+    oversold,
+    minutesLate: minutesPast(order.expiresAt),
+  }
 }
