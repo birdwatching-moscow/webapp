@@ -22,7 +22,17 @@ interface OrderRecord {
   status: OrderStatus
   totalKopecks: number
   expiresAt?: Date | null
+  paymentIssue?: string | null
 }
+
+/**
+ * The data for writing a paymentIssue. A new or changed text re-opens an issue an admin had marked
+ * resolved; the same text written again (reconcile job, webhook redelivery) keeps the resolution.
+ */
+const paymentIssueData = (order: OrderRecord, paymentIssue: string) =>
+  order.paymentIssue === paymentIssue
+    ? { paymentIssue }
+    : { paymentIssue, paymentIssueResolvedAt: null, paymentIssueResolvedById: null, paymentIssueResolution: null }
 
 type OversoldWalk = { walkId: string; capacity: number; paidTickets: number }
 
@@ -183,9 +193,7 @@ async function handleSucceeded(
   if (amountKopecks !== order.totalKopecks) {
     await tx.order.update({
       where: { id: order.id },
-      data: {
-        paymentIssue: `Amount mismatch: expected ${order.totalKopecks} kopecks, received ${amountKopecks} kopecks`,
-      },
+      data: paymentIssueData(order, `Amount mismatch: expected ${order.totalKopecks} kopecks, received ${amountKopecks} kopecks`),
     })
     // The customer was charged but gets no tickets — needs a human. The order id is in the message
     // because alert emails are de-duplicated per message, and each mismatch needs its own email.
@@ -232,11 +240,12 @@ async function handleSucceeded(
   if (oversold.length > 0) {
     await tx.order.update({
       where: { id: order.id },
-      data: {
-        paymentIssue: oversold
+      data: paymentIssueData(
+        order,
+        oversold
           .map((w) => `Oversold: walk ${w.walkId} has ${w.paidTickets} paid tickets for capacity ${w.capacity}`)
           .join('; '),
-      },
+      ),
     })
   }
 

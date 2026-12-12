@@ -131,6 +131,26 @@ describe('/admin/users/[id] — purchases table', () => {
   })
 })
 
+describe('/admin/users/[id] — resolved payment issues (resolve-payment-issues SC-16)', () => {
+  it('a resolved issue shows «Проблема решена» with the comment instead of «Требует проверки»', async () => {
+    prismaMock.order.findMany.mockResolvedValue([
+      ORDERS[0],
+      { ...ORDERS[1], paymentIssueResolvedAt: new Date('2026-12-11T15:00:00Z'), paymentIssueResolution: 'Вернули разницу' },
+    ])
+    await renderPage()
+    const [, second] = screen.getAllByRole('row').slice(1)
+    expect(within(second).getByText('Проблема решена')).toBeInTheDocument()
+    expect(within(second).getByText('Вернули разницу')).toBeInTheDocument()
+    expect(within(second).queryByText('Требует проверки')).toBeNull()
+  })
+
+  it('loads the resolution fields, still without secrets', async () => {
+    await renderPage()
+    const orderSelect = prismaMock.order.findMany.mock.calls[0][0].select
+    expect(orderSelect).toMatchObject({ paymentIssueResolvedAt: true, paymentIssueResolution: true })
+  })
+})
+
 describe('/admin/users/[id] — order lookup links (admin-order-lookup SC-15)', () => {
   it('shows the payment issue as visible text, not only in a tooltip', async () => {
     await renderPage()

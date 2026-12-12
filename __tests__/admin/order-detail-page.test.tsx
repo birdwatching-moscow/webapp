@@ -9,6 +9,8 @@ const { prismaMock, notFoundMock } = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: vi.fn() }))
 vi.mock('@/hooks/useBrowserTimeZone', () => ({ useBrowserTimeZone: () => 'Europe/Moscow' }))
+// The resolve form imports this server action (resolve-payment-issues); mock-only addition.
+vi.mock('@/app/admin/orders/_actions', () => ({ resolvePaymentIssue: vi.fn() }))
 
 import AdminOrderPage from '@/app/admin/orders/[id]/page'
 import { makeSupportReference } from '@/utils/supportReference'
@@ -155,10 +157,61 @@ describe('/admin/orders/[id] — data access (SC-13)', () => {
     await renderPage()
     const { where, select } = prismaMock.order.findUnique.mock.calls[0][0]
     expect(where).toEqual({ id: UUID })
+    // Changed with human OK (resolve-payment-issues SC-14): three resolution fields added.
     expect(Object.keys(select).sort()).toEqual([
-      '_count', 'createdAt', 'expiresAt', 'id', 'orderItems', 'paidAt', 'paymentIssue', 'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
+      '_count', 'createdAt', 'expiresAt', 'id', 'orderItems', 'paidAt', 'paymentIssue',
+      'paymentIssueResolution', 'paymentIssueResolvedAt', 'paymentIssueResolvedBy',
+      'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
     ])
+    expect(select.paymentIssueResolvedBy).toEqual({ select: { name: true } })
     expect(Object.keys(select.user.select).sort()).toEqual(['deletedAt', 'email', 'id', 'name', 'role'])
     expect(JSON.stringify(select)).not.toMatch(/passwordHash|sessionVersion/)
+  })
+})
+
+describe('/admin/orders/[id] — resolving the issue (resolve-payment-issues SC-12, SC-13)', () => {
+  const ISSUE = 'Oversold: walk walk-1 has 11 paid tickets for capacity 10'
+
+  it('an open issue shows the issue and the resolve form', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, paymentIssue: ISSUE, paymentIssueResolvedAt: null, paymentIssueResolution: null, paymentIssueResolvedBy: null })
+    await renderPage()
+    expect(screen.getByText('Требует проверки')).toBeInTheDocument()
+    expect(screen.getByText(ISSUE)).toBeInTheDocument()
+    const comment = screen.getByRole('textbox', { name: 'Что сделано (комментарий)' })
+    expect(comment).toHaveAttribute('maxLength', '500')
+    expect(comment).toBeRequired()
+    expect(screen.getByRole('button', { name: 'Отметить решённым' })).toBeInTheDocument()
+  })
+
+  it('no issue → no block and no form', async () => {
+    await renderPage()
+    expect(screen.queryByRole('button', { name: 'Отметить решённым' })).toBeNull()
+    expect(screen.queryByText('Проблема решена')).toBeNull()
+  })
+
+  it('a resolved issue shows who resolved it, when and why — and no form', async () => {
+    const resolvedAt = new Date('2026-12-11T15:00:00Z')
+    prismaMock.order.findUnique.mockResolvedValue({
+      ...ORDER, paymentIssue: ISSUE,
+      paymentIssueResolvedAt: resolvedAt, paymentIssueResolution: 'Перенесли на другую дату', paymentIssueResolvedBy: { name: 'Мария' },
+    })
+    const { container } = await renderPage()
+    expect(screen.getByText('Проблема решена')).toBeInTheDocument()
+    expect(screen.getByText(ISSUE)).toBeInTheDocument()
+    expect(container.textContent).toMatch(/Решено/)
+    expect(container.textContent).toContain('Мария')
+    expect(container.textContent).toContain('Перенесли на другую дату')
+    expect(container.querySelector(`time[dateTime="${resolvedAt.toISOString()}"]`)).not.toBeNull()
+    expect(screen.queryByText('Требует проверки')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Отметить решённым' })).toBeNull()
+  })
+
+  it('says «администратор» when the resolver account is gone', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({
+      ...ORDER, paymentIssue: ISSUE,
+      paymentIssueResolvedAt: new Date('2026-12-11T15:00:00Z'), paymentIssueResolution: 'Вернули деньги', paymentIssueResolvedBy: null,
+    })
+    const { container } = await renderPage()
+    expect(container.textContent).toContain('администратор')
   })
 })

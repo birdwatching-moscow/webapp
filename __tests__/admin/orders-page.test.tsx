@@ -40,12 +40,15 @@ beforeEach(() => {
 })
 
 describe('/admin/orders — form (SC-2)', () => {
-  it('shows a labelled search box and «Найти» without querying', async () => {
+  // Changed with human OK (resolve-payment-issues O-1): the empty page now loads the open-issue list.
+  it('shows a labelled search box and «Найти»; only the open-issue list is queried', async () => {
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Заказы' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Номер заказа/ })).toHaveAttribute('name', 'q')
     expect(screen.getByRole('button', { name: 'Найти' })).toBeInTheDocument()
-    prismaUntouched()
+    expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
+    expect(prismaMock.order.findMany).toHaveBeenCalledTimes(1)
+    expect(prismaMock.order.findMany.mock.calls[0][0].where).toEqual({ paymentIssue: { not: null }, paymentIssueResolvedAt: null })
   })
 })
 
@@ -110,5 +113,51 @@ describe('/admin/orders — BW reference (SC-5, SC-6)', () => {
     const { select } = prismaMock.order.findMany.mock.calls[0][0]
     expect(Object.keys(select).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'status', 'totalKopecks', 'user'])
     expect(select.user).toEqual({ select: { email: true } })
+  })
+})
+
+describe('/admin/orders — «Требуют проверки» list (resolve-payment-issues SC-9 to SC-11)', () => {
+  const issueRow = (n: number) => ({ ...listRow(n), paymentIssue: `Oversold: walk walk-${n} has 11 paid tickets for capacity 10` })
+
+  it('lists open issues newest first, with a link, status, total, email and the issue text', async () => {
+    prismaMock.order.findMany.mockResolvedValue([issueRow(1)])
+    await renderPage()
+
+    const args = prismaMock.order.findMany.mock.calls[0][0]
+    expect(args.where).toEqual({ paymentIssue: { not: null }, paymentIssueResolvedAt: null })
+    expect(args.orderBy).toEqual({ createdAt: 'desc' })
+    expect(args.take).toBe(51)
+    expect(Object.keys(args.select).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'paymentIssue', 'status', 'totalKopecks', 'user'])
+    expect(args.select.user).toEqual({ select: { email: true } })
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Требуют проверки' })).toBeInTheDocument()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', `/admin/orders/${listRow(1).id}`)
+    expect(within(rows[0]).getByText('Оплачен')).toBeInTheDocument()
+    expect(within(rows[0]).getByText(/1\s500 ₽/)).toBeInTheDocument()
+    expect(within(rows[0]).getByText('buyer1@test.com')).toBeInTheDocument()
+    expect(within(rows[0]).getByText(issueRow(1).paymentIssue)).toBeInTheDocument()
+    expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('says there is nothing to review when the list is empty', async () => {
+    await renderPage()
+    expect(screen.getByText('Заказов, требующих проверки, нет')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('shows 50 rows and a note when there are more', async () => {
+    prismaMock.order.findMany.mockResolvedValue(Array.from({ length: 51 }, (_, i) => issueRow(i)))
+    await renderPage()
+    expect(screen.getAllByRole('row').slice(1)).toHaveLength(50)
+    expect(screen.getByText(/Показаны первые 50/)).toBeInTheDocument()
+  })
+
+  it.each([[UUID], ['BW-1A2B'], ['hello']])('is not queried or shown when searching for %j', async (q) => {
+    await renderPage(q)
+    const openListCalls = prismaMock.order.findMany.mock.calls.filter(([a]) => a?.where?.paymentIssueResolvedAt === null)
+    expect(openListCalls).toHaveLength(0)
+    expect(screen.queryByRole('heading', { level: 2, name: 'Требуют проверки' })).toBeNull()
   })
 })

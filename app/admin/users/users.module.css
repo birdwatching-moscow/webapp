@@ -173,6 +173,14 @@
   gap: var(--space-1);
 }
 
+/* An admin's comment on a resolved payment issue */
+.resolutionText {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
 /* The payment issue as text under the badges — readable without hover */
 .issueText {
   flex-basis: 100%;

@@ -9,6 +9,8 @@ export type PurchaseOrder = {
   expiresAt: Date
   totalKopecks: number
   paymentIssue: string | null
+  paymentIssueResolvedAt?: Date | null
+  paymentIssueResolution?: string | null
   orderItems: {
     quantity: number
     unitPriceKopecks: number
@@ -27,6 +29,8 @@ export type PurchaseRow = {
   status: OrderStatus
   statusLabel: string
   paymentIssue: string | null
+  /** Set when an admin marked the issue resolved: their comment. */
+  paymentIssueResolution: string | null
 }
 
 const OPEN_STATUSES: readonly OrderStatus[] = ['PENDING', 'AWAITING_PAYMENT']
@@ -61,5 +65,6 @@ export function toPurchaseRow(order: PurchaseOrder, now: Date = new Date()): Pur
     status,
     statusLabel: ORDER_STATUS_LABELS[status],
     paymentIssue: order.paymentIssue,
+    paymentIssueResolution: order.paymentIssueResolvedAt ? (order.paymentIssueResolution ?? '') : null,
   }
 }

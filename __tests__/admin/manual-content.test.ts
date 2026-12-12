@@ -4,7 +4,7 @@ import path from 'path'
 import { MANUAL_SECTIONS, PERMISSION_MATRIX, FAQ } from '@/lib/admin/manualContent'
 
 const SUPERADMIN_ONLY_IDS = ['change-role', 'delete-user', 'block-superadmin', 'alert-recipients', 'alert-test-email']
-const BOTH_ROLES_IDS = ['walks', 'expeditions', 'birdid', 'requests', 'team', 'users-view', 'block-user']
+const BOTH_ROLES_IDS = ['walks', 'expeditions', 'birdid', 'requests', 'team', 'users-view', 'block-user', 'resolve-payment-issue']
 
 const rowById = (id: string) => {
   const row = PERMISSION_MATRIX.find(r => r.id === id)
@@ -105,5 +105,14 @@ describe('walk emails copy (SC7)', () => {
 
   it('explains the reminder setting lives in «Информация в билете»', () => {
     expect(allText).toMatch(/«Информация в билете»[^"]*за сколько дней|за сколько дней[^"]*«Информация в билете»/i)
+  })
+})
+
+describe('«Заказы» section — resolving payment issues (resolve-payment-issues SC-19)', () => {
+  it('mentions the list and marking an issue resolved', () => {
+    const orders = MANUAL_SECTIONS.find(s => s.id === 'orders')
+    const text = JSON.stringify(orders)
+    expect(text).toMatch(/требующих проверки/)
+    expect(text).toMatch(/Отметить решённым/)
   })
 })

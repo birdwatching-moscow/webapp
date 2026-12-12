@@ -10,6 +10,7 @@ import { LocalDateTime } from '../users/LocalDateTime'
 import s from '../walks/walks.module.css'
 import users from '../users/users.module.css'
 import styles from './orders.module.css'
+import { OpenIssuesTable, findOpenIssues } from './OpenIssuesTable'
 
 const NOT_FOUND_TEXT = 'Заказ не найден'
 
@@ -80,6 +81,8 @@ const MatchesTable = ({ matches }: { matches: Matches }) => {
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams
   const query = parseOrderQuery(q)
+  // The review list only on the plain page, not while searching
+  const openIssues = query.kind === 'empty' ? await findOpenIssues() : null
 
   let result: React.ReactNode = (
     <p className={s.muted}>
@@ -119,6 +122,8 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
       </form>
 
       {result}
+
+      {openIssues && <OpenIssuesTable orders={openIssues} />}
     </div>
   )
 }
