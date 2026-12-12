@@ -230,6 +230,25 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 
 The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by hand (see §3 below).
 
+## Open issues digest cron
+
+**Role:** once a day, emails the alert recipients the payment issues («Требуют проверки» on `/admin/orders`) still not marked resolved on orders created at least 24 h ago, so a flagged order is not forgotten (each mismatch/oversell alert is emailed only once). Route: `GET|POST /api/cron/open-issues-digest`, implemented in `lib/jobs/sendOpenIssuesDigest.ts`. Spec: `dev/specs/open-issues-digest/spec.md`.
+
+- Nothing is sent when there is nothing to review (200 `{ open: 0, listed: 0, sent: false }`).
+- One email (`open-issues-digest`) to the current alert recipients, straight through Postbox — never `alertSink`. Up to 20 orders, oldest first, then «и ещё N»; BW code, short id, issue text, order creation time (МСК), link to `/admin/orders/<id>`. No buyer data.
+- Success: 200 and `info` `open payment issues digest sent` (`open`, `listed`, `orderIds`). Mail not configured or refused: 500 and `warn` `open payment issues digest not sent` — the heartbeat ping is skipped, so the heartbeat alerts.
+- Same auth and header file as the other cron routes (`lib/api/cronAuth.ts`). No same-day guard: a manual second call sends a second email.
+
+**Time zone matters here** (unlike the hourly jobs): the line below targets 09:00 Moscow. Moscow is UTC+3 with no DST, so on a server in UTC use `0 6 * * *`; check with `timedatectl` first.
+
+**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/open-issues-digest` → `200` and counts):
+
+```
+0 6 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/open-issues-digest >> /home/deploy/cron-open-issues-digest.log 2>&1 && curl -fsS -m 10 <open-issues-digest-staging ping URL> > /dev/null
+```
+
+**Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-open-issues-digest-prod.log` and the `open-issues-digest-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
+
 ---
 
 ## Monitoring and alerts (BetterStack)
@@ -278,6 +297,8 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `walk-reminders-prod` | 1 h / 15 min | prod crontab line (pause while prod is stopped) |
 | `payment-reconcile-staging` | 10 min / 10 min | staging crontab line — see «Payment reconciliation cron» (create by hand) |
 | `payment-reconcile-prod` | 10 min / 10 min | prod crontab line (pause while prod is stopped; create by hand) |
+| `open-issues-digest-staging` | 1 day / 2 h | staging crontab line — see «Open issues digest cron» (create by hand) |
+| `open-issues-digest-prod` | 1 day / 2 h | prod crontab line (pause while prod is stopped; create by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
 | `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
