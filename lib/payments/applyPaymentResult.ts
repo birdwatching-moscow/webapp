@@ -191,18 +191,20 @@ async function handleSucceeded(
   if (!fresh || fresh.status === 'PAID') return { outcome: 'already-paid' } // idempotent — already settled
 
   if (amountKopecks !== order.totalKopecks) {
-    await tx.order.update({
-      where: { id: order.id },
-      data: paymentIssueData(order, `Amount mismatch: expected ${order.totalKopecks} kopecks, received ${amountKopecks} kopecks`),
-    })
-    // The customer was charged but gets no tickets — needs a human. The order id is in the message
-    // because alert emails are de-duplicated per message, and each mismatch needs its own email.
-    log.error(`payment amount mismatch for order ${order.id} — manual review needed`, {
-      orderId: order.id,
-      paymentId,
-      expectedKopecks: order.totalKopecks,
-      receivedKopecks: amountKopecks,
-    })
+    const issue = `Amount mismatch: expected ${order.totalKopecks} kopecks, received ${amountKopecks} kopecks`
+    // Webhook redeliveries repeat the same mismatch; the stored text tells us it was already reported.
+    const alreadyFlagged = order.paymentIssue === issue
+    await tx.order.update({ where: { id: order.id }, data: paymentIssueData(order, issue) })
+
+    const context = { orderId: order.id, paymentId, expectedKopecks: order.totalKopecks, receivedKopecks: amountKopecks }
+    if (alreadyFlagged) {
+      // Info, not error: no second alert email. Must not start like the «payment amount mismatch» alert query.
+      log.info(`amount mismatch already flagged for order ${order.id}`, context)
+    } else {
+      // The customer was charged but gets no tickets — needs a human. The order id is in the message
+      // because alert emails are de-duplicated per message, and each mismatch needs its own email.
+      log.error(`payment amount mismatch for order ${order.id} — manual review needed`, context)
+    }
     return { outcome: 'amount-mismatch' }
   }
 
