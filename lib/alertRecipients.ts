@@ -80,6 +80,20 @@ export function createRecipientCache({ load, now, ttlMs, fallback }: CacheOption
   return { getRecipients, setRecipients }
 }
 
+/**
+ * The list as stored in the DB right now (not the cache), for the «Алерты» page and its test email.
+ * Empty or unreadable → the server fallback, like the alerts themselves.
+ */
+export async function readAlertRecipients(): Promise<{ list: string[]; fromAdmin: boolean }> {
+  try {
+    const list = await loadFromDb()
+    if (list.length > 0) return { list, fromAdmin: true }
+  } catch {
+    // fall through to the server default
+  }
+  return { list: fallbackAlertRecipients(), fromAdmin: false }
+}
+
 async function loadFromDb(): Promise<string[]> {
   // Dynamic import: avoids a logger → alertSink → prisma import cycle at module load.
   const { prisma } = await import('@/lib/prisma')

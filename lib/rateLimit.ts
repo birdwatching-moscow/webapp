@@ -32,6 +32,8 @@ export const RATE_LIMITS = {
   checkout:             { maxRequests: 10, windowMs: ONE_MINUTE_MS },
   /** POST /api/client-errors — public browser error reports */
   clientError:          { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  /** «Отправить тестовое письмо» on /admin/alerts — keyed by admin id */
+  alertTest:            { maxRequests: 1,  windowMs: ONE_MINUTE_MS },
 } as const
 
 export type RateLimitScope = keyof typeof RATE_LIMITS

@@ -107,6 +107,18 @@ export const PERMISSION_MATRIX: PermissionRow[] = [
     source: 'app/admin/users/_actions.ts',
   },
   {
+    id: 'alert-recipients',
+    label: 'Алерты: изменить список получателей писем об ошибках',
+    admin: false, superadmin: true,
+    source: 'app/admin/alerts/_actions.ts',
+  },
+  {
+    id: 'alert-test-email',
+    label: 'Алерты: отправить тестовое письмо получателям',
+    admin: false, superadmin: true,
+    source: 'app/admin/alerts/_actions.ts',
+  },
+  {
     id: 'change-role',
     label: 'Изменить роль пользователя',
     admin: false, superadmin: true,
@@ -368,6 +380,7 @@ export const MANUAL_SECTIONS: ManualSection[] = [
     can: [
       'Открыть вкладку «Алерты» и найти письмо по его теме.',
       'Нажать в письме «Acknowledge», чтобы подтвердить, что увидели.',
+      'Только SUPERADMIN: нажать «Отправить тестовое письмо», чтобы проверить, что письма об ошибках доходят до получателей.',
     ],
     steps: [],
     restrictions: [
