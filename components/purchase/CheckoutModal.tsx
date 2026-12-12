@@ -9,6 +9,7 @@ import { YookassaWidget } from './YookassaWidget'
 import { formatKopecksShort } from '@/utils/formatMoney'
 import { API_ROUTES, ROUTES } from '@/utils/routes'
 import { reportClientError } from '@/lib/api/reportClientError'
+import { makeSupportReference } from '@/utils/supportReference'
 import { useClientErrorReporter } from '@/hooks/useClientErrorReporter'
 import styles from './CheckoutModal.module.css'
 
@@ -16,10 +17,6 @@ const PAYMENT_HOLD_SECONDS = 15 * 60
 const POLL_INTERVAL_MS = 3000
 const MAX_POLL_ATTEMPTS = 20
 const SUPPORT_EMAIL = 'birdwatching@mail.ru'
-
-function makeSupportReference(orderId: string): string {
-  return 'BW-' + orderId.replace(/-/g, '').slice(-4).toUpperCase()
-}
 
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0')

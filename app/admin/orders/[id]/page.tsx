@@ -1,0 +1,126 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { prisma } from '@/lib/prisma'
+import { isOrderId } from '@/lib/admin/orderLookup'
+import { effectiveOrderStatus, formatTicketLine } from '@/lib/admin/userPurchases'
+import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
+import { formatKopecksShort } from '@/utils/formatMoney'
+import { makeSupportReference } from '@/utils/supportReference'
+import { ROUTES } from '@/utils/routes'
+import { LocalDateTime } from '../../users/LocalDateTime'
+import s from '../../walks/walks.module.css'
+import users from '../../users/users.module.css'
+import styles from '../orders.module.css'
+
+const NO_VALUE = '—'
+
+const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className={users.infoField}>
+    <dt className={s.filterLabel}>{label}</dt>
+    <dd className={users.infoValue}>{children}</dd>
+  </div>
+)
+
+export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  if (!isOrderId(id)) notFound()
+
+  const order = await prisma.order.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      totalKopecks: true,
+      createdAt: true,
+      paidAt: true,
+      expiresAt: true,
+      yooKassaPaymentId: true,
+      paymentIssue: true,
+      _count: { select: { tickets: true } },
+      orderItems: {
+        select: {
+          quantity: true,
+          unitPriceKopecks: true,
+          hasBinoculars: true,
+          ticketTypeName: true,
+          walk: { select: { id: true, title: true, startsAt: true } },
+        },
+      },
+      user: { select: { id: true, name: true, email: true, role: true, deletedAt: true } },
+    },
+  })
+  if (!order) notFound()
+
+  const status = effectiveOrderStatus(order.status, order.expiresAt, new Date())
+  const buyer = order.user
+  const buyerName = buyer.name || buyer.email
+  // /admin/users/[id] only opens active USER accounts
+  const buyerHasPage = buyer.role === 'USER' && buyer.deletedAt == null
+
+  return (
+    <div className={s.page}>
+      <Link href={ROUTES.admin.orders} className={users.backLink}>← Заказы</Link>
+
+      <h1 className={s.title}>Заказ</h1>
+
+      {order.paymentIssue && (
+        <section className={styles.issue}>
+          <p className={styles.issueTitle}>Требует проверки</p>
+          <p className={styles.issueText}>{order.paymentIssue}</p>
+        </section>
+      )}
+
+      <dl className={users.infoCard}>
+        <Field label="Номер"><span className={styles.idValue}>{order.id}</span></Field>
+        <Field label="Код обращения">{makeSupportReference(order.id)}</Field>
+        <Field label="Статус">
+          <span className={`${s.badge} ${users[`order${status}`]}`}>{ORDER_STATUS_LABELS[status]}</span>
+        </Field>
+        <Field label="Сумма">{formatKopecksShort(order.totalKopecks)}</Field>
+        <Field label="Создан"><LocalDateTime iso={order.createdAt.toISOString()} /></Field>
+        <Field label="Оплачен">{order.paidAt ? <LocalDateTime iso={order.paidAt.toISOString()} /> : NO_VALUE}</Field>
+        <Field label="Оплатить до"><LocalDateTime iso={order.expiresAt.toISOString()} /></Field>
+        <Field label="Платёж ЮKassa">
+          <span className={styles.idValue}>{order.yooKassaPaymentId ?? NO_VALUE}</span>
+        </Field>
+        <Field label="Билетов">{order._count.tickets}</Field>
+      </dl>
+
+      <h2 className={users.sectionTitle}>Покупатель</h2>
+
+      <dl className={users.infoCard}>
+        <Field label="Покупатель">
+          {buyerHasPage
+            ? <Link href={`${ROUTES.admin.users}/${buyer.id}`} className={s.nameLink}>{buyerName}</Link>
+            : <>{buyerName}{buyer.deletedAt && ' (удалён)'}</>}
+        </Field>
+        <Field label="Email">{buyer.email}</Field>
+      </dl>
+
+      <h2 className={users.sectionTitle}>Билеты в заказе</h2>
+
+      <div className={s.tableWrapper}>
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th>Прогулка</th>
+              <th>Дата</th>
+              <th>Билеты</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.orderItems.map((item, i) => (
+              <tr key={i}>
+                <td>
+                  <Link href={`${ROUTES.admin.walks}/${item.walk.id}`} className={s.nameLink}>{item.walk.title}</Link>
+                </td>
+                <td><LocalDateTime iso={item.walk.startsAt.toISOString()} /></td>
+                <td>{formatTicketLine(item)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}

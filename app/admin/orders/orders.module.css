@@ -1,0 +1,70 @@
+/* Page, table, badges and info cards come from ../walks/walks.module.css and ../users/users.module.css */
+
+.searchForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Mobile: input and button stacked, both full width */
+.searchRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.searchInput {
+  width: 100%;
+}
+
+.searchButton {
+  justify-content: center;
+  width: 100%;
+}
+
+.error {
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}
+
+/* Order and payment ids are long and unbroken */
+.idValue,
+.idCell {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-error) 6%, transparent);
+}
+
+.issueTitle {
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.issueText {
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .searchRow {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .searchInput {
+    max-width: 480px;
+  }
+
+  .searchButton {
+    width: auto;
+  }
+}
