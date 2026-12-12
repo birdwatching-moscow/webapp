@@ -10,6 +10,9 @@ const CLOSE_FINISHED_EVENTS_INTERVAL_MS = 15 * 60 * 1000
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs' && !global._closeFinishedEventsStarted) {
     global._closeFinishedEventsStarted = true
+    // Load the alert recipients from /admin/alerts now, so the first error after a deploy goes to them.
+    const { warmAlertRecipients } = await import('@/lib/alertRecipients')
+    void warmAlertRecipients()
     const { runCloseFinishedEvents } = await import('@/lib/jobs/closeFinishedEvents')
     void runCloseFinishedEvents()
     setInterval(() => void runCloseFinishedEvents(), CLOSE_FINISHED_EVENTS_INTERVAL_MS)
