@@ -37,6 +37,7 @@ const EXPECTED_ALERTS = [
   'open-issues-digest-staging / open-issues-digest-prod',
   'server-disk',
   'server-pm2',
+  'server-resources',
   'db-backup-prod',
   'Error spike',
   'Admin role changed',

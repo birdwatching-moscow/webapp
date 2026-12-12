@@ -165,10 +165,11 @@ Production runs on the same VPS as a second pm2 app, `birdwatching-prod` (user `
 
 Use a **different secret from staging**, so a leaked staging secret cannot trigger production sends.
 
-0. **Make sure prod listens on 3001.** `next start` defaults to 3000 and `PORT` cannot be set in `.env` (Next.js reads it before loading env files), so it must be in the pm2 start command. One-time setup (the deploy workflow's `pm2 restart birdwatching-prod` keeps it):
+0. **Make sure prod listens on 3001.** `next start` defaults to 3000 and `PORT` cannot be set in `.env` (Next.js reads it before loading env files), so it is set in `ecosystem.config.cjs` (see «pm2 apps and memory limit»). One-time setup (the deploy workflow's `pm2 restart birdwatching-prod` keeps it):
    ```bash
+   cd /home/deploy/prod/birdwatching_moscow
    pm2 delete birdwatching-prod
-   pm2 start bash --name birdwatching-prod --cwd /home/deploy/prod/birdwatching_moscow -- -c "PORT=3001 pnpm start"
+   pm2 start ecosystem.config.cjs --only birdwatching-prod
    pm2 save
    ```
    **Check the app is up and on its own port:**
@@ -303,6 +304,7 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `open-issues-digest-prod` | 1 day / 2 h | prod crontab line (pause while prod is stopped; create by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
+| `server-resources` | 10 min / 5 min | `scripts/ops/check-resources.mjs` every 5 min — pings only while available memory (`MemAvailable`) is ≥ 10 % and the 5-min load average is ≤ 2 × CPU count. So it alerts after ~15 min of trouble, not on a deploy build's short spike. Optional args: `[min-available-%] [max-load-per-cpu]` |
 | `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
 
 The scripts live in the repo under `scripts/ops/`, so every staging deploy updates them on the server. The crontab runs them from the **staging** checkout (always present and current), as the `deploy` user — no sudo needed:
@@ -310,12 +312,25 @@ The scripts live in the repo under `scripts/ops/`, so every staging deploy updat
 ```
 5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
 10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
+*/5 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-resources.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-resources-id> >> /home/deploy/ops-checks.log 2>&1
 30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
 ```
 - Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
 - Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
 - `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them.
 - Backups: dumps go to `~/backups/prod-YYYY-MM-DD.sql.gz`, 14 days kept. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Copying dumps off the server (e.g. Yandex Object Storage) is recommended, and test a restore into a scratch database at least once.
+
+**pm2 apps and memory limit** — both apps are defined in `ecosystem.config.cjs` (repo root). Next runs directly under `node` with `max_memory_restart: 600M`: pm2 measures memory only for the process it started, so the old `pnpm start` / `bash -c "…"` start commands would have watched the wrapper and never restarted a leaking app. A restart above the limit counts toward `server-pm2` (> 3 restarts per hour → alert). Migrations are no longer run on app start; the deploy workflow runs `prisma migrate deploy` before `pm2 restart`. One-time switch per app (≈ 5 s downtime), from that app's own checkout:
+```bash
+free -h                                   # both limits + PostgreSQL + a deploy build must fit; adjust MEMORY_LIMIT if RAM is small
+cd /home/deploy/staging/birdwatching_moscow              # the staging deploy put ecosystem.config.cjs here
+pm2 delete birdwatching && pm2 start ecosystem.config.cjs --only birdwatching
+cd /home/deploy/prod/birdwatching_moscow                  # prod: only once the change is on main
+pm2 delete birdwatching-prod && pm2 start ecosystem.config.cjs --only birdwatching-prod
+pm2 save
+pm2 describe birdwatching | grep -E "script path|max memory|exec cwd"   # script path ends in next/dist/bin/next, max memory restart 600M
+```
+Run `pm2 start` from the checkout of the app being started (prod from the prod folder), so the config matches that branch. `check-pm2.mjs` treats the reset restart counter as a fresh start.
 
 **pm2 log rotation** — without it pm2 logs grow until the disk is full:
 ```bash

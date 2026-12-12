@@ -17,6 +17,7 @@
 import { pathToFileURL } from 'node:url'
 
 const API = 'https://incidents.betterstack.com/api/v4'
+const MINUTE = 60
 const HOUR = 3600
 const DAY = 86400
 const SSL_EXPIRATION_DAYS = 14
@@ -70,6 +71,8 @@ export function buildDesired(env) {
       { name: 'walk-reminders-prod', period: HOUR, grace: 15 * 60 },
       { name: 'server-disk', period: HOUR, grace: 15 * 60 },
       { name: 'server-pm2', period: HOUR, grace: 15 * 60 },
+      // check-resources.mjs runs every 5 min: ~15 min without a healthy sample alerts.
+      { name: 'server-resources', period: 10 * MINUTE, grace: 5 * MINUTE },
       { name: 'db-backup-prod', period: DAY, grace: 2 * HOUR },
     ],
   }
