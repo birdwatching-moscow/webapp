@@ -45,22 +45,25 @@ const toError = (value: unknown): Error => {
  * email per route. Never logs `request.path` (may hold tokens/emails) or headers.
  */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
-  if (process.env.NEXT_RUNTIME !== 'nodejs') return
+  // Keep the import INSIDE this block (not after an early `!== 'nodejs'` return): Next also bundles
+  // this file for non-Node runtimes, and only a direct `=== 'nodejs'` branch lets the bundler drop
+  // appLogger → Prisma (node:os, node:crypto) from those bundles.
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const digest = digestOf(error)
+    if (digest !== undefined && isControlFlowDigest(digest)) return
 
-  const digest = digestOf(error)
-  if (digest !== undefined && isControlFlowDigest(digest)) return
-
-  try {
-    const { createAppLogger } = await import('@/lib/appLogger')
-    createAppLogger('request-error').error(`unhandled server error in ${context.routePath || UNKNOWN_ROUTE}`, {
-      method: request.method,
-      routeType: context.routeType,
-      routerKind: context.routerKind,
-      ...(digest !== undefined && { digest }),
-      err: toError(error),
-    })
-  } catch (logError) {
-    // Next already logs the original error; never let reporting fail the request further.
-    console.error('[instrumentation] reporting a request error failed:', logError)
+    try {
+      const { createAppLogger } = await import('@/lib/appLogger')
+      createAppLogger('request-error').error(`unhandled server error in ${context.routePath || UNKNOWN_ROUTE}`, {
+        method: request.method,
+        routeType: context.routeType,
+        routerKind: context.routerKind,
+        ...(digest !== undefined && { digest }),
+        err: toError(error),
+      })
+    } catch (logError) {
+      // Next already logs the original error; never let reporting fail the request further.
+      console.error('[instrumentation] reporting a request error failed:', logError)
+    }
   }
 }
