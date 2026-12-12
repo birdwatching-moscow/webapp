@@ -503,7 +503,7 @@ The site collects personal data (names, emails) and takes payments — a privacy
 
 ### 49. Security updates
 - Snapshots / backups schedule
-- Monitoring alert on CPU/RAM/disk thresholds
+- ✅ Monitoring alert on CPU/RAM/disk thresholds — BetterStack heartbeats `server-disk`, `server-resources`, `server-pm2` + pm2 600M memory limit + 2 GB swap (PR #170, #171; see `dev/infrastructure.md` §3 Heartbeats, «Server»)
 
 ---
 
