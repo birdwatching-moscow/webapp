@@ -32,6 +32,12 @@ export type RecipientCache = {
   getRecipients: () => string[]
   /** Replace the cached list right after a save in this process. */
   setRecipients: (list: string[]) => void
+  /** True once the DB list has been read (or set) at least once. */
+  isLoaded: () => boolean
+  /** Start a load now (startup) and resolve when it has finished; never rejects. */
+  warm: () => Promise<void>
+  /** Resolve when the list has loaded, or after timeoutMs — whichever comes first; never rejects. */
+  whenLoaded: (timeoutMs: number) => Promise<void>
 }
 
 export function createRecipientCache({ load, now, ttlMs, fallback }: CacheOptions): RecipientCache {
@@ -39,6 +45,7 @@ export function createRecipientCache({ load, now, ttlMs, fallback }: CacheOption
   let lastAttemptAt: number | null = null
   let inFlight = false
   let version = 0
+  let current: Promise<void> = Promise.resolve()
 
   const startLoad = () => {
     inFlight = true
@@ -50,7 +57,7 @@ export function createRecipientCache({ load, now, ttlMs, fallback }: CacheOption
     } catch (err) {
       pending = Promise.reject(err)
     }
-    pending
+    current = pending
       .then(list => {
         if (version === startedAt) cached = list // a newer setRecipients wins over an older load
       })
@@ -77,7 +84,24 @@ export function createRecipientCache({ load, now, ttlMs, fallback }: CacheOption
     lastAttemptAt = now()
   }
 
-  return { getRecipients, setRecipients }
+  const isLoaded = () => cached !== null
+
+  const warm = async () => {
+    if (isLoaded()) return
+    if (!inFlight) startLoad()
+    await current
+  }
+
+  const whenLoaded = async (timeoutMs: number) => {
+    if (isLoaded()) return
+    getRecipients() // starts a load if none is running and the TTL allows it
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs) })
+    await Promise.race([current, timeout])
+    clearTimeout(timer)
+  }
+
+  return { getRecipients, setRecipients, isLoaded, warm, whenLoaded }
 }
 
 /**
@@ -101,12 +125,25 @@ async function loadFromDb(): Promise<string[]> {
   return rows.map(r => r.email)
 }
 
-const cache = createRecipientCache({
+declare global {
+  var __bmAlertRecipientCache: RecipientCache | undefined
+}
+
+/**
+ * One cache per process, on globalThis: Next.js bundles server actions (the /admin/alerts save) and
+ * route handlers (where most errors happen) separately, and module-level state is not shared between
+ * them — a save would otherwise never reach the alert path.
+ */
+const cache = (globalThis.__bmAlertRecipientCache ??= createRecipientCache({
   load: loadFromDb,
   now: () => Date.now(),
   ttlMs: ALERT_RECIPIENTS_TTL_MS,
   fallback: fallbackAlertRecipients,
-})
+}))
 
-export const getAlertRecipients = cache.getRecipients
-export const setAlertRecipients = cache.setRecipients
+export const getAlertRecipients = (): string[] => cache.getRecipients()
+export const setAlertRecipients = (list: string[]): void => cache.setRecipients(list)
+export const isAlertRecipientsLoaded = (): boolean => cache.isLoaded()
+/** Called at startup (instrumentation register) so even the first alert after a deploy uses the saved list. */
+export const warmAlertRecipients = (): Promise<void> => cache.warm()
+export const waitForAlertRecipients = (timeoutMs: number): Promise<void> => cache.whenLoaded(timeoutMs)
