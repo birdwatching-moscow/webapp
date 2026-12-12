@@ -14,6 +14,20 @@ import AdminAlertsPage from '@/app/admin/alerts/page'
 
 const ALERTS_LABEL = 'Алерты'
 
+const SITE_EMAILS = [
+  'payment amount mismatch for order …',
+  'payment … succeeded but matches no order',
+  'webhook processing failed for payment … / webhook notification failed validation',
+  'payment reconciliation failed for order … / payment reconciliation run failed',
+  'ЮKassa create payment failed',
+  'checkout widget failed',
+  'unhandled server error in …',
+  'walk reminder not sent / walk reminders run failed',
+  'closing finished events failed',
+  'CRON_SECRET is not set',
+  '… failed (другие ошибки)',
+]
+
 // Names as they appear in BetterStack (monitor/heartbeat names and incident names → email subject).
 const EXPECTED_ALERTS = [
   'prod-site / prod-walks / staging-site',
@@ -34,6 +48,8 @@ const EXPECTED_ALERTS = [
   'Payment reconciled',
   'Browser errors spike',
   'Walk oversold',
+  // «Письма от сайта»: the start of the log message, as it appears after «error in <раздел>:» in the subject.
+  ...SITE_EMAILS,
 ]
 
 const allAlerts = () => ALERT_GROUPS.flatMap(g => g.alerts)
@@ -49,6 +65,28 @@ describe('AdminNav — «Алерты» tab', () => {
     const labels = screen.getAllByRole('link').map(a => a.textContent?.trim() ?? '')
     expect(labels.indexOf(ALERTS_LABEL)).toBe(labels.indexOf('Инструкция') + 1)
   })
+})
+
+describe('alerts content — «Письма от сайта»', () => {
+  const group = () => ALERT_GROUPS.find(g => g.id === 'site-emails')
+
+  it('is the last group and lists the site\'s own alert emails', () => {
+    expect(ALERT_GROUPS.at(-1)?.id).toBe('site-emails')
+    expect(group()?.title).toBe('Письма от сайта')
+    expect(group()?.alerts.map(a => a.name)).toEqual(SITE_EMAILS)
+  })
+
+  it('explains how the subject looks and how often the same error is emailed', () => {
+    expect(group()?.intro).toContain('error in')
+    expect(group()?.intro).toMatch(/5 минут/)
+  })
+
+  it.each([['payment amount mismatch for order …'], ['payment … succeeded but matches no order']])(
+    '«%s» points to «Заказы»',
+    (name) => {
+      expect(group()?.alerts.find(a => a.name === name)?.action).toContain('Заказы')
+    },
+  )
 })
 
 describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () => {
