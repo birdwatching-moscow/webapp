@@ -7,7 +7,8 @@ const { sendMailMock, getAlertRecipientsMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/mail', () => ({ sendMail: sendMailMock }))
-vi.mock('@/lib/alertRecipients', () => ({ getAlertRecipients: getAlertRecipientsMock }))
+// isAlertRecipientsLoaded: mock-only addition (alert-recipients-always-ui) — these tests cover an already-loaded list.
+vi.mock('@/lib/alertRecipients', () => ({ getAlertRecipients: getAlertRecipientsMock, isAlertRecipientsLoaded: () => true }))
 
 const record = (overrides: Partial<LogRecord> = {}): LogRecord => ({
   time: '2026-12-11T10:00:00.000Z',
