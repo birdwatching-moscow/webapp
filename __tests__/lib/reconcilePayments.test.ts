@@ -52,9 +52,11 @@ describe('reconcilePayments — selection (SC-B1)', () => {
     await run()
     expect(findManyMock).toHaveBeenCalledTimes(1)
     const args = findManyMock.mock.calls[0][0]
+    // Changed with human OK (mismatch-alert-repeats O-5): already-flagged orders are no longer re-checked.
     expect(args.where).toEqual({
       status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
       yooKassaPaymentId: { not: null },
+      paymentIssue: null,
       createdAt: { gte: new Date(NOW.getTime() - 48 * HOUR), lte: new Date(NOW.getTime() - 20 * MINUTE) },
     })
     expect(args.orderBy).toEqual({ createdAt: 'desc' })
