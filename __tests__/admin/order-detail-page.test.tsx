@@ -1,0 +1,164 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+
+const { prismaMock, notFoundMock } = vi.hoisted(() => ({
+  prismaMock: { order: { findUnique: vi.fn() } },
+  notFoundMock: vi.fn(() => { throw new Error('NEXT_NOT_FOUND') }),
+}))
+
+vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
+vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: vi.fn() }))
+vi.mock('@/hooks/useBrowserTimeZone', () => ({ useBrowserTimeZone: () => 'Europe/Moscow' }))
+
+import AdminOrderPage from '@/app/admin/orders/[id]/page'
+import { makeSupportReference } from '@/utils/supportReference'
+
+const UUID = '3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab'
+const NOW = new Date('2026-12-12T12:00:00Z')
+const WALK = { id: 'walk-1', title: 'Лесная прогулка', startsAt: new Date('2026-12-20T07:00:00Z') }
+
+const ORDER = {
+  id: UUID,
+  status: 'PAID',
+  totalKopecks: 300000,
+  createdAt: new Date('2026-12-10T10:00:00Z'),
+  paidAt: new Date('2026-12-10T10:05:00Z'),
+  expiresAt: new Date('2026-12-10T10:15:00Z'),
+  yooKassaPaymentId: 'pay-abc',
+  paymentIssue: null as string | null,
+  _count: { tickets: 3 },
+  orderItems: [
+    { quantity: 2, unitPriceKopecks: 100000, hasBinoculars: false, ticketTypeName: 'Взрослый', walk: WALK },
+    { quantity: 1, unitPriceKopecks: 100000, hasBinoculars: true, ticketTypeName: null, walk: WALK },
+  ],
+  user: { id: 'user-1', name: 'Анна', email: 'anna@test.com', role: 'USER', deletedAt: null as Date | null },
+}
+
+const renderPage = async (id = UUID) => render(await AdminOrderPage({ params: Promise.resolve({ id }) }))
+
+const fieldValue = (label: string) => {
+  const term = screen.getAllByRole('term').find(t => t.textContent === label)
+  expect(term, `label «${label}»`).toBeDefined()
+  return term!.nextElementSibling as HTMLElement
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  vi.clearAllMocks()
+  prismaMock.order.findUnique.mockResolvedValue(ORDER)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('/admin/orders/[id] — not found (SC-7)', () => {
+  it('404 without querying for a non-uuid id', async () => {
+    await expect(renderPage('not-a-uuid')).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
+  })
+
+  it('404 for an unknown order', async () => {
+    prismaMock.order.findUnique.mockResolvedValue(null)
+    await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+})
+
+describe('/admin/orders/[id] — order fields (SC-8)', () => {
+  it('shows id, support reference, total, times, payment id and ticket count', async () => {
+    await renderPage()
+    expect(screen.getByRole('heading', { level: 1, name: 'Заказ' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Заказы/ })).toHaveAttribute('href', '/admin/orders')
+    expect(fieldValue('Номер')).toHaveTextContent(UUID)
+    expect(fieldValue('Код обращения')).toHaveTextContent(makeSupportReference(UUID))
+    expect(fieldValue('Сумма')).toHaveTextContent(/3\s000 ₽/)
+    expect(fieldValue('Создан').querySelector('time')).toHaveAttribute('dateTime', ORDER.createdAt.toISOString())
+    expect(fieldValue('Оплачен').querySelector('time')).toHaveAttribute('dateTime', ORDER.paidAt.toISOString())
+    expect(fieldValue('Оплатить до').querySelector('time')).toHaveAttribute('dateTime', ORDER.expiresAt.toISOString())
+    expect(fieldValue('Платёж ЮKassa')).toHaveTextContent('pay-abc')
+    expect(fieldValue('Билетов')).toHaveTextContent('3')
+  })
+
+  it('shows «—» for a missing payment time and payment id', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, status: 'PENDING', paidAt: null, yooKassaPaymentId: null })
+    await renderPage()
+    expect(fieldValue('Оплачен')).toHaveTextContent('—')
+    expect(fieldValue('Платёж ЮKassa')).toHaveTextContent('—')
+  })
+})
+
+describe('/admin/orders/[id] — status (SC-9)', () => {
+  it('an AWAITING_PAYMENT order past its hold reads «Истёк»', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, status: 'AWAITING_PAYMENT', paidAt: null })
+    await renderPage()
+    expect(fieldValue('Статус')).toHaveTextContent('Истёк')
+  })
+
+  it('a PAID order past its hold still reads «Оплачен»', async () => {
+    await renderPage()
+    expect(fieldValue('Статус')).toHaveTextContent('Оплачен')
+  })
+})
+
+describe('/admin/orders/[id] — payment issue (SC-10)', () => {
+  it('shows the issue as visible text', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, paymentIssue: 'Oversold: walk walk-1 has 11 paid tickets for capacity 10' })
+    await renderPage()
+    expect(screen.getByText('Требует проверки')).toBeInTheDocument()
+    expect(screen.getByText('Oversold: walk walk-1 has 11 paid tickets for capacity 10')).toBeInTheDocument()
+  })
+
+  it('has no issue block without an issue', async () => {
+    await renderPage()
+    expect(screen.queryByText('Требует проверки')).toBeNull()
+  })
+})
+
+describe('/admin/orders/[id] — items (SC-11)', () => {
+  it('one row per item with the walk link, date and ticket line', async () => {
+    await renderPage()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByRole('link', { name: 'Лесная прогулка' })).toHaveAttribute('href', '/admin/walks/walk-1')
+    expect(within(rows[0]).getByText('«Взрослый» × 2')).toBeInTheDocument()
+    expect(rows[0].querySelector('time')).toHaveAttribute('dateTime', WALK.startsAt.toISOString())
+    expect(within(rows[1]).getByText(/1 × 1\s000 ₽, с биноклем/)).toBeInTheDocument()
+  })
+})
+
+describe('/admin/orders/[id] — buyer (SC-12)', () => {
+  it('shows name and email with a link to the user page', async () => {
+    await renderPage()
+    expect(fieldValue('Покупатель')).toHaveTextContent('Анна')
+    expect(fieldValue('Email')).toHaveTextContent('anna@test.com')
+    expect(screen.getByRole('link', { name: 'Анна' })).toHaveAttribute('href', '/admin/users/user-1')
+  })
+
+  it('no user link and «(удалён)» for a deleted buyer', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, user: { ...ORDER.user, deletedAt: new Date('2026-12-11T00:00:00Z') } })
+    await renderPage()
+    expect(screen.queryByRole('link', { name: /Анна/ })).toBeNull()
+    expect(fieldValue('Покупатель')).toHaveTextContent('Анна (удалён)')
+  })
+
+  it.each(['ADMIN', 'SUPERADMIN'])('no user link for a %s buyer', async (role) => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, user: { ...ORDER.user, role } })
+    await renderPage()
+    expect(screen.queryByRole('link', { name: 'Анна' })).toBeNull()
+    expect(fieldValue('Покупатель')).toHaveTextContent('Анна')
+  })
+})
+
+describe('/admin/orders/[id] — data access (SC-13)', () => {
+  it('selects only the fields it shows', async () => {
+    await renderPage()
+    const { where, select } = prismaMock.order.findUnique.mock.calls[0][0]
+    expect(where).toEqual({ id: UUID })
+    expect(Object.keys(select).sort()).toEqual([
+      '_count', 'createdAt', 'expiresAt', 'id', 'orderItems', 'paidAt', 'paymentIssue', 'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
+    ])
+    expect(Object.keys(select.user.select).sort()).toEqual(['deletedAt', 'email', 'id', 'name', 'role'])
+    expect(JSON.stringify(select)).not.toMatch(/passwordHash|sessionVersion/)
+  })
+})
