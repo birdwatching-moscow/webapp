@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, staging]
 
+# Two quick merges must not build in the same folder at once: the second deploy waits for the first.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy-staging:
     if: github.ref == 'refs/heads/staging'
@@ -23,8 +28,14 @@ jobs:
             pnpm install
             pnpm exec prisma generate
             pnpm exec prisma migrate deploy
-            pnpm build
+            # Build aside: the live site keeps serving the old .next until the swap right before the restart
+            rm -rf .next-build
+            NEXT_DIST_DIR=.next-build pnpm build
+            rm -rf .next-prev
+            if [ -d .next ]; then mv .next .next-prev; fi
+            mv .next-build .next
             pm2 restart birdwatching
+            rm -rf .next-prev
 
   deploy-prod:
     if: github.ref == 'refs/heads/main'
@@ -44,5 +55,11 @@ jobs:
             pnpm install
             pnpm exec prisma generate
             pnpm exec prisma migrate deploy
-            pnpm build
+            # Build aside: the live site keeps serving the old .next until the swap right before the restart
+            rm -rf .next-build
+            NEXT_DIST_DIR=.next-build pnpm build
+            rm -rf .next-prev
+            if [ -d .next ]; then mv .next .next-prev; fi
+            mv .next-build .next
             pm2 restart birdwatching-prod
+            rm -rf .next-prev

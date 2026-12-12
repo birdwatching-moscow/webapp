@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Deploy builds aside and swaps (see .github/workflows/deploy.yml)
+    ".next-build/**",
+    ".next-prev/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
