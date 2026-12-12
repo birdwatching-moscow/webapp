@@ -33,13 +33,15 @@ describe('buildDesired', () => {
     })
   })
 
-  it('describes the five heartbeats with period and grace in seconds', () => {
+  it('describes the six heartbeats with period and grace in seconds', () => {
     const { heartbeats } = buildDesired(ENV)
     expect(heartbeats).toEqual([
       { name: 'walk-reminders-staging', period: 3600, grace: 900 },
       { name: 'walk-reminders-prod', period: 3600, grace: 900 },
       { name: 'server-disk', period: 3600, grace: 900 },
       { name: 'server-pm2', period: 3600, grace: 900 },
+      // Checked every 5 min: alerts after ~15 min without a healthy sample, so short spikes (a deploy build) do not.
+      { name: 'server-resources', period: 600, grace: 300 },
       { name: 'db-backup-prod', period: 86400, grace: 7200 },
     ])
   })
@@ -60,7 +62,7 @@ describe('planChanges — idempotent by name', () => {
   it('creates everything on an empty account', () => {
     const plan = planChanges(desired, { monitors: [], heartbeats: [] })
     expect(plan.createMonitors).toHaveLength(3)
-    expect(plan.createHeartbeats).toHaveLength(5)
+    expect(plan.createHeartbeats).toHaveLength(6)
   })
 
   it('skips monitors and heartbeats that already exist with the same name', () => {
@@ -70,7 +72,7 @@ describe('planChanges — idempotent by name', () => {
     })
     expect(plan.createMonitors.map(m => m.pronounceable_name)).toEqual(['prod-walks', 'staging-site'])
     expect(plan.createHeartbeats.map(h => h.name)).toEqual([
-      'walk-reminders-staging', 'walk-reminders-prod', 'server-pm2',
+      'walk-reminders-staging', 'walk-reminders-prod', 'server-pm2', 'server-resources',
     ])
   })
 })
