@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Instrumentation } from 'next'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const { createAppLoggerMock, errorMock } = vi.hoisted(() => ({
   createAppLoggerMock: vi.fn(),
@@ -51,6 +53,27 @@ describe('onRequestError — contract (SC-1)', () => {
   it('is exported with the Instrumentation.onRequestError type', () => {
     const handler: Instrumentation.onRequestError = onRequestError
     expect(typeof handler).toBe('function')
+  })
+})
+
+describe('instrumentation.ts — Node-only imports stay out of other bundles', () => {
+  // Next bundles instrumentation.ts for non-Node runtimes too. The bundler drops a Node-only
+  // import (appLogger → Prisma → node:os/node:crypto) only when it sits inside a direct
+  // `if (process.env.NEXT_RUNTIME === 'nodejs') { … }` block — an early `!== 'nodejs') return`
+  // leaves the import in and `pnpm dev` fails with «Can't resolve 'os'».
+  const source = readFileSync(join(process.cwd(), 'instrumentation.ts'), 'utf8')
+
+  it('has no early return on a non-Node runtime', () => {
+    expect(source).not.toMatch(/NEXT_RUNTIME\s*!==\s*'nodejs'/)
+  })
+
+  it.each([['@/lib/appLogger'], ['@/lib/jobs/closeFinishedEvents']])('imports %s only inside a nodejs block', (mod) => {
+    const importAt = source.indexOf(`import('${mod}')`)
+    expect(importAt).toBeGreaterThan(-1)
+    const guardAt = source.lastIndexOf("if (process.env.NEXT_RUNTIME === 'nodejs'", importAt)
+    expect(guardAt).toBeGreaterThan(-1)
+    // No closing function body between the guard and the import
+    expect(source.slice(guardAt, importAt)).not.toMatch(/\r?\n}\r?\n/)
   })
 })
 
