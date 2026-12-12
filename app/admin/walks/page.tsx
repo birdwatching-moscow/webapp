@@ -1,140 +1,30 @@
 import Link from 'next/link'
-import { Prisma, EventStatus } from '@/generated/prisma/client'
+import { Suspense } from 'react'
 import { prisma } from '@/lib/prisma'
 import { SORT_ASC } from '@/lib/constants'
 import { ROUTES, API_ROUTES } from '@/utils/routes'
 import { Button } from '@/components/ui/buttons/Button'
-import { buildWalksWhere } from '@/lib/admin/walksWhere'
-import { getStatusInfo, filtersToSearchParams, getPageSlots, type AllFilters } from '../_shared/listUtils'
+import { AdminTableSkeleton } from '@/components/admin/skeleton/AdminTableSkeleton'
+import {
+  EVENT_TABS, parseEventListParams, eventListHref, filtersToSearchParams, listKey, type RawParams,
+} from '../_shared/listUtils'
 import { WalksFilters } from './WalksFilters'
 import { ExportButton } from './ExportButton'
-import { WalksTable } from './WalksTable'
+import { WalksSection } from './WalksSection'
+import { WalksTabBadge } from './WalksTabBadge'
 import styles from './walks.module.css'
 
-const PAGE_SIZE = 20
-
-type Tab = 'active' | 'draft' | 'all'
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'active', label: 'Активные' },
-  { id: 'draft',  label: 'Черновики' },
-  { id: 'all',    label: 'Все' },
-]
-
-const EMPTY_LABEL: Record<Tab, string> = {
-  active: 'Нет предстоящих прогулок',
-  draft:  'Нет черновиков',
-  all:    'Нет прогулок',
-}
-
-function tabHref(tab: Tab, page?: number) {
-  const params = new URLSearchParams()
-  if (tab !== 'active') params.set('tab', tab)
-  if (page && page > 1) params.set('page', String(page))
-  const qs = params.toString()
-  return qs ? `${ROUTES.admin.walks}?${qs}` : ROUTES.admin.walks
-}
-
-function allTabHref(filters: AllFilters, page?: number) {
-  const params = filtersToSearchParams(filters)
-  params.set('tab', 'all')
-  if (page && page > 1) params.set('page', String(page))
-  return `${ROUTES.admin.walks}?${params.toString()}`
-}
-
-export default async function WalksPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    tab?: string
-    page?: string
-    q?: string
-    from?: string
-    to?: string
-    status?: string | string[]
-    guide?: string | string[]
-  }>
-}) {
-  const { tab, page, q: qParam, from: fromParam, to: toParam, status: statusParam, guide: guideParam } = await searchParams
-  const activeTab: Tab = (TABS.find(t => t.id === tab)?.id) ?? 'active'
-  const pageNum = Math.max(1, parseInt(page ?? '1', 10))
-  const skip = (pageNum - 1) * PAGE_SIZE
-  const now = new Date()
-
-  // Filter state — only used on 'all' tab
-  const q = activeTab === 'all' ? (qParam ?? '').trim() : ''
-  const fromStr = activeTab === 'all' ? (fromParam ?? '') : ''
-  const toStr = activeTab === 'all' ? (toParam ?? '') : ''
-  const selectedStatuses: string[] = activeTab === 'all'
-    ? (Array.isArray(statusParam) ? statusParam : statusParam ? [statusParam] : [])
+/**
+ * Shell: header, tabs and filters render immediately; the table streams in a Suspense keyed by
+ * the URL params (so every tab/filter/page change re-shows the skeleton) and the tab counts stream separately.
+ */
+export default async function WalksPage({ searchParams }: { searchParams: Promise<RawParams> }) {
+  const params = await searchParams
+  const { tab, filters } = parseEventListParams(params)
+  // The guides filter exists only on the «all» tab.
+  const guides = tab === 'all'
+    ? await prisma.teamMember.findMany({ select: { id: true, name: true }, orderBy: SORT_ASC })
     : []
-  const selectedGuides: string[] = activeTab === 'all'
-    ? (Array.isArray(guideParam) ? guideParam : guideParam ? [guideParam] : [])
-    : []
-  const filters: AllFilters = { q, from: fromStr, to: toStr, statuses: selectedStatuses, guides: selectedGuides }
-  const hasFilters = q !== '' || fromStr !== '' || toStr !== '' || selectedStatuses.length > 0 || selectedGuides.length > 0
-
-  // Build where clause
-  const whereClause: Prisma.WalkWhereInput =
-    activeTab === 'all' ? buildWalksWhere({
-      q, fromStr, toStr,
-      statuses: selectedStatuses,
-      guides: selectedGuides,
-      now,
-    }) :
-    activeTab === 'active' ? { status: EventStatus.ACTIVE, startsAt: { gte: now } } :
-    activeTab === 'draft'  ? { status: EventStatus.DRAFT } :
-    { status: { not: 'DELETED' as const } }
-
-  const orderByClause: { startsAt: 'asc' | 'desc' } =
-    activeTab === 'all' ? { startsAt: 'desc' } : { startsAt: 'asc' }
-
-  const [walks, total, draftCount, activeCount, allGuides] = await Promise.all([
-    prisma.walk.findMany({
-      where: whereClause,
-      select: {
-        id: true, title: true, startsAt: true, endsAt: true,
-        status: true, capacity: true, createdBy: true,
-        updatedAt: true, updatedBy: true,
-        _count: { select: { tickets: true } },
-        guide: { select: { name: true } },
-      },
-      orderBy: orderByClause,
-      skip,
-      take: PAGE_SIZE,
-    }),
-    prisma.walk.count({ where: whereClause }),
-    prisma.walk.count({ where: { status: EventStatus.DRAFT } }),
-    prisma.walk.count({ where: { status: EventStatus.ACTIVE, startsAt: { gte: now } } }),
-    prisma.teamMember.findMany({ select: { id: true, name: true }, orderBy: SORT_ASC }),
-  ])
-
-  const totalPages = Math.ceil(total / PAGE_SIZE)
-  const from = total === 0 ? 0 : skip + 1
-  const to = skip + walks.length
-  const showStatus = activeTab === 'all'
-
-  const rows = walks.map(w => {
-    const statusInfo = getStatusInfo(w.status)
-    return {
-      id:            w.id,
-      title:         w.title,
-      dateStr:       w.startsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', ''),
-      timeStr:       w.startsAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-      endsAtTimeStr: w.endsAt ? w.endsAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : null,
-      guideName:     w.guide.name,
-      ticketCount:   w._count.tickets,
-      capacity:      w.capacity,
-      statusLabel:   statusInfo.label,
-      statusCls:     statusInfo.cls,
-      createdBy:     w.createdBy,
-      updatedAt:     w.updatedAt.toISOString(),
-      updatedBy:     w.updatedBy,
-    }
-  })
-
-  const pageHref = (p: number) =>
-    activeTab === 'all' ? allTabHref(filters, p) : tabHref(activeTab, p)
 
   return (
     <div className={styles.page}>
@@ -146,33 +36,25 @@ export default async function WalksPage({
       </div>
 
       <nav className={styles.tabs} aria-label="Фильтр прогулок">
-        {TABS.map(t => {
-          const isActive = activeTab === t.id
-          const badgeCount =
-            t.id === 'draft'  ? draftCount :
-            t.id === 'active' ? activeCount :
-            0
-          return (
-            <Link
-              key={t.id}
-              href={tabHref(t.id)}
-              className={[styles.tab, isActive ? styles.tabActive : ''].filter(Boolean).join(' ')}
-            >
-              {t.label}
-              {badgeCount > 0 && (
-                <span className={styles.tabCount}>{badgeCount}</span>
-              )}
-            </Link>
-          )
-        })}
+        {EVENT_TABS.map(t => (
+          <Link
+            key={t.id}
+            href={eventListHref(ROUTES.admin.walks, t.id)}
+            className={[styles.tab, tab === t.id ? styles.tabActive : ''].filter(Boolean).join(' ')}
+          >
+            {t.label}
+            {t.id !== 'all' && (
+              <Suspense fallback={null}>
+                <WalksTabBadge tab={t.id} />
+              </Suspense>
+            )}
+          </Link>
+        ))}
       </nav>
 
-      {activeTab === 'all' && (
+      {tab === 'all' && (
         <>
-          <WalksFilters
-            guides={allGuides}
-            initial={filters}
-          />
+          <WalksFilters guides={guides} initial={filters} />
           <div className={styles.allTabActions}>
             <ExportButton
               href={`${API_ROUTES.admin.walksExport}?${filtersToSearchParams(filters).toString()}`}
@@ -182,63 +64,9 @@ export default async function WalksPage({
         </>
       )}
 
-      {walks.length === 0 ? (
-        <p className={styles.empty}>{EMPTY_LABEL[activeTab]}</p>
-      ) : (
-        <>
-          <WalksTable rows={rows} showStatus={showStatus} fromTab={activeTab} />
-
-          {activeTab === 'all' && (
-            <p className={styles.countLine}>
-              {hasFilters
-                ? `Показано ${walks.length} из ${total}`
-                : `Всего ${total}`}{' '}
-              {total === 1 ? 'прогулка' : total >= 2 && total <= 4 ? 'прогулки' : 'прогулок'}
-            </p>
-          )}
-
-          {totalPages > 1 && (
-            <div className={styles.paginationBar}>
-              <span className={styles.paginationInfo}>
-                {from}–{to} из {total}
-              </span>
-              <div className={styles.paginationPages}>
-                <Link
-                  href={pageHref(pageNum - 1)}
-                  className={[styles.pageBtn, pageNum <= 1 ? styles.pageBtnDisabled : ''].filter(Boolean).join(' ')}
-                  aria-label="Предыдущая страница"
-                >
-                  ←
-                </Link>
-
-                {getPageSlots(pageNum, totalPages).map((slot, i) =>
-                  slot === null ? (
-                    <span key={`ellipsis-${i}`} className={styles.pageEllipsis}>…</span>
-                  ) : (
-                    <Link
-                      key={slot}
-                      href={pageHref(slot)}
-                      className={[styles.pageBtn, slot === pageNum ? styles.pageBtnActive : ''].filter(Boolean).join(' ')}
-                      aria-label={`Страница ${slot}`}
-                      aria-current={slot === pageNum ? 'page' : undefined}
-                    >
-                      {slot}
-                    </Link>
-                  )
-                )}
-
-                <Link
-                  href={pageHref(pageNum + 1)}
-                  className={[styles.pageBtn, pageNum >= totalPages ? styles.pageBtnDisabled : ''].filter(Boolean).join(' ')}
-                  aria-label="Следующая страница"
-                >
-                  →
-                </Link>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+      <Suspense key={listKey(params)} fallback={<AdminTableSkeleton />}>
+        <WalksSection params={params} />
+      </Suspense>
     </div>
   )
 }

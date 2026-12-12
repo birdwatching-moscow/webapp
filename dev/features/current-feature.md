@@ -2,17 +2,18 @@
 
 ## Status
 
-Not started — waiting for the spec (Gate 1)
+Part A in progress — spec approved at Gate 1 (2026-12-12); failing tests committed, implementation next
 
 ## Goals
 
-- Every unhandled server error in any route, server action or page reaches the logs at error level (alert email + BetterStack) via `onRequestError` in `instrumentation.ts` — closes the silent failures in sign-in code check, check-email, set-initial-password, checkout order creation and the order status route
-- Email sending failures (login codes, tickets) are logged to BetterStack without going through `alertSink`, plus a BetterStack «Email sending failed» log alert, an entry on `/admin/alerts` and in `dev/infrastructure.md`
-- No secrets, addresses, codes, headers or request bodies in any log record
+- Admin navigation gives instant feedback: neutral `loading.tsx` skeleton in `app/admin/` and each list section; list tables stream in their own keyed `<Suspense>` with a table skeleton (part A: walks, expeditions, requests)
+- Shared `parsePage` (no `NaN`, clamps to the last page) and `AdminPagination` replace the duplicated pagination code (part A)
+- Users and purchase history are paginated (25 / 20 per page) instead of loading up to 200 / all rows (part B)
+- Index migration for list queries and requests list loads only needed fields (part C)
 
 ## Notes
 
-- **Read first:** `dev/specs/alert-coverage-gaps/handoff.md` — verified gaps with file paths, design constraints (no alert loops, stable messages for de-duplication, privacy), process and gotchas
-- Full SDD: BA agent writes `dev/specs/alert-coverage-gaps/spec.md` → human approval → failing tests committed first → implementation
-- Out of scope here (separate specs later): browser error reporting on login/checkout, reconciliation of stuck payments
-- Branch: created by the human from `staging` after PR #153 is merged; PR into `staging`
+- **Spec:** `dev/specs/admin-list-loading/spec.md` — criteria C1–C24, Decisions and the A/B/C delivery table
+- Three PRs into `staging`: `admin-list-loading-a` → `-b` → `-c`; each starts with a failing-tests commit
+- Open before part C: keep or drop the 200-char request message preview (Decision 6)
+- `error.tsx` uses Next 16.4 `retry()`, not `reset()`
