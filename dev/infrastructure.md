@@ -269,6 +269,25 @@ The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by ha
 
 **Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-open-issues-digest-prod.log` and the `open-issues-digest-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
 
+## Expired token cleanup cron
+
+**Role:** once a day, deletes one-time sign-in rows nobody can use any more, so the tables don't grow forever. Route: `GET|POST /api/cron/cleanup-expired-tokens`, implemented in `lib/jobs/cleanupExpiredTokens.ts`.
+
+- Deletes `LoginCode`, `PasswordResetToken` and `AdminLoginChallenge` rows whose `expiresAt` **or** `usedAt` is more than **24 h** ago (`TOKEN_CLEANUP_RETENTION_MS`). The grace period keeps recently expired codes, so the sign-in form still answers «код истёк» rather than «неверный код».
+- Success: 200 `{ loginCodes, passwordResetTokens, adminLoginChallenges }` (rows deleted per table) and an `info` log `expired tokens cleaned up` when anything was deleted. DB failure: 500 and an `error` log `expired token cleanup failed` (alert email + BetterStack); the heartbeat ping is skipped.
+- Same auth and header file as the other cron routes (`lib/api/cronAuth.ts`). Safe to call by hand any number of times.
+- Time of day doesn't matter; the line below runs at 03:00 Moscow on a UTC server (`0 0 * * *`).
+
+**Heartbeat:** BetterStack → Heartbeats → *Create heartbeat* `token-cleanup-staging`: period **1 day**, grace **1 hour**.
+
+**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens` → `200` and counts):
+
+```
+0 0 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens >> /home/deploy/cron-cleanup-expired-tokens.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<token-cleanup-staging-id> > /dev/null
+```
+
+**Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-cleanup-expired-tokens-prod.log` and a `token-cleanup-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
+
 ---
 
 ## Monitoring and alerts (BetterStack)
