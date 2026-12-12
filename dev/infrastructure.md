@@ -349,7 +349,7 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
 | Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
-| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 30 min (covers all three cron routes only if the query also matches `unauthorized payment reconciliation call` / `unauthorized open issues digest call`) |
+| Probing the cron endpoints | `message IN ('unauthorized walk reminders call', 'unauthorized payment reconciliation call', 'unauthorized open issues digest call')` — quoted search: `"unauthorized walk reminders call" OR "unauthorized payment reconciliation call" OR "unauthorized open issues digest call"` | ≥ 2 in 30 min across all three cron routes; a wrong `CRON_SECRET` on the server also triggers it (then every cron run fails and its heartbeat goes red) |
 | ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
 | ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 30 min — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
 | Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
