@@ -89,6 +89,12 @@ describe('alerts content — «Письма от сайта»', () => {
   )
 })
 
+describe('alerts content — mark resolved (resolve-payment-issues SC-19)', () => {
+  it.each(['Walk oversold', 'payment amount mismatch for order …'])('«%s» says to mark the issue resolved', (name) => {
+    expect(allAlerts().find(a => a.name === name)?.action).toMatch(/решённ/)
+  })
+})
+
 describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () => {
   it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Заказы»', (name) => {
     const alert = allAlerts().find(a => a.name === name)
