@@ -528,15 +528,12 @@ Full user management for superadmins. Builds on the read-only users list from se
 - `PATCH /api/admin/users/[id]` — update role or blockedAt
 - `DELETE /api/admin/users/[id]` — soft-delete
 
-### 8. Cron job: expired token cleanup
+### ✅ 8. Cron job: expired token cleanup
 Periodic cleanup of stale rows that accumulate over time but are never automatically removed.
 
-**Tables to clean:**
-- `LoginCode` — delete rows where `expiresAt < NOW()` or `usedAt IS NOT NULL`
-- `PasswordResetToken` — delete rows where `expiresAt < NOW()` or `usedAt IS NOT NULL`
-- `AdminLoginChallenge` — delete rows where `expiresAt < NOW()` or `usedAt IS NOT NULL`
+**Tables to clean:** `LoginCode`, `PasswordResetToken`, `AdminLoginChallenge` — delete rows whose `expiresAt` or `usedAt` is more than 24 h ago (the grace period keeps the «код истёк» message working for recently expired codes).
 
-**Implementation:** a script in `scripts/cleanup-expired-tokens.ts` running via `pnpm exec ts-node` scheduled as a daily cron job on the Selectel VPS (system crontab or PM2 cron mode).
+**Implementation:** `lib/jobs/cleanupExpiredTokens.ts` behind `GET|POST /api/cron/cleanup-expired-tokens` (same `CRON_SECRET` auth, logging and heartbeat pattern as the other cron routes), called daily from the `deploy` crontab — see `dev/infrastructure.md` «Expired token cleanup cron». The crontab line and heartbeat are added on the server by hand.
 
 ### 2. Admin: FAQ management
 Lets the admin create, edit, delete, and reorder FAQ items without a code deploy.

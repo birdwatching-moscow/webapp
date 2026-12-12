@@ -91,6 +91,10 @@ export const RECONCILE_CALL_DELAY_MS = 250
 export const OPEN_ISSUES_DIGEST_MIN_AGE_HOURS = 24
 export const OPEN_ISSUES_DIGEST_MAX_LISTED = 20
 
+// Daily cleanup of LoginCode / PasswordResetToken / AdminLoginChallenge (lib/jobs/cleanupExpiredTokens.ts).
+// Rows are kept a day after expiry/use so the sign-in form can still say «код истёк» instead of «неверный код».
+export const TOKEN_CLEANUP_RETENTION_MS = 24 * 60 * 60 * 1000
+
 export const SORT_ASC = { sortOrder: 'asc' } as const
 
 // ЮKassa: `description` and receipt `items[].description` are both capped at 128 chars [verify limit]
