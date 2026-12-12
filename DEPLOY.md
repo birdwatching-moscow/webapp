@@ -72,8 +72,9 @@ pnpm build
 
 ```bash
 sudo npm install -g pm2
-cd ~/birdwatching_moscow
-pm2 start "pnpm start" --name birdwatching --cwd ~/birdwatching_moscow
+cd ~/staging/birdwatching_moscow
+pnpm exec prisma migrate deploy   # the app no longer migrates on start; deploys run this before restarting
+pm2 start ecosystem.config.cjs --only birdwatching   # app definitions + memory limit: ecosystem.config.cjs, dev/infrastructure.md «pm2 apps and memory limit»
 pm2 startup
 pm2 save
 ```
