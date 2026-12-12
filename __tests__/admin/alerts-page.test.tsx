@@ -25,6 +25,7 @@ const SITE_EMAILS = [
   'walk reminder not sent / walk reminders run failed',
   'closing finished events failed',
   'CRON_SECRET is not set',
+  'Требуют проверки: N заказов',
   '… failed (другие ошибки)',
 ]
 
@@ -33,6 +34,7 @@ const EXPECTED_ALERTS = [
   'prod-site / prod-walks / staging-site',
   'walk-reminders-staging / walk-reminders-prod',
   'payment-reconcile-staging / payment-reconcile-prod',
+  'open-issues-digest-staging / open-issues-digest-prod',
   'server-disk',
   'server-pm2',
   'db-backup-prod',
