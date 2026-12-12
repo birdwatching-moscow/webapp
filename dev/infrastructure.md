@@ -14,6 +14,23 @@ The project is deployed on a VPS, not a serverless platform. This means:
 
 **Configured outside the repo:** IP address, SSH key, nginx config, systemd unit for the app process.
 
+### Server
+
+| | |
+|---|---|
+| RAM | 3.8 GiB |
+| Swap | 2 GiB file `/swapfile` (in `/etc/fstab`, survives reboots), `vm.swappiness=10` (`/etc/sysctl.d/99-swappiness.conf`) — used only when RAM is nearly full |
+| Disk | 20 GB, one filesystem `/` (57 % used in Dec 2026; `server-disk` alerts at 80 %) |
+| Users | `deploy` — runs both pm2 apps, owns the crontab and the checkouts in `~/staging` and `~/prod`; has `sudo`. `root` — only for system changes |
+
+**Memory budget:** both apps are capped at 600M each (`ecosystem.config.cjs`), plus PostgreSQL, plus a deploy build (`next build`, ~1–1.5 GB while it runs). That fits in 3.8 GiB; swap is the safety margin. If you add another service or raise the cap, check `free -h` first.
+
+**Getting root / the `deploy` sudo password.** Both passwords are in the team password manager. Root cannot log in over SSH with a key. If a password is lost:
+1. Selectel control panel → the server → **Консоль** tab. The root password is shown at the top of that page (**Логин: root, Пароль**, with a copy button).
+2. In the console, log in as `root` with that password (if it shows an old `deploy` session, run `su -` and enter the root password).
+3. `passwd deploy` sets a new `deploy` password without the old one. Save it in the password manager.
+4. Type `exit` and do the rest from a normal SSH session as `deploy` with `sudo` — copy-paste is awkward in the web console.
+
 ---
 
 ## PostgreSQL
@@ -411,6 +428,25 @@ AUTH_URL="https://birdwatching.moscow"
 - ЮKassa return_url in payments
 
 ---
+
+## Production launch checklist
+
+The server-side steps for production, collected from the sections above. Do them after the launch code is on `main` and the prod deploy has run, as `deploy`.
+
+1. **Start prod from `ecosystem.config.cjs`.** `birdwatching-prod` still runs from the old `bash -c "PORT=3001 pnpm start"` definition, under which pm2's 600M memory limit never applies (see «pm2 apps and memory limit»). Run it from the **prod** folder, so the config matches `main`:
+   ```bash
+   cd /home/deploy/prod/birdwatching_moscow
+   ls ecosystem.config.cjs                               # the prod deploy brought it
+   pm2 delete birdwatching-prod
+   pm2 start ecosystem.config.cjs --only birdwatching-prod
+   pm2 save
+   pm2 describe birdwatching-prod | grep -E "script path|exec cwd|max memory"
+   #   …/prod/birdwatching_moscow/node_modules/next/dist/bin/next, exec cwd …/prod/…, 629145600
+   ss -ltn | grep 3001
+   ```
+2. **`.env.production` in the prod folder:** `APP_URL`/`AUTH_URL` (above), `APP_ENV=production`, the `bm-production` `LOGTAIL_TOKEN` + `LOGTAIL_INGESTING_HOST`, `ALERT_EMAIL` (shared inbox), and a `CRON_SECRET` different from staging («Walk reminder cron → Production setup»). Then `pm2 restart birdwatching-prod --update-env`.
+3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats).
+4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod` and `open-issues-digest-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
 
 ## Local development
 
