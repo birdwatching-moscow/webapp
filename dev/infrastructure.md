@@ -344,6 +344,8 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 
 **Plan limit:** on the current BetterStack plan an alert's «on data from» window is at most **30 minutes** (longer windows are greyed out). Thresholds below are written for that; the copy on `/admin/alerts` (`lib/admin/alertsContent.ts`) must say the same window.
 
+**Recovery period = the alert's window.** Set each log alert's «Recovery period» to the same length as its «on data from» window (e.g. 30 minutes for a 30-minute window), keep «create a single incident». With a short recovery period (BetterStack's default 1 minute) the incident closes between checks while the events are still inside the window, and the next check opens a **new** incident with a new email — one burst of events turns into an email every 5–10 minutes (seen in the fire drill on «Cron endpoint probing»). Answer alert emails with **Acknowledge**, not Resolve: resolving while the condition still holds also starts a new incident at the next check.
+
 | Alert | Condition | Threshold |
 |---|---|---|
 | Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
