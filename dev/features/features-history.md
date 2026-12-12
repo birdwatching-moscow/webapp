@@ -336,3 +336,18 @@ Implemented full Header with CSS Modules (mobile-first). Mobile overlay is `posi
 ### Summary
 
 Wired the three missing infrastructure pieces needed before admin image management works end-to-end. Added `remotePatterns` for `storage.yandexcloud.net` to `next.config.ts`. Created `POST /api/admin/upload` — validates session role (ADMIN/SUPERADMIN), enforces image MIME allow-list and 5 MB cap, uploads via the existing `s3` client with `public-read` ACL and a `uploads/<uuid>.<ext>` key, and returns the public URL. Created `components/Providers.tsx` as the sole new `'use client'` boundary wrapping `SessionProvider` and `NavigationGuardProvider`; root layout stays a Server Component. CSP `img-src` updated in `middleware.ts` to allow `storage.yandexcloud.net`. Contact page removed. jsdom `Request.formData()` patched in test setup to handle `File` objects correctly with Vitest 4.
+
+## Alert Coverage Gaps
+
+**Branch:** alert-coverage-gaps
+**Completed:** merged in PR #154
+
+### Goals
+
+- Every unhandled server error in any route, server action or page reaches the logs at error level (alert email + BetterStack) via `onRequestError` in `instrumentation.ts`
+- Email sending failures (login codes, tickets) are logged to BetterStack without going through `alertSink`, plus a BetterStack «Email sending failed» log alert, an entry on `/admin/alerts` and in `dev/infrastructure.md`
+- No secrets, addresses, codes, headers or request bodies in any log record
+
+### Summary
+
+Spec and handoff in `dev/specs/alert-coverage-gaps/`. Merged into `staging` via PR #154 (entry added retroactively).
