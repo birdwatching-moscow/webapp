@@ -36,26 +36,28 @@ DATABASE_URL=postgresql://user:password@host:5432/birdwatching_moscow
 
 **Role:** transactional email — welcome, password reset, login code, payment confirmation.
 
-SMTP gateway: `postbox.cloud.yandex.net:587` (STARTTLS). The host is hardcoded in `lib/constants.ts` and requires no env configuration.
+Sent through the Postbox **SES-compatible API** (`@aws-sdk/client-sesv2`, endpoint `https://postbox.cloud.yandex.net`, region `ru-central1`), configured in `lib/mail.ts`. No SMTP.
 
 A verified sender domain is required — add DKIM and SPF DNS records via the Yandex Cloud console.
 
 **Getting credentials:**
 ```bash
 yc iam api-key create --scope yc.postbox.send
-# id     → POSTBOX_SMTP_USER
-# secret → POSTBOX_SMTP_PASSWORD
+# id     → POSTBOX_KEY_ID
+# secret → POSTBOX_KEY_SECRET
 ```
 
-**Env variables:**
+**Env variables** (`.env.production` on the server):
 ```
-POSTBOX_SMTP_USER=        # id from api-key create
-POSTBOX_SMTP_PASSWORD=    # secret from api-key create
-POSTBOX_FROM_ADDRESS=     # verified sender address
-POSTBOX_FROM_NAME=Птицы Москвы
+POSTBOX_KEY_ID=           # id from api-key create
+POSTBOX_KEY_SECRET=       # secret from api-key create
+POSTBOX_FROM_ADDRESS=     # verified sender address, e.g. no-reply@birdwatching.moscow
+POSTBOX_FROM_NAME='Birdwatching Moscow'
 ```
 
-**Local development:** if `POSTBOX_SMTP_USER` is unset, `sendMail()` skips silently — no error.
+⚠️ Older versions of this doc named them `POSTBOX_SMTP_USER` / `POSTBOX_SMTP_PASSWORD` — the code never read those. If a server has only the old names, **no email is sent at all** (login codes, tickets, alerts). Check names (not values) with `grep -o '^POSTBOX_[A-Z_]*' .env.production`, then confirm with «Отправить тестовое письмо» on `/admin/alerts`.
+
+**When `POSTBOX_KEY_ID` is unset** (local development, or a misconfigured server): every send is skipped and returns false; the mail logger writes `mail not configured` at warn once per process, and «Отправить тестовое письмо» shows «Почта не настроена на этом сервере».
 
 ---
 
@@ -340,14 +342,16 @@ Paste the printed heartbeat URLs into the crontab lines. SSL- and domain-expiry 
 
 The app ships every log record with the fields `level`, `message`, `scope`, `environment` (from `APP_ENV`, e.g. `staging` / `production`). For each alert, add a Boolean metric with a `CASE … END` expression on those fields, chart it filtered to `= 1`, and add a **threshold** alert on the chart. Always filter by `environment` so staging noise doesn't page for production.
 
+**Plan limit:** on the current BetterStack plan an alert's «on data from» window is at most **30 minutes** (longer windows are greyed out). Thresholds below are written for that; the copy on `/admin/alerts` (`lib/admin/alertsContent.ts`) must say the same window.
+
 | Alert | Condition | Threshold |
 |---|---|---|
 | Error spike | `level = 'error'` | > 10 in 5 min (the per-message email alerts collapse a flood into one email) |
 | Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
-| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 1 h |
+| Probing the cron endpoint | `message = 'unauthorized walk reminders call'` | ≥ 2 in 30 min (covers all three cron routes only if the query also matches `unauthorized payment reconciliation call` / `unauthorized open issues digest call`) |
 | ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
-| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
+| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 30 min — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
 | Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
 | Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram). Fires once per order and mismatch text: repeats of the same flag (webhook redeliveries) are logged at `info` as `amount mismatch already flagged for order …` (not matched by this query), and the stuck-payment job no longer re-checks orders that have a `paymentIssue` |
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
