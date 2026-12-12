@@ -15,6 +15,7 @@ import {
 } from '@/lib/constants'
 import type { Prisma } from '@/generated/prisma/client'
 import { createAppLogger } from '@/lib/appLogger'
+import { HOLDING_ORDER_STATUSES } from '@/lib/orderStatus'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import type { CheckoutErrorCode, WalkSnapshot, CreatedOrder, OrderLineItem } from '@/types/checkout'
 
@@ -26,6 +27,34 @@ const MS_PER_MINUTE = 60 * 1000
 // required for the mocked '@/lib/prisma' module to resolve correctly in tests.
 async function getPrisma() {
   return (await import('@/lib/prisma')).prisma
+}
+
+/**
+ * Sold tickets plus seats held by unexpired unpaid orders. Call only after locking the Walk row
+ * FOR UPDATE, so concurrent checkouts for the same walk count one after another.
+ */
+async function countTakenSeats(tx: Prisma.TransactionClient, walkId: string, now: Date): Promise<number> {
+  const [soldCount, heldItems] = await Promise.all([
+    tx.ticket.count({ where: { walkId } }),
+    tx.orderItem.findMany({
+      where: { walkId, order: { status: { in: [...HOLDING_ORDER_STATUSES] }, expiresAt: { gt: now } } },
+      select: { quantity: true },
+    }),
+  ])
+  return soldCount + heldItems.reduce((sum, item) => sum + item.quantity, 0)
+}
+
+/** A PENDING order whose payment could not be created must not keep its seats for the whole hold. */
+async function releaseHold(orderId: string): Promise<void> {
+  try {
+    const prisma = await getPrisma()
+    await prisma.$transaction(async (tx) => {
+      await tx.order.updateMany({ where: { id: orderId, status: 'PENDING' }, data: { status: 'FAILED' } })
+    })
+  } catch (err) {
+    // Best effort: the hold still ends at expiresAt.
+    log.error('failed to release the seat hold of an order', { orderId, err })
+  }
 }
 
 class CheckoutError extends Error {
@@ -52,15 +81,7 @@ async function createPendingOrder(
 
     const [walk] = (await tx.walk.findMany({ where: { id: walkId } })) as WalkSnapshot[]
 
-    const [soldCount, activeOrderItems] = await Promise.all([
-      tx.ticket.count({ where: { walkId } }),
-      tx.orderItem.findMany({
-        where: { walkId, order: { status: 'AWAITING_PAYMENT', expiresAt: { gt: now } } },
-      }),
-    ])
-
-    const orderSeats = activeOrderItems.reduce((sum, item) => sum + item.quantity, 0)
-    if (soldCount + orderSeats + quantity > walk.capacity) {
+    if ((await countTakenSeats(tx, walkId, now)) + quantity > walk.capacity) {
       throw new CheckoutError(CHECKOUT_ERROR_CODE.capacityExceeded, HTTP_STATUS_CONFLICT)
     }
 
@@ -113,16 +134,8 @@ async function createPendingOrderMultiType(
       throw new CheckoutError('INVALID_TICKET_TYPE', 400)
     }
 
-    const [soldCount, activeOrderItems] = await Promise.all([
-      tx.ticket.count({ where: { walkId } }),
-      tx.orderItem.findMany({
-        where: { walkId, order: { status: 'AWAITING_PAYMENT', expiresAt: { gt: now } } },
-      }),
-    ])
-
     const totalQty = lineItems.reduce((sum, li) => sum + li.quantity, 0)
-    const orderSeats = activeOrderItems.reduce((sum, item) => sum + item.quantity, 0)
-    if (soldCount + orderSeats + totalQty > walk.capacity) {
+    if ((await countTakenSeats(tx, walkId, now)) + totalQty > walk.capacity) {
       throw new CheckoutError(CHECKOUT_ERROR_CODE.capacityExceeded, HTTP_STATUS_CONFLICT)
     }
 
@@ -242,6 +255,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ orderId: order.id, confirmationUrl: paymentResult.confirmationUrl })
   } catch (error) {
     log.error('ЮKassa create payment failed', { err: error })
+    await releaseHold(order.id)
     return NextResponse.json({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' }, { status: HTTP_STATUS_BAD_GATEWAY })
   }
 }
