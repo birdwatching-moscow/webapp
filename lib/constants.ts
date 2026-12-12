@@ -87,6 +87,10 @@ export const RECONCILE_BATCH_SIZE = 50
 // Pause between ЮKassa calls — our own conservative pacing, not a documented limit
 export const RECONCILE_CALL_DELAY_MS = 250
 
+// Daily «Требуют проверки» digest (lib/jobs/sendOpenIssuesDigest.ts)
+export const OPEN_ISSUES_DIGEST_MIN_AGE_HOURS = 24
+export const OPEN_ISSUES_DIGEST_MAX_LISTED = 20
+
 export const SORT_ASC = { sortOrder: 'asc' } as const
 
 // ЮKassa: `description` and receipt `items[].description` are both capped at 128 chars [verify limit]

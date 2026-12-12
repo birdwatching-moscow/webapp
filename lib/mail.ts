@@ -5,10 +5,13 @@ import {
 } from '@/lib/constants'
 import { escapeHtml, ticketInfoToHtml, ticketInfoToText } from '@/lib/ticketInfoEmail'
 import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/lib/moscowTime'
+import { makeSupportReference } from '@/utils/supportReference'
+import { pluralRu } from '@/utils/pluralRu'
+import { ROUTES } from '@/utils/routes'
 import { createLogger, composeSinks, defaultSink, type Logger, type LogContext } from '@/lib/logger'
 import { createLogtailSink } from '@/lib/logtailSink'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed' | 'alert-test'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed' | 'alert-test' | 'open-issues-digest'
 
 interface MailTemplate {
   subject: string
@@ -334,6 +337,51 @@ function alertRecipientsChangedTemplate(data: Record<string, string>): MailTempl
   }
 }
 
+type DigestItem = { id: string; issue: string; createdAt: string }
+
+// The «Заказ abc12345: …» short id used elsewhere in emails and ЮKassa descriptions
+const ORDER_SHORT_ID_LENGTH = 8
+
+/** Daily list of payment issues nobody has resolved yet (lib/jobs/sendOpenIssuesDigest.ts). No buyer data. */
+function openIssuesDigestTemplate(data: Record<string, string>): MailTemplate {
+  const origin = appUrl().replace(/^https?:\/\//, '')
+  const total = Number(data.total ?? 0)
+  const items = JSON.parse(data.items ?? '[]') as DigestItem[]
+  const ordersUrl = `${appUrl()}${ROUTES.admin.orders}`
+  const counted = pluralRu(total, ['заказ', 'заказа', 'заказов'])
+  const more = total - items.length
+
+  const lines = items.map(item => {
+    const created = new Date(item.createdAt)
+    return {
+      ref: `${makeSupportReference(item.id)} · ${item.id.slice(0, ORDER_SHORT_ID_LENGTH)}`,
+      issue: item.issue,
+      created: `Заказ создан ${formatMoscowDayMonth(created)}, ${formatMoscowTime(created)} (МСК)`,
+      link: `${ordersUrl}/${item.id}`,
+    }
+  })
+  const moreText = more > 0 ? `и ещё ${more} — весь список: ${ordersUrl}` : ''
+
+  return {
+    subject: `[${origin}] Требуют проверки: ${counted}`,
+    html: emailHtml([
+      rowHero('Требуют проверки', `${esc(counted)} с проблемой оплаты больше суток`),
+      ...lines.map(l => rowSection(
+        esc(l.ref),
+        `${esc(l.issue)}<br>${esc(l.created)}<br><a href="${esc(l.link)}" style="color: #3f4fa6;">${esc(l.link)}</a>`,
+      )),
+      ...(moreText ? [rowBody(`и ещё ${more} — <a href="${esc(ordersUrl)}" style="color: #3f4fa6;">${esc(ordersUrl)}</a>`, 32)] : []),
+      rowNote('Откройте каждый заказ, разберитесь и отметьте проблему решённой — тогда он пропадёт из этого письма.', 32),
+    ]),
+    text: [
+      `Требуют проверки: ${counted} с проблемой оплаты больше суток.`,
+      ...lines.map(l => `\n${l.ref}\n${l.issue}\n${l.created}\n${l.link}`),
+      moreText ? `\n${moreText}` : '',
+      '\nОткройте каждый заказ, разберитесь и отметьте проблему решённой — тогда он пропадёт из этого письма.',
+    ].filter(Boolean).join('\n'),
+  }
+}
+
 /** Sent from the «Алерты» page to check the alert-email path. Must not look like a real error alert. */
 function alertTestTemplate(data: Record<string, string>): MailTemplate {
   const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -399,6 +447,7 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'error-alert':       return errorAlertTemplate(data)
     case 'alert-recipients-changed': return alertRecipientsChangedTemplate(data)
     case 'alert-test':        return alertTestTemplate(data)
+    case 'open-issues-digest': return openIssuesDigestTemplate(data)
   }
 }
 

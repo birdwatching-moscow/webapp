@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import { effectiveOrderStatus } from '@/lib/admin/userPurchases'
+import { OPEN_PAYMENT_ISSUE_WHERE } from '@/lib/admin/paymentIssue'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 import { formatKopecksShort } from '@/utils/formatMoney'
 import { ROUTES } from '@/utils/routes'
@@ -14,7 +15,7 @@ export const MAX_OPEN_ISSUES = 50
 
 export const findOpenIssues = () =>
   prisma.order.findMany({
-    where: { paymentIssue: { not: null }, paymentIssueResolvedAt: null },
+    where: OPEN_PAYMENT_ISSUE_WHERE,
     orderBy: { createdAt: 'desc' },
     take: MAX_OPEN_ISSUES + 1,
     select: {
