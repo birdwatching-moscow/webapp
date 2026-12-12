@@ -71,6 +71,8 @@ async function runReconciliation(now: Date): Promise<ReconcileCounts> {
     where: {
       status: { in: ['PENDING', 'AWAITING_PAYMENT'] },
       yooKassaPaymentId: { not: null },
+      // Already flagged (amount mismatch): reported once and waiting for an admin — don't ask ЮKassa again.
+      paymentIssue: null,
       createdAt: {
         gte: new Date(now.getTime() - RECONCILE_LOOKBACK_HOURS * MS_PER_HOUR),
         lte: new Date(now.getTime() - RECONCILE_MIN_AGE_MINUTES * MS_PER_MINUTE),

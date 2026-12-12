@@ -95,6 +95,15 @@ describe('alerts content — mark resolved (resolve-payment-issues SC-19)', () =
   })
 })
 
+describe('alerts content — mismatch emailed once (mismatch-alert-repeats SC-8)', () => {
+  it('the mismatch entry says the email comes once per order', () => {
+    const alert = allAlerts().find(a => a.name === 'payment amount mismatch for order …')
+    expect(`${alert?.when} ${alert?.action}`).toMatch(/один раз/)
+    expect(alert?.action).toContain('Заказы')
+    expect(alert?.action).toMatch(/решённ/)
+  })
+})
+
 describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () => {
   it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Заказы»', (name) => {
     const alert = allAlerts().find(a => a.name === name)

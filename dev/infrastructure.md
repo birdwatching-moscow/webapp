@@ -328,7 +328,7 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
 | ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 1 h — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
 | Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
-| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram) |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram). Fires once per order and mismatch text: repeats of the same flag (webhook redeliveries) are logged at `info` as `amount mismatch already flagged for order …` (not matched by this query), and the stuck-payment job no longer re-checks orders that have a `paymentIssue` |
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
 | Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
