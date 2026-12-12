@@ -278,13 +278,16 @@ The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by ha
 - Same auth and header file as the other cron routes (`lib/api/cronAuth.ts`). Safe to call by hand any number of times.
 - Time of day doesn't matter; the line below runs at 03:00 Moscow on a UTC server (`0 0 * * *`).
 
-**Heartbeat:** BetterStack → Heartbeats → *Create heartbeat* `token-cleanup-staging`: period **1 day**, grace **1 hour**.
+**Heartbeat:** BetterStack → Heartbeats → *Create heartbeat* `token-cleanup-staging`: period **1 day**, grace **1 hour**. Use the ping URL exactly as BetterStack shows it (currently `https://incidents.betterstack.com/api/v1/heartbeat/<id>`).
 
-**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens` → `200` and counts):
+**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens` → `200` and counts). Installed on staging since 2026-12-12:
 
 ```
-0 0 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens >> /home/deploy/cron-cleanup-expired-tokens.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<token-cleanup-staging-id> > /dev/null
+# Expired token cleanup: staging (daily 00:00 UTC = 03:00 Moscow)
+0 0 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens >> /home/deploy/cron-cleanup-expired-tokens.log 2>&1 && curl -fsS -m 10 <token-cleanup-staging ping URL> > /dev/null
 ```
+
+Check a run with `tail -n 3 /home/deploy/cron-cleanup-expired-tokens.log` — one JSON line with the counts per run.
 
 **Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-cleanup-expired-tokens-prod.log` and a `token-cleanup-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
 
@@ -338,6 +341,8 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `payment-reconcile-prod` | 10 min / 10 min | prod crontab line (pause while prod is stopped; create by hand) |
 | `open-issues-digest-staging` | 1 day / 2 h | staging crontab line — see «Open issues digest cron» (create by hand) |
 | `open-issues-digest-prod` | 1 day / 2 h | prod crontab line (pause while prod is stopped; create by hand) |
+| `token-cleanup-staging` | 1 day / 1 h | staging crontab line — see «Expired token cleanup cron» (create by hand) |
+| `token-cleanup-prod` | 1 day / 1 h | prod crontab line (create at prod launch, by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
 | `server-resources` | 10 min / 5 min | `scripts/ops/check-resources.mjs` every 5 min — pings only while available memory (`MemAvailable`) is ≥ 10 % and the 5-min load average is ≤ 2 × CPU count. So it alerts after ~15 min of trouble, not on a deploy build's short spike. Optional args: `[min-available-%] [max-load-per-cpu]` |
@@ -464,8 +469,8 @@ The server-side steps for production, collected from the sections above. Do them
    ss -ltn | grep 3001
    ```
 2. **`.env.production` in the prod folder:** `APP_URL`/`AUTH_URL` (above), `APP_ENV=production`, the `bm-production` `LOGTAIL_TOKEN` + `LOGTAIL_INGESTING_HOST`, `ALERT_EMAIL` (shared inbox), and a `CRON_SECRET` different from staging («Walk reminder cron → Production setup»). Then `pm2 restart birdwatching-prod --update-env`.
-3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats).
-4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod` and `open-issues-digest-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
+3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest, expired token cleanup (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats). Test the token cleanup once by hand first (`curl … http://127.0.0.1:3001/api/cron/cleanup-expired-tokens` with `.cron-walk-reminders-prod` → `200` and counts).
+4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod`, `open-issues-digest-prod` and `token-cleanup-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
 
 ## Local development
 
