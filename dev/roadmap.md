@@ -533,7 +533,7 @@ Periodic cleanup of stale rows that accumulate over time but are never automatic
 
 **Tables to clean:** `LoginCode`, `PasswordResetToken`, `AdminLoginChallenge` — delete rows whose `expiresAt` or `usedAt` is more than 24 h ago (the grace period keeps the «код истёк» message working for recently expired codes).
 
-**Implementation:** `lib/jobs/cleanupExpiredTokens.ts` behind `GET|POST /api/cron/cleanup-expired-tokens` (same `CRON_SECRET` auth, logging and heartbeat pattern as the other cron routes), called daily from the `deploy` crontab — see `dev/infrastructure.md` «Expired token cleanup cron». The crontab line and heartbeat are added on the server by hand.
+**Implementation:** `lib/jobs/cleanupExpiredTokens.ts` behind `GET|POST /api/cron/cleanup-expired-tokens` (same `CRON_SECRET` auth, logging and heartbeat pattern as the other cron routes), called daily from the `deploy` crontab — see `dev/infrastructure.md` «Expired token cleanup cron» (PR #173). Staging: crontab line + `token-cleanup-staging` heartbeat installed 2026-12-12 (first manual run deleted 28 login codes, 4 reset tokens, 14 admin challenges). Production: crontab line + `token-cleanup-prod` heartbeat at prod launch — listed in the «Production launch checklist».
 
 ### 2. Admin: FAQ management
 Lets the admin create, edit, delete, and reorder FAQ items without a code deploy.

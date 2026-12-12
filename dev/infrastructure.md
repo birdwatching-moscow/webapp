@@ -127,7 +127,7 @@ Responses:
 **Heartbeat (dead man's switch).** Each cron line pings a BetterStack heartbeat URL **only if the call returned 2xx** (`--fail-with-body` turns 4xx/5xx into a failure while still writing the response to the log, and `&&` skips the ping). If no ping arrives within period + grace, BetterStack alerts.
 
 1. BetterStack → Uptime → Heartbeats → *Create heartbeat*: period **1 hour**, grace **15 minutes**, choose the alert recipients (email/Telegram). One heartbeat per environment (`walk-reminders-staging`, `walk-reminders-prod`).
-2. Copy its URL (`https://uptime.betterstack.com/api/v1/heartbeat/<id>`) into the crontab line — see the crontab steps below. The URL is not secret-critical (it can only report "alive"), but keep it out of the repo anyway.
+2. Copy its URL (`https://incidents.betterstack.com/api/v1/heartbeat/<id>`) into the crontab line — see the crontab steps below. The URL is not secret-critical (it can only report "alive"), but keep it out of the repo anyway.
 3. While an environment is intentionally stopped, comment out its crontab line (`#`) and pause its heartbeat in BetterStack, otherwise it alerts every hour.
 
 
@@ -164,7 +164,7 @@ The cron calls the app **directly on `127.0.0.1:3000`, not through nginx**: the 
    `500 Not configured` → app does not see `CRON_SECRET` (wrong file or not restarted); `401` JSON → header file and `.env.production` values differ; `404` → reminder code not deployed.
 5. **Crontab** (`crontab -e` as `deploy`; absolute paths, file must end with a newline):
    ```
-   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<staging-heartbeat-id> > /dev/null
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders.log 2>&1 && curl -fsS -m 10 https://incidents.betterstack.com/api/v1/heartbeat/<staging-heartbeat-id> > /dev/null
    ```
    Check with `crontab -l` and, after the next full hour, `tail -n 3 /home/deploy/cron-walk-reminders.log` (this server's `tail` needs `-n 3`, not `-3`).
 
@@ -218,7 +218,7 @@ Use a **different secret from staging**, so a leaked staging secret cannot trigg
    ```
 5. **Add a second line to the same crontab** (`crontab -e` as `deploy`, keep the staging line):
    ```
-   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<prod-heartbeat-id> > /dev/null
+   0 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders-prod http://127.0.0.1:3001/api/cron/walk-reminders >> /home/deploy/cron-walk-reminders-prod.log 2>&1 && curl -fsS -m 10 https://incidents.betterstack.com/api/v1/heartbeat/<prod-heartbeat-id> > /dev/null
    ```
    `crontab -l` should then show two lines: staging (`:3000`, `.cron-walk-reminders`) and production (`:3001`, `.cron-walk-reminders-prod`).
 
@@ -243,7 +243,7 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 **Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments` → `200` and counts):
 
 ```
-*/10 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments >> /home/deploy/cron-reconcile-payments.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<payment-reconcile-staging-id> > /dev/null
+*/10 * * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments >> /home/deploy/cron-reconcile-payments.log 2>&1 && curl -fsS -m 10 https://incidents.betterstack.com/api/v1/heartbeat/<payment-reconcile-staging-id> > /dev/null
 ```
 
 **Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-reconcile-payments-prod.log` and the `payment-reconcile-prod` heartbeat.
@@ -264,7 +264,7 @@ The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by ha
 **Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/open-issues-digest` → `200` and counts):
 
 ```
-0 6 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/open-issues-digest >> /home/deploy/cron-open-issues-digest.log 2>&1 && curl -fsS -m 10 <open-issues-digest-staging ping URL> > /dev/null
+0 6 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/open-issues-digest >> /home/deploy/cron-open-issues-digest.log 2>&1 && curl -fsS -m 10 https://incidents.betterstack.com/api/v1/heartbeat/<open-issues-digest-staging-id> > /dev/null
 ```
 
 **Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-open-issues-digest-prod.log` and the `open-issues-digest-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
@@ -278,13 +278,16 @@ The heartbeats are not in `scripts/ops/betterstack-setup.mjs`; create them by ha
 - Same auth and header file as the other cron routes (`lib/api/cronAuth.ts`). Safe to call by hand any number of times.
 - Time of day doesn't matter; the line below runs at 03:00 Moscow on a UTC server (`0 0 * * *`).
 
-**Heartbeat:** BetterStack → Heartbeats → *Create heartbeat* `token-cleanup-staging`: period **1 day**, grace **1 hour**.
+**Heartbeat:** BetterStack → Heartbeats → *Create heartbeat* `token-cleanup-staging`: period **1 day**, grace **1 hour**. Use the ping URL exactly as BetterStack shows it.
 
-**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens` → `200` and counts):
+**Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens` → `200` and counts). Installed on staging since 2026-12-12:
 
 ```
-0 0 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens >> /home/deploy/cron-cleanup-expired-tokens.log 2>&1 && curl -fsS -m 10 https://uptime.betterstack.com/api/v1/heartbeat/<token-cleanup-staging-id> > /dev/null
+# Expired token cleanup: staging (daily 00:00 UTC = 03:00 Moscow)
+0 0 * * * curl -sS --fail-with-body -X POST -w "\n" -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/cleanup-expired-tokens >> /home/deploy/cron-cleanup-expired-tokens.log 2>&1 && curl -fsS -m 10 https://incidents.betterstack.com/api/v1/heartbeat/<token-cleanup-staging-id> > /dev/null
 ```
+
+Check a run with `tail -n 3 /home/deploy/cron-cleanup-expired-tokens.log` — one JSON line with the counts per run.
 
 **Production** (when it launches): same line with port `3001`, `.cron-walk-reminders-prod`, `cron-cleanup-expired-tokens-prod.log` and a `token-cleanup-prod` heartbeat. The heartbeats are created by hand (not in `scripts/ops/betterstack-setup.mjs`).
 
@@ -338,6 +341,8 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `payment-reconcile-prod` | 10 min / 10 min | prod crontab line (pause while prod is stopped; create by hand) |
 | `open-issues-digest-staging` | 1 day / 2 h | staging crontab line — see «Open issues digest cron» (create by hand) |
 | `open-issues-digest-prod` | 1 day / 2 h | prod crontab line (pause while prod is stopped; create by hand) |
+| `token-cleanup-staging` | 1 day / 1 h | staging crontab line — see «Expired token cleanup cron» (create by hand) |
+| `token-cleanup-prod` | 1 day / 1 h | prod crontab line (create at prod launch, by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
 | `server-resources` | 10 min / 5 min | `scripts/ops/check-resources.mjs` every 5 min — pings only while available memory (`MemAvailable`) is ≥ 10 % and the 5-min load average is ≤ 2 × CPU count. So it alerts after ~15 min of trouble, not on a deploy build's short spike. Optional args: `[min-available-%] [max-load-per-cpu]` |
@@ -346,10 +351,10 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 The scripts live in the repo under `scripts/ops/`, so every staging deploy updates them on the server. The crontab runs them from the **staging** checkout (always present and current), as the `deploy` user — no sudo needed:
 
 ```
-5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://uptime.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
-10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
-*/5 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-resources.mjs https://uptime.betterstack.com/api/v1/heartbeat/<server-resources-id> >> /home/deploy/ops-checks.log 2>&1
-30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://uptime.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
+5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://incidents.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
+10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://incidents.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
+*/5 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-resources.mjs https://incidents.betterstack.com/api/v1/heartbeat/<server-resources-id> >> /home/deploy/ops-checks.log 2>&1
+30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://incidents.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
 ```
 - Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
 - Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
@@ -464,8 +469,8 @@ The server-side steps for production, collected from the sections above. Do them
    ss -ltn | grep 3001
    ```
 2. **`.env.production` in the prod folder:** `APP_URL`/`AUTH_URL` (above), `APP_ENV=production`, the `bm-production` `LOGTAIL_TOKEN` + `LOGTAIL_INGESTING_HOST`, `ALERT_EMAIL` (shared inbox), and a `CRON_SECRET` different from staging («Walk reminder cron → Production setup»). Then `pm2 restart birdwatching-prod --update-env`.
-3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats).
-4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod` and `open-issues-digest-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
+3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest, expired token cleanup (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats). Test the token cleanup once by hand first (`curl … http://127.0.0.1:3001/api/cron/cleanup-expired-tokens` with `.cron-walk-reminders-prod` → `200` and counts).
+4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod`, `open-issues-digest-prod` and `token-cleanup-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
 
 ## Local development
 
