@@ -5,12 +5,14 @@ declare global {
   var _closeFinishedEventsStarted: boolean | undefined
 }
 
+const CLOSE_FINISHED_EVENTS_INTERVAL_MS = 15 * 60 * 1000
+
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs' && !global._closeFinishedEventsStarted) {
     global._closeFinishedEventsStarted = true
-    const { closeFinishedEvents } = await import('@/lib/jobs/closeFinishedEvents')
-    closeFinishedEvents().catch(console.error)
-    setInterval(() => closeFinishedEvents().catch(console.error), 15 * 60 * 1000)
+    const { runCloseFinishedEvents } = await import('@/lib/jobs/closeFinishedEvents')
+    void runCloseFinishedEvents()
+    setInterval(() => void runCloseFinishedEvents(), CLOSE_FINISHED_EVENTS_INTERVAL_MS)
   }
 }
 
