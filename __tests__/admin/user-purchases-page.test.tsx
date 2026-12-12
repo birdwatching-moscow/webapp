@@ -131,6 +131,21 @@ describe('/admin/users/[id] — purchases table', () => {
   })
 })
 
+describe('/admin/users/[id] — order lookup links (admin-order-lookup SC-15)', () => {
+  it('shows the payment issue as visible text, not only in a tooltip', async () => {
+    await renderPage()
+    const [, second] = screen.getAllByRole('row').slice(1)
+    expect(within(second).getByText('amount mismatch')).toBeInTheDocument()
+  })
+
+  it('links each order date to its order page', async () => {
+    await renderPage()
+    const [first, second] = screen.getAllByRole('row').slice(1)
+    expect(within(first).getAllByRole('link').map(a => a.getAttribute('href'))).toContain('/admin/orders/order-new')
+    expect(within(second).getAllByRole('link').map(a => a.getAttribute('href'))).toContain('/admin/orders/order-old')
+  })
+})
+
 describe('/admin/users/[id] — data access', () => {
   it('loads only the fields it shows — never secrets or payment ids', async () => {
     await renderPage()

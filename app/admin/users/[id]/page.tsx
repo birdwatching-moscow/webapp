@@ -89,7 +89,11 @@ export default async function UserPurchasesPage({ params }: { params: Promise<{ 
             <tbody>
               {rows.map(row => (
                 <tr key={row.id}>
-                  <td><LocalDateTime iso={row.createdAt} /></td>
+                  <td>
+                    <Link href={`${ROUTES.admin.orders}/${row.id}`} className={s.nameLink} title="Открыть заказ">
+                      <LocalDateTime iso={row.createdAt} />
+                    </Link>
+                  </td>
                   <td className={styles.eventCell}>
                     {row.walks.map(w => (
                       <div key={w.id} className={styles.eventLine}>
@@ -110,6 +114,8 @@ export default async function UserPurchasesPage({ params }: { params: Promise<{ 
                           Требует проверки
                         </span>
                       )}
+                      {/* Visible text too: the badge tooltip does not work on touch screens */}
+                      {row.paymentIssue && <span className={styles.issueText}>{row.paymentIssue}</span>}
                     </div>
                   </td>
                 </tr>

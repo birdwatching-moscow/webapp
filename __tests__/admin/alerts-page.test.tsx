@@ -51,6 +51,13 @@ describe('AdminNav — «Алерты» tab', () => {
   })
 })
 
+describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () => {
+  it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Заказы»', (name) => {
+    const alert = allAlerts().find(a => a.name === name)
+    expect(alert?.action).toContain('Заказы')
+  })
+})
+
 describe('alerts content', () => {
   it('describes every alert that is configured', () => {
     expect(allAlerts().map(a => a.name)).toEqual(EXPECTED_ALERTS)

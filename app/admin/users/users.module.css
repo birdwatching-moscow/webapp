@@ -173,6 +173,14 @@
   gap: var(--space-1);
 }
 
+/* The payment issue as text under the badges — readable without hover */
+.issueText {
+  flex-basis: 100%;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+  overflow-wrap: anywhere;
+}
+
 .orderPAID {
   background: #e8f5ec;
   color: #1f7a3b;
