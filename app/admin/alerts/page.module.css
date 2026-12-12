@@ -190,6 +190,22 @@
   color: var(--color-foreground);
 }
 
+/* «Отправить тестовое письмо»: full-width button on mobile, natural width from tablet up */
+.testEmail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (min-width: 768px) {
+  .testEmailButton {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
 /* ─── Wide screens ────────────────────────────────────────────────────────── */
 
 @media (min-width: 1248px) {

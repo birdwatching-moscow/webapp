@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { MANUAL_SECTIONS, PERMISSION_MATRIX, FAQ } from '@/lib/admin/manualContent'
 
-const SUPERADMIN_ONLY_IDS = ['change-role', 'delete-user', 'block-superadmin']
+const SUPERADMIN_ONLY_IDS = ['change-role', 'delete-user', 'block-superadmin', 'alert-recipients', 'alert-test-email']
 const BOTH_ROLES_IDS = ['walks', 'expeditions', 'birdid', 'requests', 'team', 'users-view', 'block-user']
 
 const rowById = (id: string) => {
@@ -58,6 +58,11 @@ describe('MANUAL_SECTIONS', () => {
     const ids = MANUAL_SECTIONS.map(s => s.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/)
+  })
+
+  it('the «Алерты» section mentions the test email button (alert-test-email SC-17)', () => {
+    const alerts = MANUAL_SECTIONS.find(s => s.id === 'alerts')
+    expect(alerts?.can.some(line => line.includes('тестовое письмо'))).toBe(true)
   })
 
   it('includes a «Вход в админку» section', () => {

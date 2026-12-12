@@ -1,25 +1,13 @@
 import { auth } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
 import { isSuperAdmin } from '@/lib/auth/permissions'
 import { ALERT_GROUPS } from '@/lib/admin/alertsContent'
-import { fallbackAlertRecipients } from '@/lib/alertRecipients'
+import { readAlertRecipients } from '@/lib/alertRecipients'
 import { AlertRecipientsForm } from './AlertRecipientsForm'
+import { AlertTestEmailButton } from './AlertTestEmailButton'
 import styles from './page.module.css'
 
-/** The list as stored in the DB (fresh, not the alert cache). A read failure falls back like the alerts do. */
-async function readRecipients(): Promise<{ list: string[]; fromAdmin: boolean }> {
-  try {
-    const rows = await prisma.alertRecipient.findMany({ select: { email: true }, orderBy: { createdAt: 'asc' } })
-    if (rows.length > 0) return { list: rows.map(r => r.email), fromAdmin: true }
-  } catch {
-    // fall through to the server default
-  }
-  return { list: fallbackAlertRecipients(), fromAdmin: false }
-}
-
-
 export default async function AdminAlertsPage() {
-  const [session, recipients] = await Promise.all([auth(), readRecipients()])
+  const [session, recipients] = await Promise.all([auth(), readAlertRecipients()])
   const role = session?.user?.role
   const canEdit = role ? isSuperAdmin(role) : false
 
@@ -45,7 +33,10 @@ export default async function AdminAlertsPage() {
           {recipients.fromAdmin ? 'Список задан в админке' : 'Список по умолчанию на сервере'}
         </p>
         {canEdit ? (
-          <AlertRecipientsForm recipients={recipients.list} />
+          <>
+            <AlertRecipientsForm recipients={recipients.list} />
+            <AlertTestEmailButton />
+          </>
         ) : (
           <>
             <ul className={styles.recipientList}>

@@ -339,6 +339,7 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 
 Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
 - `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
+- `admin:audit` scope (`app/admin/alerts/_actions.ts`): `admin action: alert recipients changed` (`actorId`, `oldCount`, `newCount`); `admin action: test alert email sent` (`actorId`, `recipientCount`) after «Отправить тестовое письмо» on `/admin/alerts` was accepted by Postbox — also the quickest probe that the BetterStack log pipeline works (find it in Live tail); `admin action: test alert email not sent` (`actorId`, `reason`: `not-configured` / `no-recipients` / `send-failed`). The test mail itself goes straight to Postbox, never through `alertSink`; a provider refusal is additionally logged by the mail logger as `mail send failed` (fires «Email sending failed»).
 - `security:admin-auth` scope (`lib/auth/authorize.ts`): `admin sign-in: wrong password` for both the 2FA and the password flow. Blocked or reset-required accounts are rejected before the password check and are not logged here.
 
 ### 5. Email deliverability (Yandex Cloud console → Postbox)

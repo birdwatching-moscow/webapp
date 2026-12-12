@@ -8,7 +8,7 @@ import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/
 import { createLogger, composeSinks, defaultSink, type Logger, type LogContext } from '@/lib/logger'
 import { createLogtailSink } from '@/lib/logtailSink'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed' | 'alert-test'
 
 interface MailTemplate {
   subject: string
@@ -334,6 +334,26 @@ function alertRecipientsChangedTemplate(data: Record<string, string>): MailTempl
   }
 }
 
+/** Sent from the «Алерты» page to check the alert-email path. Must not look like a real error alert. */
+function alertTestTemplate(data: Record<string, string>): MailTemplate {
+  const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const actorName = data.actorName ?? ''
+  const sentAt = new Date(data.time ?? '')
+  const when = `${formatMoscowDayMonth(sentAt)}, ${formatMoscowTime(sentAt)} (МСК)`
+  const message = (name: string) =>
+    `Это тестовое письмо. Его отправил ${name} со страницы «Алерты» ${when}. ` +
+    'Если вы его получили, письма об ошибках работают. Ничего делать не нужно.'
+
+  return {
+    subject: `[${origin}] ТЕСТ: проверка писем об ошибках`,
+    html: emailHtml([
+      rowHero('Проверка писем об ошибках', 'Тестовое письмо'),
+      rowBody(message(esc(actorName))),
+    ]),
+    text: message(actorName),
+  }
+}
+
 function errorAlertTemplate(data: Record<string, string>): MailTemplate {
   const { scope = 'unknown', msg = '', time = '', detail = '' } = data
   const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -378,6 +398,7 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'contact-confirmation': return contactConfirmationTemplate(data)
     case 'error-alert':       return errorAlertTemplate(data)
     case 'alert-recipients-changed': return alertRecipientsChangedTemplate(data)
+    case 'alert-test':        return alertTestTemplate(data)
   }
 }
 
@@ -420,12 +441,15 @@ function describeSendError(err: unknown): LogContext {
   }
 }
 
+/** Postbox credentials are present on this server (otherwise every send is skipped). */
+export const isMailConfigured = (): boolean => Boolean(process.env.POSTBOX_KEY_ID)
+
 /**
  * Sends a mail and reports whether the provider accepted it.
  * Never throws: returns false on provider error or when mail is not configured.
  */
 export async function deliverMail(args: MailArgs): Promise<boolean> {
-  if (!process.env.POSTBOX_KEY_ID) {
+  if (!isMailConfigured()) {
     if (!notConfiguredLogged) {
       notConfiguredLogged = true
       getMailLogger().warn('mail not configured', { kind: args.kind })
