@@ -46,3 +46,15 @@ describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']]
     expect(script.indexOf('rm -rf .next-build')).toBeGreaterThan(-1)
   })
 })
+
+// Each `pm2 restart` bumps pm2's restart counter; without this, several deploys in one hour
+// look like a crash loop to scripts/ops/check-pm2.mjs and the server-pm2 heartbeat alerts.
+describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']])('deploy workflow — %s tells the pm2 check about the restart', (_env, app) => {
+  it('right after the restart, records it as a deploy restart without failing the deploy', () => {
+    const restart = `pm2 restart ${app}\n`
+    const at = workflow.indexOf(restart)
+    expect(at).toBeGreaterThan(-1)
+    const nextLine = workflow.slice(at + restart.length).split('\n')[0].trim()
+    expect(nextLine).toBe(`node scripts/ops/check-pm2.mjs --deployed ${app} || true`)
+  })
+})
