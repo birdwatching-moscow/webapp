@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ redirect: redirectMock, notFound: vi.fn() })
 vi.mock('@/hooks/useBrowserTimeZone', () => ({ useBrowserTimeZone: () => 'Europe/Moscow' }))
 
 import AdminOrdersPage from '@/app/admin/orders/page'
+import { resolveServerTree } from './helpers/resolveServerTree'
 
 const UUID = '3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab'
 const NOT_FOUND = 'Заказ не найден'
@@ -26,7 +27,7 @@ const listRow = (n: number) => ({
 })
 
 const renderPage = async (q?: string) =>
-  render(await AdminOrdersPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) }))
+  render(await resolveServerTree(AdminOrdersPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) })))
 
 const prismaUntouched = () => {
   expect(prismaMock.order.findUnique).not.toHaveBeenCalled()

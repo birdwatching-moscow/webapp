@@ -127,3 +127,8 @@ Gates:
 | **C** | Index migration, requests `select` + message lazy-load | C3, C11, C18–C20, C21 |
 
 Each part follows the TDD cycle (failing tests committed first) and is its own PR into `staging`.
+
+## Decisions (part B, 2026-12-12)
+8. **Existing page tests** (`users-page`, `user-purchases-page`, `orders-page`) keep every assertion. Approved change: only the render line becomes `render(await resolveServerTree(Page(...)))` (test helper `__tests__/admin/helpers/resolveServerTree.ts` awaits async sections before RTL renders), plus a `count` mock in the users and purchase-history tests because pagination now counts rows.
+9. **Orders: full order id lookup stays in the shell.** It ends in `redirect()`, which is unreliable once streaming has started; it is a single primary-key query. Only the BW-code matches (`OrderRefSection`, keyed by the query) and the open-issues list (`OpenIssuesSection`) stream.
+10. **Users section calls `auth()` itself** (in parallel with its queries), so the users shell awaits nothing but `searchParams`.
