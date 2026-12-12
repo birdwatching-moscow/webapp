@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { isOrderId } from '@/lib/admin/orderLookup'
+import { isPaymentIssueOpen } from '@/lib/admin/paymentIssue'
+import { ResolveIssueForm } from './ResolveIssueForm'
 import { effectiveOrderStatus, formatTicketLine } from '@/lib/admin/userPurchases'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 import { formatKopecksShort } from '@/utils/formatMoney'
@@ -13,6 +15,8 @@ import users from '../../users/users.module.css'
 import styles from '../orders.module.css'
 
 const NO_VALUE = '—'
+// The resolver's account was deleted (FK set to null)
+const RESOLVER_FALLBACK_NAME = 'администратор'
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className={users.infoField}>
@@ -36,6 +40,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       expiresAt: true,
       yooKassaPaymentId: true,
       paymentIssue: true,
+      paymentIssueResolvedAt: true,
+      paymentIssueResolution: true,
+      paymentIssueResolvedBy: { select: { name: true } },
       _count: { select: { tickets: true } },
       orderItems: {
         select: {
@@ -63,10 +70,22 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
       <h1 className={s.title}>Заказ</h1>
 
-      {order.paymentIssue && (
+      {order.paymentIssue && isPaymentIssueOpen(order) && (
         <section className={styles.issue}>
           <p className={styles.issueTitle}>Требует проверки</p>
           <p className={styles.issueText}>{order.paymentIssue}</p>
+          <ResolveIssueForm orderId={order.id} />
+        </section>
+      )}
+
+      {order.paymentIssue && order.paymentIssueResolvedAt && (
+        <section className={styles.resolved}>
+          <p className={styles.resolvedTitle}>Проблема решена</p>
+          <p className={styles.issueText}>{order.paymentIssue}</p>
+          <p className={styles.resolvedNote}>
+            Решено <LocalDateTime iso={order.paymentIssueResolvedAt.toISOString()} /> —{' '}
+            {order.paymentIssueResolvedBy?.name || RESOLVER_FALLBACK_NAME}: {order.paymentIssueResolution}
+          </p>
         </section>
       )}
 

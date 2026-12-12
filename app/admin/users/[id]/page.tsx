@@ -26,6 +26,8 @@ export default async function UserPurchasesPage({ params }: { params: Promise<{ 
       expiresAt: true,
       totalKopecks: true,
       paymentIssue: true,
+      paymentIssueResolvedAt: true,
+      paymentIssueResolution: true,
       orderItems: {
         select: {
           quantity: true,
@@ -109,13 +111,23 @@ export default async function UserPurchasesPage({ params }: { params: Promise<{ 
                   <td>
                     <div className={styles.statusGroup}>
                       <span className={`${s.badge} ${styles[`order${row.status}`]}`}>{row.statusLabel}</span>
-                      {row.paymentIssue && (
-                        <span className={`${s.badge} ${styles.statusBlocked}`} title={row.paymentIssue}>
-                          Требует проверки
-                        </span>
+                      {row.paymentIssue && row.paymentIssueResolution === null && (
+                        <>
+                          <span className={`${s.badge} ${styles.statusBlocked}`} title={row.paymentIssue}>
+                            Требует проверки
+                          </span>
+                          {/* Visible text too: the badge tooltip does not work on touch screens */}
+                          <span className={styles.issueText}>{row.paymentIssue}</span>
+                        </>
                       )}
-                      {/* Visible text too: the badge tooltip does not work on touch screens */}
-                      {row.paymentIssue && <span className={styles.issueText}>{row.paymentIssue}</span>}
+                      {row.paymentIssue && row.paymentIssueResolution !== null && (
+                        <>
+                          <span className={`${s.badge} ${styles.orderEXPIRED}`} title={row.paymentIssueResolution}>
+                            Проблема решена
+                          </span>
+                          <span className={styles.resolutionText}>{row.paymentIssueResolution}</span>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

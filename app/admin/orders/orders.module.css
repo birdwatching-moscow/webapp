@@ -54,7 +54,75 @@
   overflow-wrap: anywhere;
 }
 
+/* A resolved issue: neutral, not red */
+.resolved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-border) 25%, transparent);
+}
+
+.resolvedTitle {
+  font-weight: 600;
+}
+
+.resolvedNote {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.resolveForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.resolveLabel {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.resolveComment {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-foreground);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+
+.resolveHint {
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+}
+
+.sectionTitle {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: var(--font-size-lg);
+}
+
+.issueCell {
+  min-width: 200px;
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 768px) {
+  .resolveButton {
+    width: auto;
+    align-self: flex-start;
+  }
+
   .searchRow {
     flex-direction: row;
     align-items: center;
