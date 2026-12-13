@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
-import { buildDockerArgs, K6_IMAGE, resolveProfile } from '@/perf/scripts/run-k6.mjs'
+import { readFileSync } from 'node:fs'
+import { buildDockerArgs, combineExitCodes, K6_IMAGE, resolveProfile, VERIFY_STEP } from '@/perf/scripts/run-k6.mjs'
 
 // performance-testing SC8: k6 runs in Docker with a pinned image and safe mounts.
 
@@ -62,5 +63,32 @@ describe('resolveProfile', () => {
   it('falls back to the argument, then to smoke', () => {
     expect(resolveProfile('load', undefined)).toBe('load')
     expect(resolveProfile(undefined, '')).toBe('smoke')
+  })
+})
+
+// The DB check is most useful when k6 fails, so it always runs after a rush (first local run: k6 failed on latency,
+// `&&` skipped verify-checkout).
+describe('checkout rush: verify always runs', () => {
+  it('verify-checkout is the step after a rush, and only after a rush', () => {
+    expect(VERIFY_STEP['checkout-rush']).toEqual(['exec', 'tsx', 'perf/scripts/verify-checkout.ts'])
+    expect(VERIFY_STEP).not.toHaveProperty('browse')
+  })
+
+  it.each([
+    [0, 0, 0],
+    [99, 0, 99],
+    [0, 1, 1],
+    [99, 1, 99],
+  ])('k6 exit %i + verify exit %i → %i', (k6, verify, expected) => {
+    expect(combineExitCodes(k6, verify)).toBe(expected)
+  })
+
+  it('a k6 that did not report a status counts as failed', () => {
+    expect(combineExitCodes(null, 0)).toBe(1)
+  })
+
+  it('perf:checkout no longer chains verify with && (it would be skipped on a k6 failure)', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['perf:checkout']).toBe('node perf/scripts/run-k6.mjs checkout-rush')
   })
 })
