@@ -172,28 +172,28 @@ Runs the checkout rush and a short browse on every PR, against an app built insi
 
 ## Success criteria
 
-- [ ] SC1 The guard rejects `birdwatching.moscow`, `www.birdwatching.moscow` and any `PERF_BLOCKED_HOSTS` entry. It allows localhost / `127.0.0.1` / `host.docker.internal` / other hosts for `smoke` (Vitest, guard module).
-- [ ] SC2 The guard rejects the `load` profile on a non-local host without `PERF_ALLOW_REMOTE_LOAD=1`, and rejects `checkout-rush` on any non-local host (Vitest).
-- [ ] SC3 The DB scripts reject a non-local `DATABASE_URL`. **[R2]** `seed` accepts `YOOKASSA_MODE` unset or `stub`; with `live` it accepts only a `test_…` key; any other mode is rejected. Nothing is written when rejected (Vitest, Prisma mocked).
-- [ ] SC4 `seed` creates N `USER`s `perf-user-NNN@perf.test` with `sessionVersion` 0, and one ACTIVE walk `perf-checkout-walk` with capacity C starting in the future (Vitest).
-- [ ] SC5 Every cookie in `users.json` decodes with `next-auth/jwt` `decode` (same secret and salt) to `{ id, role: 'USER', sessionVersion: 0 }` matching its user (Vitest).
-- [ ] SC6 `cleanup` deletes only perf-tagged users, walks, expeditions, guide, orders, items and tickets. Non-perf rows are untouched (Vitest, Prisma mocked: asserts every `where`).
-- [ ] SC7 Pure function: `verify-checkout` passes for C orders / C quantity / 0 tickets / ≤1 order per user, and fails with the reason for each violation (Vitest).
-- [ ] SC8 `run-k6.mjs` builds `docker run` args with the pinned image, the read-only `perf/` mount, the `.data` mount and the env flags; no `latest` tag (Vitest).
-- [ ] SC9 Slug discovery returns the `/walks/<slug>` and `/expeditions/<slug>` links from listing HTML, and an empty list for an empty listing (Vitest; `pages.js` is plain ESM with no k6 imports).
-- [ ] SC10 Local run: `pnpm perf:checkout` on a fresh seed with N=50 and C=10 ends with `checkout_ok`=10, `checkout_full`=40, `checkout_other`=0, and `verify-checkout` PASS, **3 runs in a row** (each after `perf:seed`). The k6 summaries are pasted in the PR.
-- [ ] SC11 Local run: `pnpm perf:browse` (load profile) completes. The p95 per page and the error rate are reported in the PR; threshold breaks are listed there as findings, not hidden by loosening thresholds.
+- [x] SC1 The guard rejects `birdwatching.moscow`, `www.birdwatching.moscow` and any `PERF_BLOCKED_HOSTS` entry. It allows localhost / `127.0.0.1` / `host.docker.internal` / other hosts for `smoke` (Vitest, guard module).
+- [x] SC2 The guard rejects the `load` profile on a non-local host without `PERF_ALLOW_REMOTE_LOAD=1`, and rejects `checkout-rush` on any non-local host (Vitest).
+- [x] SC3 The DB scripts reject a non-local `DATABASE_URL`. **[R2]** `seed` accepts `YOOKASSA_MODE` unset or `stub`; with `live` it accepts only a `test_…` key; any other mode is rejected. Nothing is written when rejected (Vitest, Prisma mocked).
+- [x] SC4 `seed` creates N `USER`s `perf-user-NNN@perf.test` with `sessionVersion` 0, and one ACTIVE walk `perf-checkout-walk` with capacity C starting in the future (Vitest).
+- [x] SC5 Every cookie in `users.json` decodes with `next-auth/jwt` `decode` (same secret and salt) to `{ id, role: 'USER', sessionVersion: 0 }` matching its user (Vitest).
+- [x] SC6 `cleanup` deletes only perf-tagged users, walks, expeditions, guide, orders, items and tickets. Non-perf rows are untouched (Vitest, Prisma mocked: asserts every `where`).
+- [x] SC7 Pure function: `verify-checkout` passes for C orders / C quantity / 0 tickets / ≤1 order per user, and fails with the reason for each violation (Vitest).
+- [x] SC8 `run-k6.mjs` builds `docker run` args with the pinned image, the read-only `perf/` mount, the `.data` mount and the env flags; no `latest` tag (Vitest).
+- [x] SC9 Slug discovery returns the `/walks/<slug>` and `/expeditions/<slug>` links from listing HTML, and an empty list for an empty listing (Vitest; `pages.js` is plain ESM with no k6 imports).
+- [x] SC10 Local run: `pnpm perf:checkout` on a fresh seed with N=50 and C=10 ends with `checkout_ok`=10, `checkout_full`=40, `checkout_other`=0, and `verify-checkout` PASS, **3 runs in a row** (each after `perf:seed`). The k6 summaries are pasted in the PR.
+- [x] SC11 Local run: `pnpm perf:browse` (load profile) completes. The p95 per page and the error rate are reported in the PR; threshold breaks are listed there as findings, not hidden by loosening thresholds.
 - [ ] SC12 `pnpm perf:smoke` against staging passes, and its summary is pasted in the PR.
-- [ ] SC13 `pnpm test:run`, `pnpm typecheck` and `pnpm lint` pass; `perf/.data/` is gitignored.
-- [ ] SC14 **[R2]** `readConfig` accepts `PROFILE=ci`. The guard treats `ci` like `smoke` (allowed on any non-production host). The browse and checkout threshold builders leave out every latency threshold for `ci` and keep it for `smoke`/`load` (Vitest; the threshold builders are in `perf/k6/lib/config.js`).
-- [ ] SC15 **[R2]** The basic-auth header builder returns `Basic base64(user:pass)` when both values are set and no header otherwise (Vitest).
-- [ ] SC16 **[R2]** `perf.yml` (Vitest, YAML parsed):
+- [x] SC13 `pnpm test:run`, `pnpm typecheck` and `pnpm lint` pass; `perf/.data/` is gitignored.
+- [x] SC14 **[R2]** `readConfig` accepts `PROFILE=ci`. The guard treats `ci` like `smoke` (allowed on any non-production host). The browse and checkout threshold builders leave out every latency threshold for `ci` and keep it for `smoke`/`load` (Vitest; the threshold builders are in `perf/k6/lib/config.js`).
+- [x] SC15 **[R2]** The basic-auth header builder returns `Basic base64(user:pass)` when both values are set and no header otherwise (Vitest).
+- [x] SC16 **[R2]** `perf.yml` (Vitest, YAML parsed):
   - triggers on `pull_request` into `staging` and `main`, and on `workflow_dispatch`;
   - has a `postgres` service;
   - sets `YOOKASSA_MODE: stub`, generates `AUTH_SECRET` with `openssl rand` and uses no `secrets.*`;
   - runs `perf:seed`, then `perf:checkout`, then `perf:smoke` with `PROFILE: ci`;
   - uploads the app log on failure.
-- [ ] SC17 **[R2]** `k6/check-email.js` is moved to `perf/k6/check-email.js` with identical content, and `k6.yml` uses the new path (Vitest).
+- [x] SC17 **[R2]** `k6/check-email.js` is moved to `perf/k6/check-email.js` with identical content, and `k6.yml` uses the new path (Vitest).
 - [ ] SC18 **[R2]** The `perf.yml` run on this feature's PR is green. Its link goes in the PR.
 
 SC10–SC12 are measured runs rather than unit tests: they check the system, not the code in `perf/`.
