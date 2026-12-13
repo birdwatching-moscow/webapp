@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
 import { ensureUniqueSlug } from '@/lib/admin/slug'
 import { capacityBelowSoldError } from '@/lib/admin/spots'
-import { EventStatus } from '@/generated/prisma/client'
+import { EventStatus, type OrderStatus } from '@/generated/prisma/client'
+import { purchaseState, type PurchaseState } from '@/lib/admin/purchaseState'
 import { SORT_ASC } from '@/lib/constants'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 
@@ -318,47 +319,73 @@ export async function exportWalkParticipants(walkId: string, timeZone?: string):
   return { b64, filename: `участники-${safeName}-${dateStr}.xlsx` }
 }
 
-export type WalkTicketRow = {
-  id: string
+export type WalkPurchaseRow = {
+  orderId: string
+  buyerName: string
+  buyerEmail: string
+  ticketTypeName: string | null
+  quantity: number
+  amountKopecks: number
+  orderStatus: OrderStatus
+  state: PurchaseState
   createdAt: string
-  userName: string
-  userEmail: string
-  orderStatus: string
   paidAt: string | null
-  unitPriceKopecks: number | null
+  expiresAt: string
   hasBinoculars: boolean | null
+  /** A payment issue nobody has marked resolved yet (e.g. paid but oversold) */
+  needsCheck: boolean
 }
 
-export async function getWalkTickets(walkId: string): Promise<WalkTicketRow[]> {
+/**
+ * Every purchase of the walk: paid, seats held by an unpaid order, and failed ones. Built from order items,
+ * because a Ticket exists only once an order is paid.
+ */
+export async function getWalkPurchases(walkId: string): Promise<{ capacity: number; rows: WalkPurchaseRow[] }> {
   await requireAdmin()
-  const tickets = await prisma.ticket.findMany({
-    where: { walkId },
-    select: {
-      id: true,
-      createdAt: true,
-      hasBinoculars: true,
-      user: { select: { name: true, email: true } },
-      order: {
-        select: {
-          status: true,
-          paidAt: true,
-          orderItems: {
-            where: { walkId },
-            select: { unitPriceKopecks: true },
+  const [walk, items] = await Promise.all([
+    prisma.walk.findFirst({ where: { id: walkId }, select: { capacity: true } }),
+    prisma.orderItem.findMany({
+      where: { walkId },
+      select: {
+        quantity: true,
+        unitPriceKopecks: true,
+        ticketTypeName: true,
+        hasBinoculars: true,
+        order: {
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            paidAt: true,
+            expiresAt: true,
+            paymentIssue: true,
+            paymentIssueResolvedAt: true,
+            user: { select: { name: true, email: true } },
           },
         },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-  })
-  return tickets.map(t => ({
-    id: t.id,
-    createdAt: t.createdAt.toISOString(),
-    userName: t.user.name,
-    userEmail: t.user.email,
-    orderStatus: t.order.status,
-    paidAt: t.order.paidAt?.toISOString() ?? null,
-    unitPriceKopecks: t.order.orderItems[0]?.unitPriceKopecks ?? null,
-    hasBinoculars: t.hasBinoculars,
-  }))
+      orderBy: { order: { createdAt: 'desc' } },
+    }),
+  ])
+  if (!walk) throw new Error('Прогулка не найдена')
+
+  const now = new Date()
+  return {
+    capacity: walk.capacity,
+    rows: items.map(i => ({
+      orderId: i.order.id,
+      buyerName: i.order.user.name,
+      buyerEmail: i.order.user.email,
+      ticketTypeName: i.ticketTypeName,
+      quantity: i.quantity,
+      amountKopecks: i.unitPriceKopecks * i.quantity,
+      orderStatus: i.order.status,
+      state: purchaseState(i.order.status, i.order.expiresAt, now),
+      createdAt: i.order.createdAt.toISOString(),
+      paidAt: i.order.paidAt?.toISOString() ?? null,
+      expiresAt: i.order.expiresAt.toISOString(),
+      hasBinoculars: i.hasBinoculars,
+      needsCheck: i.order.paymentIssue != null && i.order.paymentIssueResolvedAt == null,
+    })),
+  }
 }

@@ -95,18 +95,18 @@ Unchanged: «Скачать Excel» stays the **participants list**, paid ticket
 
 ## Success criteria
 
-- [ ] SC1 `purchaseState` returns the states in the §1 table for every status, with `expiresAt` before, equal to and after `now` (Vitest).
-- [ ] SC2 `purchaseStateLabel`: «Оплачен», «Бронь до HH:MM» in the given time zone, «Не оплачен», «Ошибка оплаты», «Бронь истекла» (Vitest).
-- [ ] SC3 `getWalkPurchases` rejects a non-admin before any query (Vitest, Prisma mocked).
-- [ ] SC4 `getWalkPurchases` queries `orderItem.findMany` with `where: { walkId }`, uses `select` and no `include`, and sorts newest order first (Vitest).
-- [ ] SC5 `getWalkPurchases` maps rows: `amountKopecks` = unit × quantity, `state` from `purchaseState`, `needsCheck` only for an unresolved `paymentIssue`, and returns `capacity` (Vitest).
-- [ ] SC6 The tab shows one row per purchase, including held and failed ones, each with its status label and a link to `/admin/orders/{id}` (Vitest + Testing Library).
-- [ ] SC7 The summary shows Мест / Оплачено / В брони / Свободно / Неудачных with the right numbers. «Свободно» is never negative (Vitest).
-- [ ] SC8 The filter chips show counts. Choosing «Бронь» shows only held rows, and `aria-pressed` follows the choice. An empty filter shows «Нет покупок с таким статусом» (Vitest).
-- [ ] SC9 «Требует проверки» appears only for an unresolved payment issue (Vitest).
-- [ ] SC10 The tab is named «Билеты» in the walk form, and the manual uses the new name and has the added line (Vitest).
-- [ ] SC11 The Excel export is unchanged: the existing `walk-participants-export` tests pass without edits.
-- [ ] SC12 `pnpm test:run`, `pnpm typecheck` and `pnpm lint` pass.
+- [x] SC1 `purchaseState` returns the states in the §1 table for every status, with `expiresAt` before, equal to and after `now` (Vitest).
+- [x] SC2 `purchaseStateLabel`: «Оплачен», «Бронь до HH:MM» in the given time zone, «Не оплачен», «Ошибка оплаты», «Бронь истекла» (Vitest).
+- [x] SC3 `getWalkPurchases` rejects a non-admin before any query (Vitest, Prisma mocked).
+- [x] SC4 `getWalkPurchases` queries `orderItem.findMany` with `where: { walkId }`, uses `select` and no `include`, and sorts newest order first (Vitest).
+- [x] SC5 `getWalkPurchases` maps rows: `amountKopecks` = unit × quantity, `state` from `purchaseState`, `needsCheck` only for an unresolved `paymentIssue`, and returns `capacity` (Vitest).
+- [x] SC6 The tab shows one row per purchase, including held and failed ones, each with its status label and a link to `/admin/orders/{id}` (Vitest + Testing Library).
+- [x] SC7 The summary shows Мест / Оплачено / В брони / Свободно / Неудачных with the right numbers. «Свободно» is never negative (Vitest).
+- [x] SC8 The filter chips show counts. Choosing «Бронь» shows only held rows, and `aria-pressed` follows the choice. An empty filter shows «Нет покупок с таким статусом» (Vitest).
+- [x] SC9 «Требует проверки» appears only for an unresolved payment issue (Vitest).
+- [x] SC10 The tab is named «Билеты» in the walk form, and the manual uses the new name and has the added line (Vitest).
+- [x] SC11 The Excel export is unchanged: the existing `walk-participants-export` tests pass without edits.
+- [x] SC12 `pnpm test:run`, `pnpm typecheck` and `pnpm lint` pass.
 
 ---
 

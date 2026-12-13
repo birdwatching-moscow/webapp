@@ -352,7 +352,7 @@ export function WalkEditForm({ walk, guides }: Props) {
             className={[styles.formTab, formTab === 'tickets' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
             onClick={() => setFormTab('tickets')}
           >
-            Проданные билеты
+            Билеты
           </button>
         )}
       </nav>
