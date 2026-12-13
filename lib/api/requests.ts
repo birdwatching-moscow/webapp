@@ -1,10 +1,11 @@
 import axios from 'axios'
 import { API_ROUTES } from '@/utils/routes'
+import type { RequestType } from '@/lib/enums'
 
 const client = axios.create()
 
 type ContactRequestPayload = {
-  type: 'EXPEDITION' | 'CERTIFICATE' | 'QUESTION' | 'PRIVATE_EVENT'
+  type: RequestType
   expeditionId?: string
   name: string
   email: string

@@ -215,6 +215,26 @@
   margin: var(--space-1) 0;
 }
 
+/* Type filter: room for the «Частные» group without scrolling */
+.typeSelectDropdown {
+  max-height: 360px;
+}
+
+.typeGroup {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border);
+}
+
+.typeGroupHeader {
+  font-weight: 600;
+}
+
+/* Child checkboxes line up under the group label text: option padding + checkbox + gap */
+.typeGroupChild {
+  padding-left: calc(var(--space-3) + 15px + var(--space-2));
+}
+
 /* Table */
 
 .tableWrapper {
@@ -522,7 +542,8 @@
   margin: 0;
 }
 
-.expeditionHint {
+/* Muted second line in the type cell: expedition title or «Частная заявка» */
+.typeHint {
   display: block;
   font-size: var(--font-size-sm);
   color: var(--color-muted-foreground);

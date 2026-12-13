@@ -17,11 +17,13 @@ import { getClientIp } from '@/lib/clientIp'
 
 const log = createAppLogger('requests')
 
-const REQUEST_TYPE_LABEL: Record<string, string> = {
-  EXPEDITION:    'Заявка на экспедицию',
-  CERTIFICATE:   'Заявка на сертификат',
-  QUESTION:      'Задать вопрос',
-  PRIVATE_EVENT: 'Заявка на частное мероприятие',
+const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
+  EXPEDITION:           'Заявка на экспедицию',
+  CERTIFICATE:          'Заявка на сертификат',
+  QUESTION:             'Задать вопрос',
+  PRIVATE_WALK:         'Заявка на частную прогулку',
+  PRIVATE_CONSULTATION: 'Заявка на консультацию',
+  PRIVATE_LECTURE:      'Заявка на лекцию',
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
@@ -71,7 +73,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       },
     })
 
-    const label = REQUEST_TYPE_LABEL[data.type] ?? data.type
+    const label = REQUEST_TYPE_LABEL[data.type]
 
     sendMail({
       to: ADMIN_EMAIL,

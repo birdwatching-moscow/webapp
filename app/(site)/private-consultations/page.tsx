@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function PrivateConsultationsPage() {
   return (
     <main className="container">
-      <PageHero title={TITLE} description={INTRO} action={<PrivateRequestButton />} />
+      <PageHero title={TITLE} description={INTRO} action={<PrivateRequestButton formType="PRIVATE_CONSULTATION" />} />
       <PrivateConsultations topics={CONSULTATION_TOPICS} />
     </main>
   )

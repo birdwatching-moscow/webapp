@@ -43,19 +43,23 @@ const questionRequestSchema = z
   })
   .strict()
 
-const privateEventRequestSchema = z
-  .object({
-    type:    z.literal('PRIVATE_EVENT'),
-    name:    baseName,
-    email:   baseEmail,
-    message: baseMessage,
-    ...honeypot,
-  })
-  .strict()
+/** Walk, consultation and lecture requests share one shape: message required, no expedition. */
+const privateRequestSchema = <T extends 'PRIVATE_WALK' | 'PRIVATE_CONSULTATION' | 'PRIVATE_LECTURE'>(type: T) =>
+  z
+    .object({
+      type:    z.literal(type),
+      name:    baseName,
+      email:   baseEmail,
+      message: baseMessage,
+      ...honeypot,
+    })
+    .strict()
 
 export const requestBodySchema = z.discriminatedUnion('type', [
   expeditionRequestSchema,
   certificateRequestSchema,
   questionRequestSchema,
-  privateEventRequestSchema,
+  privateRequestSchema('PRIVATE_WALK'),
+  privateRequestSchema('PRIVATE_CONSULTATION'),
+  privateRequestSchema('PRIVATE_LECTURE'),
 ])

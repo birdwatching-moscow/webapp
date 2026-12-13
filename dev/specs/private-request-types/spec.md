@@ -124,18 +124,18 @@ because it has its own copy of the `where` builder. Make it reuse `buildRequests
 
 ## Success criteria
 
-- [ ] SC1 `POST /api/requests` with each of `PRIVATE_WALK`, `PRIVATE_CONSULTATION`, `PRIVATE_LECTURE` → 201, row created with that type, `expeditionId` null.
-- [ ] SC2 `POST /api/requests` with `type: 'PRIVATE_EVENT'` → 400.
-- [ ] SC3 Private types with empty message, or with `expeditionId`, → 400.
-- [ ] SC4 Team email subject matches the type (`Заявка на частную прогулку` / `…консультацию` / `…лекцию`).
-- [ ] SC5 `ContactModal` with `PRIVATE_CONSULTATION` shows `Заявка на консультацию` and submits `type: 'PRIVATE_CONSULTATION'`; `PRIVATE_LECTURE` submits `type: 'PRIVATE_LECTURE'`; `PRIVATE_WALK` submits `type: 'PRIVATE_WALK'`.
-- [ ] SC6 The consultations page button opens the form with `data-type="PRIVATE_CONSULTATION"`; the parks pricing button opens it with `PRIVATE_WALK`.
-- [ ] SC7 `parseRequestsParams` keeps the 3 new types and drops `PRIVATE_EVENT`.
-- [ ] SC8 `privateGroupState`: `[]`→none, `[PRIVATE_WALK]`→some, all three→all.
-- [ ] SC9 `togglePrivateGroup`: from none/some → adds the missing private kinds; from all → removes them; non-private selections are kept.
-- [ ] SC10 `typeFilterLabel`: `[]`→`Все типы`; `[PRIVATE_LECTURE]`→`Частная лекция`; 3 private→`Частные`; `[EXPEDITION, PRIVATE_WALK]`→`2 выбрано`.
-- [ ] SC11 The filter dropdown renders a `Частные` checkbox with 3 indented children; clicking it checks all three; with one child checked it is `indeterminate`.
-- [ ] SC12 The table row for a `PRIVATE_CONSULTATION` request shows `Консультация` and the hint `Частная заявка`.
-- [ ] SC13 Export route with `?type=PRIVATE_LECTURE` passes `type: { in: ['PRIVATE_LECTURE'] }` to Prisma (today it ignores the type filter).
-- [ ] SC14 Migration SQL renames `PRIVATE_EVENT`→`PRIVATE_WALK` and adds the two values; `pnpm typecheck` passes with no reference to `PRIVATE_EVENT` left in `app/`, `components/`, `lib/`.
-- [ ] SC15 `pnpm test:run`, `pnpm lint`, `pnpm typecheck` pass.
+- [x] SC1 `POST /api/requests` with each of `PRIVATE_WALK`, `PRIVATE_CONSULTATION`, `PRIVATE_LECTURE` → 201, row created with that type, `expeditionId` null.
+- [x] SC2 `POST /api/requests` with `type: 'PRIVATE_EVENT'` → 400.
+- [x] SC3 Private types with empty message, or with `expeditionId`, → 400.
+- [x] SC4 Team email subject matches the type (`Заявка на частную прогулку` / `…консультацию` / `…лекцию`).
+- [x] SC5 `ContactModal` with `PRIVATE_CONSULTATION` shows `Заявка на консультацию` and submits `type: 'PRIVATE_CONSULTATION'`; `PRIVATE_LECTURE` submits `type: 'PRIVATE_LECTURE'`; `PRIVATE_WALK` submits `type: 'PRIVATE_WALK'`.
+- [x] SC6 The consultations page button opens the form with `data-type="PRIVATE_CONSULTATION"`; the parks pricing button opens it with `PRIVATE_WALK`.
+- [x] SC7 `parseRequestsParams` keeps the 3 new types and drops `PRIVATE_EVENT`.
+- [x] SC8 `privateGroupState`: `[]`→none, `[PRIVATE_WALK]`→some, all three→all.
+- [x] SC9 `togglePrivateGroup`: from none/some → adds the missing private kinds; from all → removes them; non-private selections are kept.
+- [x] SC10 `typeFilterLabel`: `[]`→`Все типы`; `[PRIVATE_LECTURE]`→`Частная лекция`; 3 private→`Частные`; `[EXPEDITION, PRIVATE_WALK]`→`2 выбрано`.
+- [x] SC11 The filter dropdown renders a `Частные` checkbox with 3 indented children; clicking it checks all three; with one child checked it is `indeterminate`.
+- [x] SC12 The table row for a `PRIVATE_CONSULTATION` request shows `Консультация` and the hint `Частная заявка`.
+- [x] SC13 Export route with `?type=PRIVATE_LECTURE` passes `type: { in: ['PRIVATE_LECTURE'] }` to Prisma (today it ignores the type filter).
+- [x] SC14 Migration SQL renames `PRIVATE_EVENT`→`PRIVATE_WALK` and adds the two values; `pnpm typecheck` passes with no reference to `PRIVATE_EVENT` left in `app/`, `components/`, `lib/`.
+- [x] SC15 `pnpm test:run`, `pnpm lint`, `pnpm typecheck` pass.

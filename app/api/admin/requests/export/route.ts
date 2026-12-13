@@ -3,7 +3,10 @@ import ExcelJS from 'exceljs'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { isAdmin } from '@/lib/auth/permissions'
-import { RequestStatus, RequestType } from '@/generated/prisma/client'
+import { RequestStatus } from '@/generated/prisma/client'
+import { buildRequestsWhere, parseRequestsParams } from '@/app/admin/requests/_params'
+import { TYPE_LABELS } from '@/app/admin/requests/_constants'
+import type { RawParams } from '@/app/admin/_shared/listUtils'
 
 const STATUS_LABELS: Record<RequestStatus, string> = {
   NEW:         'Новая',
@@ -13,24 +16,16 @@ const STATUS_LABELS: Record<RequestStatus, string> = {
   CLOSED:      'Закрыта',
 }
 
-const TYPE_LABELS: Record<RequestType, string> = {
-  EXPEDITION:     'Экспедиция',
-  CERTIFICATE:    'Сертификат',
-  QUESTION:       'Вопрос',
-  PRIVATE_EVENT:  'Частное мероприятие',
-}
-
 export async function GET(req: NextRequest) {
   const session = await auth()
   if (!session || !isAdmin(session.user.role)) {
     return new NextResponse('Forbidden', { status: 403 })
   }
 
+  // Same filters as the list page, so the file matches what the admin sees
   const sp = req.nextUrl.searchParams
-  const q        = (sp.get('q') ?? '').trim()
-  const statuses = sp.getAll('status') as RequestStatus[]
-
-  const where = buildRequestsWhere({ q, statuses })
+  const params: RawParams = { q: sp.get('q') ?? undefined, status: sp.getAll('status'), type: sp.getAll('type') }
+  const where = buildRequestsWhere(parseRequestsParams(params))
 
   const requests = await prisma.request.findMany({
     where,
@@ -59,7 +54,7 @@ export async function GET(req: NextRequest) {
     ws.addRow({
       id:          r.id,
       status:      STATUS_LABELS[r.status] ?? r.status,
-      type:        TYPE_LABELS[r.type] ?? r.type,
+      type:        TYPE_LABELS[r.type],
       name:        r.name,
       email:       r.email,
       expedition:  r.expedition?.title ?? '',
@@ -73,20 +68,4 @@ export async function GET(req: NextRequest) {
   const b64    = Buffer.from(buffer as ArrayBuffer).toString('base64')
 
   return NextResponse.json({ b64, filename: `requests-${date}.xlsx` })
-}
-
-function buildRequestsWhere({ q, statuses }: { q: string; statuses: RequestStatus[] }) {
-  const conditions: object[] = []
-  if (q) {
-    conditions.push({
-      OR: [
-        { name:  { contains: q, mode: 'insensitive' } },
-        { email: { contains: q, mode: 'insensitive' } },
-      ],
-    })
-  }
-  if (statuses.length > 0) {
-    conditions.push({ status: { in: statuses } })
-  }
-  return conditions.length > 0 ? { AND: conditions } : {}
 }

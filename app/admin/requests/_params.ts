@@ -1,8 +1,9 @@
 import type { Prisma, RequestStatus, RequestType } from '@/generated/prisma/client'
 import { allParams, firstParam, type RawParams } from '../_shared/listUtils'
+import { ALL_TYPES } from './_constants'
 
 const VALID_STATUSES = new Set<string>(['NEW', 'WAITLIST', 'OPEN', 'IN_PROGRESS', 'CLOSED'])
-const VALID_TYPES    = new Set<string>(['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_EVENT'])
+const VALID_TYPES    = new Set<string>(ALL_TYPES)
 
 export type RequestsFilterState = {
   q: string

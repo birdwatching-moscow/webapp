@@ -34,7 +34,7 @@ export const PrivatePricing = ({ description, prices, note, terms }: PrivatePric
       <p className={`text-body-l ${styles.note}`}>{note}</p>
       <p className={`text-body-l ${styles.terms}`}>{terms}</p>
 
-      <PrivateRequestButton className={styles.cta} />
+      <PrivateRequestButton className={styles.cta} formType="PRIVATE_WALK" />
     </div>
   </section>
 )
