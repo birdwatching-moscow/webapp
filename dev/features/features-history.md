@@ -438,3 +438,38 @@ Spec `dev/specs/performance-testing/spec.md` (option 2, revisions R2 and R3), me
 - The R3 commits went straight to `staging` without a PR; `perf.yml` was run on `staging` by hand afterwards (green).
 
 **Open:** SC12, the staging smoke with the R3 rules. It needs upcoming walks and expeditions on staging, and the staging basic-auth password should be rotated first.
+
+## Dependabot and CI for Staging
+
+**Branch:** dependabot-config, dependabot-config-main, ci-staging-prs, e2e-after-deploy, e2e-after-deploy-main
+**Completed:** 2026-12-13
+
+### Goals
+
+- Dependency updates arrive as PRs into `staging` that one breaking update can't block
+- Every PR into `staging`, Dependabot's included, gets lint, typecheck, unit tests and build
+- E2E tests staging after the deploy, not during it
+
+### Summary
+
+Triggered by Dependabot #182, which bumped `typescript` ^5 → ^7 inside a 14-package group: typescript-eslint (via eslint-config-next) refuses TS 7, so lint crashed for all updates.
+
+**Dependabot (#186 into `staging`, #187 into `main`):**
+- `target-branch: staging`.
+- A `nextjs` group first (`next` + `eslint-config-next`).
+- The big groups take only minor and patch, so each major update gets its own PR.
+- `typescript` majors are ignored until typescript-eslint supports TS 7.
+- Dependabot reads its config only from `main`, hence the companion PR. #182 and #183 were closed.
+- Updates merged afterwards: #193 (prod group, `next` 16.5.1), #195 (`eslint-config-next` 16.5.1), #191 (`@testing-library/jest-dom` 8; needs Vitest 5 and Node ≥ 22, both met), #197 (dev group).
+
+**CI (#192):**
+- `ci.yml` also runs on PRs into `staging`.
+- `playwright.yml` skips E2E for Dependabot PRs: those runs get no repository secrets (`BASE_URL` was empty), and E2E tests the deployed staging, not the PR. `merge-reports` is skipped when E2E was.
+
+**E2E after deploy (#198 into `staging`, #199 into `main`):**
+- `playwright.yml` runs on `workflow_run` of Deploy (`completed`, branch `staging`, conclusion `success`) instead of on the push. On push it had started together with the deploy and tested the previous version.
+- Checkouts use `github.event.workflow_run.head_sha`, because `workflow_run` defaults to the latest commit of `main`.
+- The file must be on `main`, because `workflow_run` reads it from the default branch.
+- Verified: Deploy finished 20:33:41, E2E started 20:33:42 on the deployed commit `045ee19`, all shards green.
+
+**Tests:** `__tests__/dependabot-config.test.ts` and `__tests__/ci-workflows.test.ts`. Both are text checks with CRLF normalised.
