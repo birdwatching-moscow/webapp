@@ -1,11 +1,11 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { RequestStatus, RequestType } from '@/lib/enums'
 import { Modal } from '@/components/ui/modal/Modal'
 import { Button } from '@/components/ui/buttons/Button'
 import { StatusPicker } from './StatusPicker'
-import { deleteRequest } from './_actions'
+import { deleteRequest, getRequestMessage } from './_actions'
 import { STATUS_DISPLAY, TYPE_LABELS } from './_constants'
 import styles from './requests.module.css'
 
@@ -15,10 +15,18 @@ export type RequestRow = {
   email: string
   type: RequestType
   expeditionTitle: string | null
-  message: string
   status: RequestStatus
   createdAt: string
 }
+
+/** Full message of the open request: the list does not load messages, the modal fetches one on open. */
+type MessageState =
+  | { status: 'loading' }
+  | { status: 'loaded'; text: string }
+  | { status: 'error' }
+
+const LOADING_TEXT = 'Загрузка…'
+const LOAD_ERROR_TEXT = 'Не удалось загрузить сообщение'
 
 interface Props {
   requests: RequestRow[]
@@ -30,9 +38,27 @@ export function RequestsTable({ requests: initialRequests }: Props) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeleting, startDeleting] = useTransition()
+  const [message, setMessage] = useState<MessageState>({ status: 'loading' })
+  // Id of the request whose message we are waiting for: answers for any other id are stale and ignored.
+  const openedId = useRef<string | null>(null)
+
+  function openRequest(r: RequestRow) {
+    setActive(r)
+    setMessage({ status: 'loading' })
+    openedId.current = r.id
+    getRequestMessage(r.id).then(
+      text => { if (openedId.current === r.id) setMessage({ status: 'loaded', text }) },
+      () => { if (openedId.current === r.id) setMessage({ status: 'error' }) },
+    )
+  }
+
+  function closeRequest() {
+    setActive(null)
+    openedId.current = null
+  }
 
   function handleDeleteClick(id: string) {
-    setActive(null)
+    closeRequest()
     setDeleteError(null)
     setPendingDeleteId(id)
   }
@@ -78,7 +104,7 @@ export function RequestsTable({ requests: initialRequests }: Props) {
                 onClick={e => {
                   if ((e.target as HTMLElement).closest('[data-status-picker]')) return
                   if ((e.target as HTMLElement).closest('[data-row-action]')) return
-                  setActive(r)
+                  openRequest(r)
                 }}
               >
                 <td className={styles.nameCell}>{r.name}</td>
@@ -111,7 +137,7 @@ export function RequestsTable({ requests: initialRequests }: Props) {
       {active && (
         <Modal
           open
-          onClose={() => setActive(null)}
+          onClose={closeRequest}
           title={TYPE_LABELS[active.type] ?? active.type}
         >
           <div className={styles.detailGrid}>
@@ -141,7 +167,11 @@ export function RequestsTable({ requests: initialRequests }: Props) {
             </div>
             <div className={styles.detailMessageRow}>
               <span className={styles.detailLabel}>Сообщение</span>
-              <p className={styles.detailMessage}>{active.message}</p>
+              <div aria-live="polite">
+                {message.status === 'loaded' && <p className={styles.detailMessage}>{message.text}</p>}
+                {message.status === 'loading' && <p className={styles.detailMessageLoading}>{LOADING_TEXT}</p>}
+                {message.status === 'error' && <p className={styles.error}>{LOAD_ERROR_TEXT}</p>}
+              </div>
             </div>
           </div>
         </Modal>

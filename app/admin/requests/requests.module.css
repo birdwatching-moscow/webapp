@@ -499,6 +499,14 @@
   margin: 0;
 }
 
+/* Message area while the full text is being fetched */
+.detailMessageLoading {
+  font-size: var(--font-size-sm);
+  color: var(--color-muted-foreground);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
 /* Empty state */
 
 .empty {
