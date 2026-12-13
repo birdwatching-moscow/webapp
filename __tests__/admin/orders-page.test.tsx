@@ -44,7 +44,7 @@ describe('/admin/orders — form (SC-2)', () => {
   // Changed with human OK (resolve-payment-issues O-1): the empty page now loads the open-issue list.
   it('shows a labelled search box and «Найти»; only the open-issue list is queried', async () => {
     await renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'Заказы' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Покупки' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /Номер заказа/ })).toHaveAttribute('name', 'q')
     expect(screen.getByRole('button', { name: 'Найти' })).toBeInTheDocument()
     expect(prismaMock.order.findUnique).not.toHaveBeenCalled()

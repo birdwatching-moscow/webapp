@@ -71,7 +71,7 @@ describe('/admin/orders/[id] — order fields (SC-8)', () => {
   it('shows id, support reference, total, times, payment id and ticket count', async () => {
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Заказ' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Заказы/ })).toHaveAttribute('href', '/admin/orders')
+    expect(screen.getByRole('link', { name: /Покупки/ })).toHaveAttribute('href', '/admin/orders')
     expect(fieldValue('Номер')).toHaveTextContent(UUID)
     expect(fieldValue('Код обращения')).toHaveTextContent(makeSupportReference(UUID))
     expect(fieldValue('Сумма')).toHaveTextContent(/3\s000 ₽/)

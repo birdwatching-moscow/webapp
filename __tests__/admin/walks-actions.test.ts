@@ -1,19 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authMock, walkMock, ticketMock, ticketTypeMock, $transactionMock } = vi.hoisted(() => {
-  const $transactionMock = vi.fn((ops: unknown[]) => Promise.all(ops))
-  return {
-    authMock: vi.fn(),
-    walkMock: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-    ticketMock: { count: vi.fn() },
-    ticketTypeMock: { deleteMany: vi.fn().mockResolvedValue({}), createMany: vi.fn().mockResolvedValue({}) },
-    $transactionMock,
-  }
+const { authMock, walkMock, ticketMock, ticketTypeMock, $executeRawMock, $transactionMock } = vi.hoisted(() => {
+  const walkMock = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() }
+  const ticketMock = { count: vi.fn() }
+  const ticketTypeMock = { deleteMany: vi.fn().mockResolvedValue({}), createMany: vi.fn().mockResolvedValue({}) }
+  const $executeRawMock = vi.fn().mockResolvedValue(1)
+  // The interactive form gets the same mocks as its tx client; the array form runs the queued ops.
+  const tx = { walk: walkMock, ticket: ticketMock, ticketType: ticketTypeMock, $executeRaw: $executeRawMock }
+  const $transactionMock = vi.fn((arg: unknown) =>
+    typeof arg === 'function' ? (arg as (t: typeof tx) => Promise<unknown>)(tx) : Promise.all(arg as unknown[]),
+  )
+  return { authMock: vi.fn(), walkMock, ticketMock, ticketTypeMock, $executeRawMock, $transactionMock }
 })
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('@/lib/prisma', () => ({
-  prisma: { walk: walkMock, ticket: ticketMock, ticketType: ticketTypeMock, $transaction: $transactionMock },
+  prisma: {
+    walk: walkMock, ticket: ticketMock, ticketType: ticketTypeMock,
+    $executeRaw: $executeRawMock, $transaction: $transactionMock,
+  },
 }))
 
 import {
@@ -230,5 +235,49 @@ describe('updateWalkFull — ticket types', () => {
         data: expect.objectContaining({ priceKopecks: 50000 }),
       })
     )
+  })
+})
+
+// Total seats (sum of ticket type capacities) can never drop below tickets already sold.
+describe('updateWalkFull — capacity vs sold tickets', () => {
+  const withCapacities = (...capacities: number[]) => ({
+    ...FULL_PAYLOAD,
+    ticketTypes: capacities.map((capacity, i) => ({ name: `Тип ${i + 1}`, priceKopecks: 50000, capacity })),
+  })
+
+  beforeEach(() => {
+    walkMock.update.mockResolvedValue({ id: 'walk-1' })
+  })
+
+  it('rejects a total below the sold tickets and writes nothing', async () => {
+    ticketMock.count.mockResolvedValue(10)
+    await expect(updateWalkFull('walk-1', withCapacities(5, 3)))
+      .rejects.toThrow('Мест всего (8) меньше, чем уже продано билетов (10)')
+    expect(walkMock.update).not.toHaveBeenCalled()
+    expect(ticketTypeMock.deleteMany).not.toHaveBeenCalled()
+    expect(ticketTypeMock.createMany).not.toHaveBeenCalled()
+  })
+
+  it('accepts a total equal to the sold tickets', async () => {
+    ticketMock.count.mockResolvedValue(8)
+    await expect(updateWalkFull('walk-1', withCapacities(5, 3))).resolves.toBeUndefined()
+    expect(walkMock.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ capacity: 8 }) }))
+  })
+
+  it('counts sold tickets of this walk only', async () => {
+    ticketMock.count.mockResolvedValue(0)
+    await updateWalkFull('walk-1', withCapacities(5))
+    expect(ticketMock.count).toHaveBeenCalledWith({ where: { walkId: 'walk-1' } })
+  })
+
+  it('locks the walk row before counting, so a concurrent checkout cannot slip in', async () => {
+    ticketMock.count.mockResolvedValue(0)
+    await updateWalkFull('walk-1', withCapacities(5))
+    expect($executeRawMock).toHaveBeenCalledTimes(1)
+    const [sqlParts, walkId] = $executeRawMock.mock.calls[0] as [TemplateStringsArray, string]
+    expect(sqlParts.join('?')).toMatch(/SELECT id FROM "Walk" WHERE id = \? FOR UPDATE/)
+    expect(walkId).toBe('walk-1')
+    expect($executeRawMock.mock.invocationCallOrder[0]).toBeLessThan(ticketMock.count.mock.invocationCallOrder[0])
+    expect(ticketMock.count.mock.invocationCallOrder[0]).toBeLessThan(walkMock.update.mock.invocationCallOrder[0])
   })
 })

@@ -87,9 +87,9 @@ describe('alerts content — «Письма от сайта»', () => {
   })
 
   it.each([['payment amount mismatch for order …'], ['payment … succeeded but matches no order']])(
-    '«%s» points to «Заказы»',
+    '«%s» points to «Покупки»',
     (name) => {
-      expect(group()?.alerts.find(a => a.name === name)?.action).toContain('Заказы')
+      expect(group()?.alerts.find(a => a.name === name)?.action).toContain('Покупки')
     },
   )
 })
@@ -104,15 +104,15 @@ describe('alerts content — mismatch emailed once (mismatch-alert-repeats SC-8)
   it('the mismatch entry says the email comes once per order', () => {
     const alert = allAlerts().find(a => a.name === 'payment amount mismatch for order …')
     expect(`${alert?.when} ${alert?.action}`).toMatch(/один раз/)
-    expect(alert?.action).toContain('Заказы')
+    expect(alert?.action).toContain('Покупки')
     expect(alert?.action).toMatch(/решённ/)
   })
 })
 
 describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () => {
-  it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Заказы»', (name) => {
+  it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Покупки»', (name) => {
     const alert = allAlerts().find(a => a.name === name)
-    expect(alert?.action).toContain('Заказы')
+    expect(alert?.action).toContain('Покупки')
   })
 })
 

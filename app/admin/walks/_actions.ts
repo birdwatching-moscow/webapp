@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
 import { ensureUniqueSlug } from '@/lib/admin/slug'
+import { capacityBelowSoldError } from '@/lib/admin/spots'
 import { EventStatus } from '@/generated/prisma/client'
 import { SORT_ASC } from '@/lib/constants'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
@@ -37,8 +38,14 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
   const session = await requireAdmin()
   const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
   const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
-  await prisma.$transaction([
-    prisma.walk.update({
+  await prisma.$transaction(async (tx) => {
+    // Same row lock as checkout: no purchase can land between this count and the new capacity
+    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${id} FOR UPDATE`
+    const soldTickets = await tx.ticket.count({ where: { walkId: id } })
+    const capacityError = capacityBelowSoldError(capacity, soldTickets)
+    if (capacityError) throw new Error(capacityError)
+
+    await tx.walk.update({
       where: { id },
       data: {
         title: data.title,
@@ -60,9 +67,9 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
         importantInfo: data.importantInfo ?? null,
         updatedBy: session.user.email ?? null,
       },
-    }),
-    prisma.ticketType.deleteMany({ where: { walkId: id } }),
-    prisma.ticketType.createMany({
+    })
+    await tx.ticketType.deleteMany({ where: { walkId: id } })
+    await tx.ticketType.createMany({
       data: data.ticketTypes.map((t, i) => ({
         walkId: id,
         name: t.name,
@@ -71,8 +78,8 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
         description: t.description ?? null,
         sortOrder: i,
       })),
-    }),
-  ])
+    })
+  })
 }
 
 async function requireAdmin() {

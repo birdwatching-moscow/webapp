@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { TicketTypeRow } from './types'
 import { makeKey, MAX_TICKETS } from './types'
 import styles from '../[id]/walk-edit.module.css'
@@ -9,9 +10,16 @@ interface Props {
   requireAll?: boolean
   requirePriceCapacity?: boolean
   hideCapacity?: boolean
+  /** Shown under the list when > 0, so the admin knows the lower limit for the total */
+  soldTickets?: number
+  /** Total «Количество» is below the sold tickets: marks every capacity input and shows the message */
+  capacityError?: string | null
 }
 
-export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, requirePriceCapacity, hideCapacity }: Props) {
+export function WalkSectionTickets({
+  tickets, onChange, disabled, requireAll, requirePriceCapacity, hideCapacity, soldTickets = 0, capacityError,
+}: Props) {
+  const capacityErrorId = useId()
   function update(key: string, patch: Partial<TicketTypeRow>) {
     onChange(tickets.map(t => t.key === key ? { ...t, ...patch } : t))
   }
@@ -71,7 +79,7 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, re
               />
               {!hideCapacity && (
                 <input
-                  className={styles.input}
+                  className={capacityError ? `${styles.input} ${styles.inputError}` : styles.input}
                   type="number"
                   min="0"
                   step="1"
@@ -79,6 +87,8 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, re
                   onChange={e => update(t.key, { capacity: e.target.value })}
                   disabled={disabled}
                   placeholder="0"
+                  aria-invalid={capacityError ? 'true' : undefined}
+                  aria-describedby={capacityError ? capacityErrorId : undefined}
                 />
               )}
               <button
@@ -111,6 +121,11 @@ export function WalkSectionTickets({ tickets, onChange, disabled, requireAll, re
         >
           + Добавить тип{tickets.length >= MAX_TICKETS ? ' (максимум 5)' : ''}
         </button>
+      )}
+
+      {soldTickets > 0 && <p className={styles.photoNote}>Продано билетов: {soldTickets}</p>}
+      {capacityError && (
+        <p id={capacityErrorId} role="alert" className={styles.fieldError}>{capacityError}</p>
       )}
     </section>
   )

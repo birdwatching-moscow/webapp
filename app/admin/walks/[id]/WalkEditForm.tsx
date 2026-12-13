@@ -20,6 +20,7 @@ import { WalkTicketsTab } from '@/app/admin/walks/_sections/WalkTicketsTab'
 import styles from './walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
+import { capacityBelowSoldError } from '@/lib/admin/spots'
 
 type WalkData = {
   id: string
@@ -40,6 +41,8 @@ type WalkData = {
   accompaniment: string | null
   importantInfo: string | null
   ticketTypes: { name: string; priceKopecks: number | null; capacity: number; description: string | null }[]
+  /** Tickets already sold; total seats can't go below it. Missing → nothing sold. */
+  soldTickets?: number
 }
 
 interface Props {
@@ -87,6 +90,10 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
   const [guideId, setGuideId]           = useState(String(walk.guideId))
   const [tickets, setTickets]           = useState<TicketTypeRow[]>(() => initialTickets(walk.ticketTypes))
+  // Live: recomputed on every change of a ticket type's «Количество» or when a type is removed
+  const soldTickets   = walk.soldTickets ?? 0
+  const totalCapacity = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
+  const capacityError = capacityBelowSoldError(totalCapacity, soldTickets)
   const [reminderDaysBefore, setReminderDaysBefore] = useState(walk.reminderDaysBefore ?? DEFAULT_REMINDER_DAYS)
   const [ticketDateTime, setTicketDateTime] = useState(() => {
     if (walk.ticketDateTime) return walk.ticketDateTime
@@ -194,6 +201,7 @@ export function WalkEditForm({ walk, guides }: Props) {
 
   function handleSave() {
     setError(null)
+    if (capacityError) { showError(capacityError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     if (walk.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -387,6 +395,8 @@ export function WalkEditForm({ walk, guides }: Props) {
             onChange={t => { setTickets(t); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
+            soldTickets={soldTickets}
+            capacityError={capacityError}
           />
         </div>
       )}

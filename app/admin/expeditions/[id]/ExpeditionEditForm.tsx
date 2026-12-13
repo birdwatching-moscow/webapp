@@ -18,6 +18,7 @@ import { WalkSectionDifficulty } from '@/app/admin/walks/_sections/WalkSectionDi
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
+import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
 
 type DayRow = { clientId: string; dayNumber: number; title: string; description: string; photoUrl: string; photoCredit: string }
@@ -130,6 +131,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   const [reactivating, startReactivate] = useTransition()
 
   const titleId    = useId()
+  const spotsLeftId = useId()
   const requireAll   = expedition.status === EventStatus.ACTIVE
   const requirePhoto = expedition.status === EventStatus.ACTIVE
 
@@ -232,6 +234,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   function handleSave() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    if (spotsError) { showError(withSpotsLeftLabel(spotsError)); setFormTab('main'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('main'); return }
     if (expedition.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -392,6 +395,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   }
 
   const totalSpots    = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
+  // Live: recomputed on every keystroke in «Мест осталось» and in the ticket capacities
+  const spotsError    = spotsLeftError(parseInt(spotsLeft, 10) || 0, totalSpots)
   const canReactivate = expedition.status === EventStatus.CANCELLED && new Date(expedition.startsAt) > new Date()
   const publishErrors = expedition.status === EventStatus.DRAFT ? getPublishErrors() : []
   const canPublish    = !isDirty && publishErrors.length === 0
@@ -720,15 +725,22 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 <span className={styles.photoNote}>Сумма мест по всем типам билетов</span>
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Мест осталось</label>
+                <label className={styles.label} htmlFor={spotsLeftId}>Мест осталось</label>
                 <input
-                  className={styles.input}
+                  id={spotsLeftId}
+                  className={spotsError ? `${styles.input} ${styles.inputError}` : styles.input}
                   type="number"
                   min="0"
+                  max={totalSpots}
                   value={spotsLeft}
                   onChange={e => { setSpotsLeft(e.target.value); markDirty() }}
                   disabled={!isEditable}
+                  aria-invalid={spotsError ? 'true' : undefined}
+                  aria-describedby={spotsError ? `${spotsLeftId}-error` : undefined}
                 />
+                {spotsError && (
+                  <span id={`${spotsLeftId}-error`} role="alert" className={styles.fieldError}>{spotsError}</span>
+                )}
               </div>
             </div>
           </section>

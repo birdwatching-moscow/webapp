@@ -66,7 +66,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
   return (
     <div className={s.page}>
-      <Link href={ROUTES.admin.orders} className={users.backLink}>← Заказы</Link>
+      <Link href={ROUTES.admin.orders} className={users.backLink}>← Покупки</Link>
 
       <h1 className={s.title}>Заказ</h1>
 
