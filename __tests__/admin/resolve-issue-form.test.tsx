@@ -53,3 +53,54 @@ describe('ResolveIssueForm (resolve-payment-issues SC-15)', () => {
     expect(screen.getByText(/Возврат денег делается в личном кабинете ЮKassa/)).toBeInTheDocument()
   })
 })
+
+// Checked in the browser first: an empty or spaces-only comment used to go to the server (a delay, then the error),
+// and an empty one showed the browser's English «Please fill out this field» instead of the red text.
+describe('ResolveIssueForm: comment checked before saving', () => {
+  const EMPTY = 'Напишите, что сделано'
+
+  it('an empty comment shows the red error at once and does not call the server', async () => {
+    render(<ResolveIssueForm orderId={UUID} />)
+    await submit()
+    expect(resolveMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(EMPTY)
+  })
+
+  it('spaces and line breaks only count as empty', async () => {
+    render(<ResolveIssueForm orderId={UUID} />)
+    type('   \n  ')
+    await submit()
+    expect(resolveMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent(EMPTY)
+  })
+
+  it('the browser does not validate the form itself (no English popup)', () => {
+    const { container } = render(<ResolveIssueForm orderId={UUID} />)
+    expect(container.querySelector('form')).toHaveAttribute('novalidate')
+    const comment = screen.getByRole('textbox', { name: LABEL })
+    expect(comment).not.toHaveAttribute('required')
+    expect(comment).toHaveAttribute('aria-required', 'true')
+  })
+
+  it('the field is marked invalid and points to the error', async () => {
+    render(<ResolveIssueForm orderId={UUID} />)
+    await submit()
+    const comment = screen.getByRole('textbox', { name: LABEL })
+    expect(comment).toHaveAttribute('aria-invalid', 'true')
+    expect(comment).toHaveAccessibleDescription(expect.stringContaining(EMPTY))
+  })
+
+  it('typing clears the error', async () => {
+    render(<ResolveIssueForm orderId={UUID} />)
+    await submit()
+    type('Вернули')
+    expect(screen.queryByText(EMPTY)).toBeNull()
+  })
+
+  it('sends the comment without leading and trailing spaces', async () => {
+    render(<ResolveIssueForm orderId={UUID} />)
+    type('   Вернули деньги  ')
+    await submit()
+    expect((resolveMock.mock.calls[0][1] as FormData).get('comment')).toBe('Вернули деньги')
+  })
+})

@@ -36,9 +36,16 @@ describe('describePaymentIssue', () => {
     )
   })
 
-  it('an unknown text is shown as is, so nothing is lost', () => {
-    expect(describePaymentIssue('amount mismatch', WALKS)).toBe('amount mismatch')
-    expect(describePaymentIssue('Что-то новое', [])).toBe('Что-то новое')
+  // Changed with human OK: an unknown (English) text was shown as is; admins don't read English.
+  it('an unknown text is explained in Russian, the raw text kept for the developers', () => {
+    expect(describePaymentIssue('amount mismatch', WALKS)).toBe(
+      'Проблема с оплатой, которую сайт не смог расшифровать. Передайте разработчикам текст: «amount mismatch».',
+    )
+  })
+
+  it('a known format with extra text after it is not recognised either (no guessing)', () => {
+    expect(describePaymentIssue('Oversold: walk walk-1 has 13 paid tickets for capacity 12 (demo)', WALKS))
+      .toMatch(/^Проблема с оплатой, которую сайт не смог расшифровать/)
   })
 })
 
