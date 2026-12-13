@@ -13,6 +13,8 @@ import { LocalDateTime } from '../../users/LocalDateTime'
 import s from '../../walks/walks.module.css'
 import users from '../../users/users.module.css'
 import styles from '../orders.module.css'
+import { orderWalks } from '@/lib/admin/paymentIssueText'
+import { PaymentIssueText } from './PaymentIssueText'
 
 const NO_VALUE = '—'
 // The resolver's account was deleted (FK set to null)
@@ -73,7 +75,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       {order.paymentIssue && isPaymentIssueOpen(order) && (
         <section className={styles.issue}>
           <p className={styles.issueTitle}>Требует проверки</p>
-          <p className={styles.issueText}>{order.paymentIssue}</p>
+          <PaymentIssueText issue={order.paymentIssue} walks={orderWalks(order.orderItems)} withHelp />
           <ResolveIssueForm orderId={order.id} />
         </section>
       )}
@@ -81,7 +83,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       {order.paymentIssue && order.paymentIssueResolvedAt && (
         <section className={styles.resolved}>
           <p className={styles.resolvedTitle}>Проблема решена</p>
-          <p className={styles.issueText}>{order.paymentIssue}</p>
+          <PaymentIssueText issue={order.paymentIssue} walks={orderWalks(order.orderItems)} />
           <p className={styles.resolvedNote}>
             Решено <LocalDateTime iso={order.paymentIssueResolvedAt.toISOString()} /> —{' '}
             {order.paymentIssueResolvedBy?.name || RESOLVER_FALLBACK_NAME}: {order.paymentIssueResolution}
