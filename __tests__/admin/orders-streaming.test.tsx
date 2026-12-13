@@ -31,7 +31,7 @@ const boundariesWith = (tree: ReactNode, type: unknown): TreeElement[] =>
   findAll(tree, el => el.type === Suspense && contains(el, ofType(type))).map(f => f.el)
 
 const expectSearchForm = (tree: ReactNode) => {
-  expect(findAll(tree, ofType('h1')).map(h => textOf(h.el))).toContain('Заказы')
+  expect(findAll(tree, ofType('h1')).map(h => textOf(h.el))).toContain('Покупки')
   expect(findAll(tree, el => el.type === 'input' && el.props.name === 'q')).toHaveLength(1)
 }
 

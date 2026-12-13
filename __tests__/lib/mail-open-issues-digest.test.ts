@@ -67,7 +67,7 @@ describe('open-issues-digest body (SC-5, SC-7)', () => {
     }
   })
 
-  it('says how many more there are beyond the list, with a link to «Заказы»', async () => {
+  it('says how many more there are beyond the list, with a link to «Покупки»', async () => {
     await send(25)
     for (const body of bodies()) {
       expect(body).toContain('и ещё 23')

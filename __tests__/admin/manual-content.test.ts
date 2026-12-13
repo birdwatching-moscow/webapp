@@ -108,10 +108,12 @@ describe('walk emails copy (SC7)', () => {
   })
 })
 
-describe('«Заказы» section — resolving payment issues (resolve-payment-issues SC-19)', () => {
+describe('«Покупки» section — resolving payment issues (resolve-payment-issues SC-19)', () => {
   it('mentions the list and marking an issue resolved', () => {
     const orders = MANUAL_SECTIONS.find(s => s.id === 'orders')
+    expect(orders?.title).toBe('Покупки')
     const text = JSON.stringify(orders)
+    expect(text).not.toMatch(/«Заказы»/)
     expect(text).toMatch(/требующих проверки/)
     expect(text).toMatch(/Отметить решённым/)
   })

@@ -8,15 +8,15 @@ import { AdminNav } from '@/components/admin/AdminNav'
 
 const navLabels = () => screen.getAllByRole('link').map(a => a.textContent?.trim() ?? '')
 
-describe('AdminNav — «Заказы» (SC-14)', () => {
+describe('AdminNav — «Покупки» (SC-14)', () => {
   it('ROUTES.admin.orders is /admin/orders', () => {
     expect(ROUTES.admin.orders).toBe('/admin/orders')
   })
 
-  it('links «Заказы» to /admin/orders, directly before «Пользователи»', () => {
+  it('links «Покупки» to /admin/orders, directly before «Пользователи»', () => {
     render(<AdminNav />)
-    expect(screen.getByRole('link', { name: 'Заказы' })).toHaveAttribute('href', '/admin/orders')
+    expect(screen.getByRole('link', { name: 'Покупки' })).toHaveAttribute('href', '/admin/orders')
     const labels = navLabels()
-    expect(labels.indexOf('Заказы')).toBe(labels.indexOf('Пользователи') - 1)
+    expect(labels.indexOf('Покупки')).toBe(labels.indexOf('Пользователи') - 1)
   })
 })
