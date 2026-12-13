@@ -43,6 +43,9 @@ beforeEach(() => {
   prismaMock.order.count.mockResolvedValue(ORDERS.length)
 })
 
+// Changed with human OK (walk-all-tickets): an unrecognised issue text is explained in Russian
+const ISSUE_RU = 'Проблема с оплатой, которую сайт не смог расшифровать. Передайте разработчикам текст: «amount mismatch».'
+
 describe('/admin/users/[id] — not found', () => {
   it('404 when the user does not exist or is soft-deleted', async () => {
     prismaMock.user.findFirst.mockResolvedValue(null)
@@ -122,7 +125,7 @@ describe('/admin/users/[id] — purchases table', () => {
     await renderPage()
     const [first, second] = screen.getAllByRole('row').slice(1)
     expect(within(first).queryByText('Требует проверки')).toBeNull()
-    expect(within(second).getByText('Требует проверки')).toHaveAttribute('title', 'amount mismatch')
+    expect(within(second).getByText('Требует проверки')).toHaveAttribute('title', ISSUE_RU)
   })
 
   it('«Покупок нет» when the user has no orders', async () => {
@@ -157,7 +160,7 @@ describe('/admin/users/[id] — order lookup links (admin-order-lookup SC-15)', 
   it('shows the payment issue as visible text, not only in a tooltip', async () => {
     await renderPage()
     const [, second] = screen.getAllByRole('row').slice(1)
-    expect(within(second).getByText('amount mismatch')).toBeInTheDocument()
+    expect(within(second).getByText(ISSUE_RU)).toBeInTheDocument()
   })
 
   it('links each order date to its order page', async () => {
