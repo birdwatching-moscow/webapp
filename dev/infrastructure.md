@@ -344,7 +344,7 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `token-cleanup-staging` | 1 day / 1 h | staging crontab line — see «Expired token cleanup cron» (create by hand) |
 | `token-cleanup-prod` | 1 day / 1 h | prod crontab line (create at prod launch, by hand) |
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
-| `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored) |
+| `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored; deploy restarts are not counted) |
 | `server-resources` | 10 min / 5 min | `scripts/ops/check-resources.mjs` every 5 min — pings only while available memory (`MemAvailable`) is ≥ 10 % and the 5-min load average is ≤ 2 × CPU count. So it alerts after ~15 min of trouble, not on a deploy build's short spike. Optional args: `[min-available-%] [max-load-per-cpu]` |
 | `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
 
@@ -358,7 +358,7 @@ The scripts live in the repo under `scripts/ops/`, so every staging deploy updat
 ```
 - Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
 - Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
-- `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them.
+- `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them. Each deploy runs `check-pm2.mjs --deployed <app>` right after `pm2 restart` (in `deploy.yml`), which adds exactly 1 to that app's stored count — so several deploys in one hour no longer look like a crash loop, while crash and memory-limit restarts still count. Before this (2026-12-12), four staging deploys in one hour raised a false `server-pm2` incident.
 - Backups: dumps go to `~/backups/prod-YYYY-MM-DD.sql.gz`, 14 days kept. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Copying dumps off the server (e.g. Yandex Object Storage) is recommended, and test a restore into a scratch database at least once.
 
 **pm2 apps and memory limit** — both apps are defined in `ecosystem.config.cjs` (repo root). Next runs directly under `node` with `max_memory_restart: 600M`: pm2 measures memory only for the process it started, so the old `pnpm start` / `bash -c "…"` start commands would have watched the wrapper and never restarted a leaking app. A restart above the limit counts toward `server-pm2` (> 3 restarts per hour → alert). Migrations are no longer run on app start; the deploy workflow runs `prisma migrate deploy` before `pm2 restart`. One-time switch per app (≈ 5 s downtime), from that app's own checkout:

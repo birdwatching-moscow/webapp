@@ -34,7 +34,9 @@ jobs:
             rm -rf .next-prev
             if [ -d .next ]; then mv .next .next-prev; fi
             mv .next-build .next
+            # After the restart: a deploy restart is not a crash, keep it from tripping the server-pm2 heartbeat
             pm2 restart birdwatching
+            node scripts/ops/check-pm2.mjs --deployed birdwatching || true
             rm -rf .next-prev
 
   deploy-prod:
@@ -61,5 +63,7 @@ jobs:
             rm -rf .next-prev
             if [ -d .next ]; then mv .next .next-prev; fi
             mv .next-build .next
+            # After the restart: a deploy restart is not a crash, keep it from tripping the server-pm2 heartbeat
             pm2 restart birdwatching-prod
+            node scripts/ops/check-pm2.mjs --deployed birdwatching-prod || true
             rm -rf .next-prev

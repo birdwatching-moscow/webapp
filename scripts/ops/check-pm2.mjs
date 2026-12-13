@@ -6,6 +6,8 @@
  * Intentionally stopped apps are ignored.
  *
  * Usage (crontab, every hour):  node scripts/ops/check-pm2.mjs <heartbeat-url>
+ * Usage (deploy, right after `pm2 restart <app>`):  node scripts/ops/check-pm2.mjs --deployed <app>
+ *   — so deploy restarts are not mistaken for a crash loop on a day with several deploys.
  * State (restart counts from the previous run) is kept in ~/.cache/check-pm2.json.
  */
 import { execFileSync } from 'node:child_process'
@@ -47,6 +49,28 @@ export function evaluatePm2(previous, apps, threshold) {
   return { healthy: problems.length === 0, problems, snapshot }
 }
 
+/**
+ * A deploy's `pm2 restart` bumps the app's restart counter. Raise the stored count by exactly one so
+ * that restart is not counted as a crash at the next check — while crashes before or after still are.
+ * No snapshot yet (or an app not seen yet): unchanged, the next check only records.
+ * @param {Record<string, number> | null} state
+ * @param {string} app
+ * @returns {Record<string, number> | null}
+ */
+export function excuseDeployRestart(state, app) {
+  if (state === null || state[app] === undefined) return state
+  return { ...state, [app]: state[app] + 1 }
+}
+
+/**
+ * @param {string[]} argv arguments after the script path
+ * @returns {{ mode: 'check', heartbeatUrl: string } | { mode: 'deployed', app: string } | { mode: 'usage' }}
+ */
+export function parseArgs(argv) {
+  if (argv[0] === '--deployed') return argv[1] ? { mode: 'deployed', app: argv[1] } : { mode: 'usage' }
+  return argv[0] ? { mode: 'check', heartbeatUrl: argv[0] } : { mode: 'usage' }
+}
+
 /** @returns {AppState[]} */
 function readPm2Apps() {
   const raw = execFileSync('pm2', ['jlist'], { encoding: 'utf8' })
@@ -64,21 +88,32 @@ function readState() {
   }
 }
 
+/** @param {Record<string, number>} state */
+function writeState(state) {
+  mkdirSync(dirname(STATE_FILE), { recursive: true })
+  writeFileSync(STATE_FILE, JSON.stringify(state))
+}
+
 async function main() {
-  const heartbeatUrl = process.argv[2]
-  if (!heartbeatUrl) {
-    console.error('usage: check-pm2.mjs <heartbeat-url>')
+  const args = parseArgs(process.argv.slice(2))
+  if (args.mode === 'usage') {
+    console.error('usage: check-pm2.mjs <heartbeat-url> | check-pm2.mjs --deployed <pm2-app>')
     process.exit(2)
   }
+  if (args.mode === 'deployed') {
+    const state = excuseDeployRestart(readState(), args.app)
+    if (state !== null) writeState(state)
+    return
+  }
+
   const result = evaluatePm2(readState(), readPm2Apps(), RESTART_THRESHOLD)
-  mkdirSync(dirname(STATE_FILE), { recursive: true })
-  writeFileSync(STATE_FILE, JSON.stringify(result.snapshot))
+  writeState(result.snapshot)
 
   if (!result.healthy) {
     console.error(`${new Date().toISOString()} pm2 unhealthy: ${result.problems.join('; ')}`)
     process.exit(1)
   }
-  const res = await fetch(heartbeatUrl, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) })
+  const res = await fetch(args.heartbeatUrl, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) })
   if (!res.ok) {
     console.error(`heartbeat ping failed: ${res.status}`)
     process.exit(1)
