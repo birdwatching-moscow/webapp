@@ -70,15 +70,44 @@ export function readConfig(env) {
 export const BROWSE_PAGES = ['home', 'walks', 'walk', 'expeditions', 'expedition']
 
 /**
- * Browse pass/fail rules; `ci` keeps errors and checks, drops latency.
+ * Browse pass/fail rules.
+ * - Every profile: no failed requests or checks, and no skipped walk/expedition page.
+ * - Latency (not in `ci`): total time locally; server time (time to first byte) for a remote host,
+ *   because total time from the tester's machine is mostly network.
+ * @param {string} profile
+ * @param {{ remote?: boolean }} [options]
  * @returns {Record<string, string[]>}
  */
-export function browseThresholds(profile) {
+export function browseThresholds(profile, { remote = false } = {}) {
   /** @type {Record<string, string[]>} */
-  const thresholds = { http_req_failed: ['rate<0.01'], checks: ['rate>0.99'] }
+  const thresholds = {
+    http_req_failed: ['rate<0.01'],
+    checks: ['rate>0.99'],
+    skipped_detail: ['count<=0'],
+  }
   if (profile === 'ci') return thresholds
-  for (const page of BROWSE_PAGES) thresholds[`http_req_duration{page:${page}}`] = [`p(95)<${PAGE_P95_MS}`]
+  const metric = remote ? 'http_req_waiting' : 'http_req_duration'
+  for (const page of BROWSE_PAGES) thresholds[`${metric}{page:${page}}`] = [`p(95)<${PAGE_P95_MS}`]
   return thresholds
+}
+
+const STATUS_OK = 200
+const STATUS_UNAUTHORIZED = 401
+
+/**
+ * Why a run should stop before it starts, judged by the home page's answer; null when it can go on.
+ * @param {number} status 0 when there was no answer at all
+ * @param {boolean} hasCredentials whether basic-auth credentials were sent
+ */
+export function homeAnswerProblem(status, hasCredentials) {
+  if (status === STATUS_OK) return null
+  if (status === STATUS_UNAUTHORIZED) {
+    return hasCredentials
+      ? 'the site rejected the basic-auth credentials (401): check STAGING_USER and STAGING_PASS'
+      : 'the site needs basic auth (401): set STAGING_USER and STAGING_PASS'
+  }
+  if (status === 0) return 'the site is not reachable: check BASE_URL and that the app is running'
+  return `the home page answered ${status} instead of 200`
 }
 
 /** «exactly n» as two counter thresholds */

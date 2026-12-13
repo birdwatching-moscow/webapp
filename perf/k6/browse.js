@@ -1,9 +1,12 @@
 // Scenario 1: a visitor browsing. Run via `pnpm perf:smoke` / `pnpm perf:browse` (see perf/README.md).
 import http from 'k6/http'
 import { check, sleep } from 'k6'
+import exec from 'k6/execution'
 import { Counter } from 'k6/metrics'
 import encoding from 'k6/encoding'
-import { assertTarget, basicAuthHeader, browseThresholds, readConfig } from './lib/config.js'
+import {
+  assertTarget, basicAuthHeader, browseThresholds, homeAnswerProblem, hostOf, isLocalHost, readConfig,
+} from './lib/config.js'
 import { discoverSlugs } from './lib/pages.js'
 
 const config = readConfig(__ENV)
@@ -31,11 +34,18 @@ const PROFILES = {
 
 export const options = {
   scenarios: { browse: PROFILES[config.profile] },
-  thresholds: browseThresholds(config.profile),
+  thresholds: browseThresholds(config.profile, { remote: !isLocalHost(hostOf(config.baseUrl)) }),
 }
 
 // Staging basic auth; empty when STAGING_USER / STAGING_PASS are not set
 const headers = basicAuthHeader(__ENV.STAGING_USER, __ENV.STAGING_PASS, (s) => encoding.b64encode(s))
+
+/** One look at the home page first: a 401 or a dead app stops the run with a hint instead of a minute of errors. */
+export function setup() {
+  const res = http.get(`${config.baseUrl}/`, { headers, tags: { page: 'setup' } })
+  const problem = homeAnswerProblem(res.status, Boolean(headers.Authorization))
+  if (problem) exec.test.abort(problem)
+}
 
 const skippedDetail = new Counter('skipped_detail')
 
@@ -64,6 +74,7 @@ function visitDetail(listing, section, page) {
 }
 
 export default function () {
+  skippedDetail.add(0)
   visit('/', 'home')
   visitDetail(visit('/walks', 'walks'), 'walks', 'walk')
   visitDetail(visit('/expeditions', 'expeditions'), 'expeditions', 'expedition')
