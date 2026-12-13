@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authMock, expeditionMock, expeditionDayMock, requestMock, userMock } = vi.hoisted(() => ({
+const { authMock, expeditionMock, expeditionDayMock, expeditionTicketTypeMock, requestMock, userMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
   expeditionMock: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   expeditionDayMock: { deleteMany: vi.fn(), createMany: vi.fn() },
+  expeditionTicketTypeMock: { deleteMany: vi.fn() },
   requestMock: { count: vi.fn() },
   // publishExpedition checks the publishing admin still exists before recording publishedBy
   userMock: { count: vi.fn().mockResolvedValue(1) },
@@ -14,6 +15,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     expedition: expeditionMock,
     expeditionDay: expeditionDayMock,
+    expeditionTicketType: expeditionTicketTypeMock,
     request: requestMock,
     user: userMock,
   },
@@ -81,6 +83,31 @@ describe('updateExpedition — gallery items', () => {
       galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
     await expect(updateExpedition('exp-1', input)).rejects.toThrow(/не более 3/)
+  })
+})
+
+describe('updateExpedition — seats left vs total', () => {
+  it('rejects spotsLeft > totalSpots before touching the DB', async () => {
+    await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: 12 }))
+      .rejects.toThrow('Мест осталось: не может быть больше, чем мест всего (11)')
+    expect(expeditionDayMock.deleteMany).not.toHaveBeenCalled()
+    expect(expeditionTicketTypeMock.deleteMany).not.toHaveBeenCalled()
+    expect(expeditionMock.update).not.toHaveBeenCalled()
+  })
+
+  it('rejects a negative spotsLeft', async () => {
+    await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: -1 }))
+      .rejects.toThrow('Мест осталось: не может быть меньше 0')
+    expect(expeditionMock.update).not.toHaveBeenCalled()
+  })
+
+  it('accepts spotsLeft equal to totalSpots', async () => {
+    expeditionMock.update.mockResolvedValue({})
+    await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: 11 }))
+      .resolves.toBeUndefined()
+    expect(expeditionMock.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ totalSpots: 11, spotsLeft: 11 }) }),
+    )
   })
 })
 
