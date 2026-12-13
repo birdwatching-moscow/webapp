@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
 import { ensureUniqueSlug } from '@/lib/admin/slug'
+import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
 import { EventStatus, Prisma } from '@/generated/prisma/client'
 
 const MAX_EXPEDITION_GALLERY = 3
@@ -101,9 +102,15 @@ export async function createExpedition(input: ExpeditionInput): Promise<string> 
   return expedition.id
 }
 
+function validateSpots(spotsLeft: number, totalSpots: number) {
+  const error = spotsLeftError(spotsLeft, totalSpots)
+  if (error) throw new Error(withSpotsLeftLabel(error))
+}
+
 export async function updateExpedition(id: string, input: ExpeditionInput): Promise<void> {
   const session = await requireAdmin()
   validateGallery(input.galleryItems)
+  validateSpots(input.spotsLeft, input.totalSpots)
 
   await Promise.all([
     prisma.expeditionDay.deleteMany({ where: { expeditionId: id } }),
