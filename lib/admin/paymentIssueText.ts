@@ -34,8 +34,8 @@ function describePart(part: string, walks: readonly IssueWalk[]): IssuePart {
     }
   }
 
-  // A format this file doesn't know yet: show it rather than lose it
-  return { text: part }
+  // A format this file doesn't know: say so in Russian, and keep the raw text for the developers
+  return { text: `Проблема с оплатой, которую сайт не смог расшифровать. Передайте разработчикам текст: «${part}».` }
 }
 
 /**
