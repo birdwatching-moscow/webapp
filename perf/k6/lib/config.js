@@ -6,7 +6,8 @@ const PRODUCTION_HOSTS = ['birdwatching.moscow', 'www.birdwatching.moscow']
 /** The app on this machine: directly, or from inside the k6 Docker container. */
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', 'host.docker.internal']
 
-export const PROFILES = ['smoke', 'load']
+/** `ci`: correctness only — shared CI runners are too noisy for latency limits */
+export const PROFILES = ['smoke', 'load', 'ci']
 
 /** 95% of page responses must be faster than this. */
 export const PAGE_P95_MS = 500
@@ -64,4 +65,44 @@ export function readConfig(env) {
     allowRemoteLoad: env.PERF_ALLOW_REMOTE_LOAD === '1',
     blockedHosts: (env.PERF_BLOCKED_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean),
   }
+}
+
+export const BROWSE_PAGES = ['home', 'walks', 'walk', 'expeditions', 'expedition']
+
+/**
+ * Browse pass/fail rules; `ci` keeps errors and checks, drops latency.
+ * @returns {Record<string, string[]>}
+ */
+export function browseThresholds(profile) {
+  /** @type {Record<string, string[]>} */
+  const thresholds = { http_req_failed: ['rate<0.01'], checks: ['rate>0.99'] }
+  if (profile === 'ci') return thresholds
+  for (const page of BROWSE_PAGES) thresholds[`http_req_duration{page:${page}}`] = [`p(95)<${PAGE_P95_MS}`]
+  return thresholds
+}
+
+/** «exactly n» as two counter thresholds */
+const exactly = (n) => [`count>=${n}`, `count<=${n}`]
+
+/**
+ * Checkout-rush pass/fail rules; the counts always apply, `ci` drops latency.
+ * @returns {Record<string, string[]>}
+ */
+export function checkoutThresholds({ profile, winners, losers }) {
+  /** @type {Record<string, string[]>} */
+  const thresholds = {
+    checkout_ok: exactly(winners),
+    checkout_full: exactly(losers),
+    checkout_other: ['count<=0'],
+  }
+  if (profile !== 'ci') thresholds['http_req_duration{endpoint:checkout}'] = [`p(95)<${CHECKOUT_P95_MS}`]
+  return thresholds
+}
+
+/**
+ * Staging is behind HTTP basic auth. The encoder is passed in: k6 has `encoding.b64encode`, Node has Buffer.
+ * @returns {{ Authorization?: string }}
+ */
+export function basicAuthHeader(user, pass, b64encode) {
+  return user && pass ? { Authorization: `Basic ${b64encode(`${user}:${pass}`)}` } : {}
 }

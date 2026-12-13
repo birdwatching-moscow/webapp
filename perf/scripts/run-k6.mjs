@@ -31,6 +31,9 @@ export function buildDockerArgs({ script, perfDir, env }) {
 
 const SCENARIOS = { browse: 'browse.js', 'checkout-rush': 'checkout-rush.js' }
 
+/** `PROFILE=ci pnpm perf:smoke`: the environment wins over the profile the npm script passes. */
+export const resolveProfile = (argProfile, envProfile) => envProfile || argProfile || 'smoke'
+
 /** A rush holds seats for 15 min: each run needs data no earlier run has used. */
 function claimSeededRun(usersFile) {
   if (!existsSync(usersFile)) throw new Error('perf/.data/users.json not found: run pnpm perf:seed first')
@@ -40,7 +43,8 @@ function claimSeededRun(usersFile) {
 }
 
 function main() {
-  const [scenario, profile = 'smoke'] = process.argv.slice(2)
+  const [scenario, argProfile] = process.argv.slice(2)
+  const profile = resolveProfile(argProfile, process.env.PROFILE)
   const script = SCENARIOS[scenario]
   if (!script) throw new Error(`scenario must be one of ${Object.keys(SCENARIOS).join(', ')}`)
 
@@ -49,6 +53,8 @@ function main() {
     PROFILE: profile,
     PERF_ALLOW_REMOTE_LOAD: process.env.PERF_ALLOW_REMOTE_LOAD,
     PERF_BLOCKED_HOSTS: process.env.PERF_BLOCKED_HOSTS,
+    STAGING_USER: process.env.STAGING_USER,
+    STAGING_PASS: process.env.STAGING_PASS,
   }
   // Same guard as inside k6, but before Docker even starts
   assertTarget({ ...readConfig(env), scenario })

@@ -4,7 +4,7 @@ import http from 'k6/http'
 import exec from 'k6/execution'
 import { sleep } from 'k6'
 import { Counter } from 'k6/metrics'
-import { assertTarget, CHECKOUT_P95_MS, readConfig } from './lib/config.js'
+import { assertTarget, checkoutThresholds, readConfig } from './lib/config.js'
 
 const config = readConfig(__ENV)
 assertTarget({ ...config, scenario: 'checkout-rush' })
@@ -27,19 +27,12 @@ try {
 const buyers = run.users.length
 const winners = Math.min(buyers, run.seats)
 const losers = buyers - winners
-/** «exactly n» as two counter thresholds */
-const exactly = (n) => [`count>=${n}`, `count<=${n}`]
 
 export const options = {
   scenarios: {
     rush: { executor: 'per-vu-iterations', vus: buyers, iterations: 1, maxDuration: '1m' },
   },
-  thresholds: {
-    checkout_ok: exactly(winners),
-    checkout_full: exactly(losers),
-    checkout_other: ['count<=0'],
-    [`http_req_duration{endpoint:checkout}`]: [`p(95)<${CHECKOUT_P95_MS}`],
-  },
+  thresholds: checkoutThresholds({ profile: config.profile, winners, losers }),
 }
 
 // 409 «places ran out» is an expected answer, not a failed request

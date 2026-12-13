@@ -2,17 +2,18 @@
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 import { Counter } from 'k6/metrics'
-import { assertTarget, PAGE_P95_MS, readConfig } from './lib/config.js'
+import encoding from 'k6/encoding'
+import { assertTarget, basicAuthHeader, browseThresholds, readConfig } from './lib/config.js'
 import { discoverSlugs } from './lib/pages.js'
 
 const config = readConfig(__ENV)
 // Init context: a throw here aborts the run before any request
 assertTarget({ ...config, scenario: 'browse' })
 
-const PAGES = ['home', 'walks', 'walk', 'expeditions', 'expedition']
-
 const PROFILES = {
   smoke: { executor: 'constant-vus', vus: 1, duration: '1m' },
+  // CI: a few full visits to prove every page renders; no latency limits (see browseThresholds)
+  ci: { executor: 'per-vu-iterations', vus: 1, iterations: 3, maxDuration: '2m' },
   // ≈ 5 visitors/s at peak; each visit is 5 pages with think time, so ~40 visitors are on the site at once
   load: {
     executor: 'ramping-arrival-rate',
@@ -30,12 +31,11 @@ const PROFILES = {
 
 export const options = {
   scenarios: { browse: PROFILES[config.profile] },
-  thresholds: {
-    http_req_failed: ['rate<0.01'],
-    checks: ['rate>0.99'],
-    ...Object.fromEntries(PAGES.map((page) => [`http_req_duration{page:${page}}`, [`p(95)<${PAGE_P95_MS}`]])),
-  },
+  thresholds: browseThresholds(config.profile),
 }
+
+// Staging basic auth; empty when STAGING_USER / STAGING_PASS are not set
+const headers = basicAuthHeader(__ENV.STAGING_USER, __ENV.STAGING_PASS, (s) => encoding.b64encode(s))
 
 const skippedDetail = new Counter('skipped_detail')
 
@@ -44,7 +44,7 @@ const MAX_THINK_S = 3
 const think = () => sleep(MIN_THINK_S + Math.random() * (MAX_THINK_S - MIN_THINK_S))
 
 function visit(path, page) {
-  const res = http.get(`${config.baseUrl}${path}`, { tags: { page } })
+  const res = http.get(`${config.baseUrl}${path}`, { headers, tags: { page } })
   check(res, {
     [`${page}: status 200`]: (r) => r.status === 200,
     [`${page}: has <h1>`]: (r) => typeof r.body === 'string' && r.body.includes('<h1'),
