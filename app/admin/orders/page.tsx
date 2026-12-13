@@ -45,7 +45,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
   return (
     <div className={s.page}>
-      <h1 className={s.title}>Заказы</h1>
+      <h1 className={s.title}>Покупки</h1>
 
       <form action={ROUTES.admin.orders} method="get" className={styles.searchForm}>
         <label htmlFor="order-query" className={s.filterLabel}>Номер заказа или код BW-XXXX</label>
