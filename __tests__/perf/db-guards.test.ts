@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assertLocalDatabase, assertTestYooKassaKey } from '@/perf/scripts/lib/guards'
+import { assertLocalDatabase, assertSafePayments, assertTestYooKassaKey } from '@/perf/scripts/lib/guards'
 
 // performance-testing SC3: perf scripts write only to a local DB, and only with a YooKassa test shop.
 
@@ -49,5 +49,28 @@ describe('assertTestYooKassaKey', () => {
     } catch (err) {
       expect(String(err)).not.toContain('topsecret')
     }
+  })
+})
+
+// [R2] SC3: the app's stub (default) never reaches YooKassa; live mode only with a test shop.
+describe('assertSafePayments', () => {
+  it.each([
+    ['unset', undefined, undefined],
+    ['stub', 'stub', undefined],
+    ['stub, even with a live key lying around', 'stub', 'live_abc'],
+    ['live with a test-shop key', 'live', 'test_abc'],
+  ])('accepts %s', (_name, mode, secretKey) => {
+    expect(() => assertSafePayments({ mode, secretKey })).not.toThrow()
+  })
+
+  it.each([
+    ['live with a live key', 'live', 'live_abc'],
+    ['live without a key', 'live', undefined],
+  ])('rejects %s', (_name, mode, secretKey) => {
+    expect(() => assertSafePayments({ mode, secretKey })).toThrow(/test/i)
+  })
+
+  it('rejects an unknown mode', () => {
+    expect(() => assertSafePayments({ mode: 'sandbox', secretKey: 'test_abc' })).toThrow(/YOOKASSA_MODE/)
   })
 })

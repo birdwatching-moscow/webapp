@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
-import { buildDockerArgs, K6_IMAGE } from '@/perf/scripts/run-k6.mjs'
+import { buildDockerArgs, K6_IMAGE, resolveProfile } from '@/perf/scripts/run-k6.mjs'
 
 // performance-testing SC8: k6 runs in Docker with a pinned image and safe mounts.
 
@@ -50,5 +50,17 @@ describe('buildDockerArgs', () => {
   it('skips empty env values', () => {
     const a = buildDockerArgs({ script: 'browse.js', perfDir: PERF_DIR, env: { BASE_URL: 'http://x', EMPTY: undefined } })
     expect(a.join(' ')).not.toContain('EMPTY')
+  })
+})
+
+// [R2] `PROFILE=ci pnpm perf:smoke` must run the ci profile, though the script passes «smoke».
+describe('resolveProfile', () => {
+  it('PROFILE from the environment wins over the script argument', () => {
+    expect(resolveProfile('smoke', 'ci')).toBe('ci')
+  })
+
+  it('falls back to the argument, then to smoke', () => {
+    expect(resolveProfile('load', undefined)).toBe('load')
+    expect(resolveProfile(undefined, '')).toBe('smoke')
   })
 })
