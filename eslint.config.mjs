@@ -25,6 +25,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // k6 scripts import k6/* modules that only exist inside k6 (see perf/README.md)
+    "perf/k6/**",
   ]),
 ]);
 
