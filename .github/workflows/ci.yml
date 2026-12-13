@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+  # staging too: PRs into staging (including Dependabot's) would otherwise get no lint, typecheck or unit tests
   pull_request:
-    branches: [main]
+    branches: [main, staging]
 
 env:
   NEXT_PUBLIC_APP_URL: http://localhost:3000
