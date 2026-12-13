@@ -12,6 +12,7 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
       include: {
         guide:       { select: { id: true, name: true } },
         ticketTypes: { orderBy: SORT_ASC },
+        _count:      { select: { tickets: true } },
       },
     }),
     prisma.teamMember.findMany({ select: { id: true, name: true }, orderBy: SORT_ASC }),
@@ -49,6 +50,7 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
           capacity:     t.capacity,
           description:  t.description,
         })),
+        soldTickets:  walk._count.tickets,
       }}
       guides={guides}
     />
