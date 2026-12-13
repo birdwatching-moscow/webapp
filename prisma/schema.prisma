@@ -71,6 +71,8 @@ model User {
   roleChangesAsChanger  RoleChangeLog[]      @relation("RoleChangeChanger")
   alertRecipientsAdded  AlertRecipient[]
   paymentIssuesResolved Order[]              @relation("PaymentIssueResolver")
+
+  @@index([createdAt])
 }
 
 model Walk {
@@ -265,6 +267,7 @@ model Order {
   orderItems             OrderItem[]
 
   @@index([status, expiresAt])
+  @@index([userId, createdAt])
 }
 
 model OrderItem {
@@ -300,6 +303,7 @@ model Ticket {
   walk  Walk  @relation(fields: [walkId], references: [id])
 
   @@index([userId])
+  @@index([walkId])
 }
 
 model PasswordResetToken {
@@ -354,6 +358,7 @@ model Request {
   expedition Expedition? @relation(fields: [expeditionId], references: [id])
 
   @@index([status])
+  @@index([createdAt])
 }
 
 model RoleChangeLog {

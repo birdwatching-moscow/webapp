@@ -27,7 +27,10 @@ export const RequestsSection = async ({ params }: { params: RawParams }) => {
     count: () => prisma.request.count({ where }),
     fetchRows: (skip, take) => prisma.request.findMany({
       where,
-      include: { expedition: { select: { title: true } } },
+      select: {
+        id: true, type: true, name: true, email: true, status: true, createdAt: true,
+        expedition: { select: { title: true } },
+      },
       orderBy: { createdAt: 'desc' },
       skip,
       take,
@@ -42,7 +45,6 @@ export const RequestsSection = async ({ params }: { params: RawParams }) => {
     email:           r.email,
     type:            r.type,
     expeditionTitle: r.expedition?.title ?? null,
-    message:         r.message,
     status:          r.status,
     createdAt:       r.createdAt.toLocaleString('ru-RU', {
       day: 'numeric', month: 'short', year: 'numeric',

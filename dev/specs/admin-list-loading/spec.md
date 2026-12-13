@@ -26,7 +26,7 @@
    - `Request @@index([createdAt])` - list is `ORDER BY createdAt DESC`. Chosen over `[status, createdAt]` because the filter is a multi-value `status IN (...)` (composite order can't be used for the sort anyway) and the unfiltered view is the default; existing `@@index([status])` is kept.
    - `User @@index([createdAt])` - users list order.
    - `Order @@index([userId, createdAt])` - purchase history filters by `userId` and sorts by `createdAt DESC`; also serves plain `userId` lookups (FK is not auto-indexed in Postgres).
-7. **Requests list uses `select`** (no `include`), with `message` replaced by a preview: first `MESSAGE_PREVIEW_LENGTH` (200) characters, computed in the server component (`lib/admin/messagePreview.ts`, pure, appends `…` only when truncated). Full text is loaded when the detail modal opens, via a new server action `getRequestMessage(id)` in `app/admin/requests/_actions.ts` (the table is already a client component that calls `deleteRequest` from that file, so this is the least invasive option; same admin auth guard as the neighbouring actions). The modal shows the preview immediately, then swaps in the full text; on failure it keeps the preview and shows an error line.
+7. **Requests list uses `select`** (no `include`) and does not load `message`. Full text is loaded when the detail modal opens, via a new server action `getRequestMessage(id)` in `app/admin/requests/_actions.ts` (same admin auth guard as the neighbouring actions; selects only `message`). The modal shows «Загрузка…» until it arrives; on failure it shows an error line and stays usable (Decision 6).
 8. **Walks/expeditions query trimming:** the `allGuides` query is only run when the guides filter is rendered (Decision 2).
 9. **`app/admin/error.tsx`** minimal error boundary (Decision 4).
 
@@ -35,7 +35,7 @@
 Unit (pure):
 - [ ] **C1** `parsePage('abc')`, `parsePage('')`, `parsePage(undefined)`, `parsePage('-3')`, `parsePage('0')`, `parsePage('2abc')`, `parsePage('1.5')`, `parsePage('Infinity')` all return `1`; none return `NaN`.
 - [ ] **C2** `parsePage('3', 10)` returns `3`; `parsePage('99', 5)` returns `5`; `parsePage('2', 0)` returns `1`; `parsePage(['4','7'], 10)` returns `4`; `parsePage('99999999999999999999')` returns a finite integer <= `MAX_PAGE`.
-- [ ] **C3** `buildMessagePreview(text)` returns text unchanged when length <= 200, else first 200 chars + `…`; never splits a surrogate pair (emoji at the boundary).
+- ~~**C3**~~ Dropped (Decision 6): no message preview.
 - [ ] **C4** `usersHref(tab, q, page)` omits `page` when page is 1/undefined, includes `tab` and encoded `q` otherwise.
 
 Components:
@@ -49,14 +49,14 @@ Components:
 Pages / sections (async section components rendered after `await`, Prisma mocked):
 - [ ] **C9** Walks, expeditions, requests sections: `?page=abc` and `?page=-1` query Prisma with `skip: 0` (never `NaN`) and do not throw.
 - [ ] **C10** Walks, expeditions, requests sections: `?page=999` with 3 pages renders page 3 content with page 3 active (clamped), `skip` = `2 * PAGE_SIZE`.
-- [ ] **C11** Requests `findMany` call uses `select` and no `include`; selected fields do not include the full `message` beyond what the preview needs; rows passed to `RequestsTable` have `message` <= 201 chars.
+- [ ] **C11** Requests `findMany` call uses `select` and no `include`; `message` is not selected; rows passed to `RequestsTable` have no `message` field.
 - [ ] **C12** Users section: `findMany` called with `skip = (page-1)*25`, `take = 25`; a parallel `count` with the same `where` drives pagination; page links keep `tab` and `q`; 26 matching users produce 2 pages.
 - [ ] **C13** Users: `MAX_ROWS` is gone (grep test) and `take` is never > `PAGE_SIZE`.
 - [ ] **C14** Purchase history: `order.findMany` called with `where: { userId }`, `skip`, `take: 20`, `orderBy createdAt desc`; page 2 of 45 orders shows orders 21-40; invalid `?page` -> page 1.
 - [ ] **C15** Page shells (`walks`, `expeditions`, `requests`, `users`, `users/[id]`, `orders`) render heading + filters/tabs without awaiting the list query: with the list Prisma call mocked as a never-resolving promise, the shell function resolves and its output contains the `<h1>`, the filters and a Suspense boundary (`Suspense` element with a `key` derived from `searchParams` and a skeleton fallback).
 - [ ] **C16** The Suspense `key` differs for `?page=1` vs `?page=2` and for different `q`/`status`/`tab`, and is equal for identical params regardless of param order (serializer sorts keys).
 - [ ] **C17** Tab badge counts are in a separate Suspense boundary: with `count` mocked pending, the table section still resolves.
-- [ ] **C18** Requests modal: clicking a row shows the preview immediately, calls `getRequestMessage(id)` once, then shows the full message; if the action rejects, the preview stays and an error text is shown; rapid switching to another row never displays the previous row's message (stale response ignored).
+- [ ] **C18** Requests modal: clicking a row opens it immediately with name, email, type, status and date, the message area shows «Загрузка…», and `getRequestMessage(id)` is called once; then the full message is shown. If the action rejects, the modal stays open and shows «Не удалось загрузить сообщение». Switching to another row while a request is pending never displays the previous row's message (stale response ignored).
 - [ ] **C19** `getRequestMessage` returns the full `message` for an existing id, rejects for unknown id and for unauthenticated / non-admin callers (same guard as `deleteRequest`).
 
 Data:
@@ -98,7 +98,7 @@ Gates:
 2. Migration + schema test (C20). Apply locally, no behaviour change.
 3. `AdminPagination` + `AdminTableSkeleton` + `loading.tsx` files (C5-C8).
 4. Refactor walks, expeditions, requests onto `parsePage` + `AdminPagination` + Suspense shell/section split (C9, C10, C15-C17). Includes extracting async `*Section` components so they are testable.
-5. Requests `select` + preview + `getRequestMessage` + modal (C11, C18, C19).
+5. Requests `select` + `getRequestMessage` + modal (C11, C18, C19).
 6. Users pagination (C12, C13, C15, C16).
 7. Purchase history pagination (C14, C15).
 8. Orders Suspense split (C15) and full gate run (C21, C22).
@@ -115,7 +115,7 @@ Gates:
 3. **Out-of-range `page` is clamped**, not redirected.
 4. **Add `app/admin/error.tsx` (part A).** Minimal client error boundary: heading, short Russian message, a «Попробовать снова» button calling `retry()` (Next 16.4 prop that re-fetches the segment; `reset()` does not recover Server Component errors), no error details (`error.message`/`digest`) shown to the user.
 5. **Page sizes confirmed:** users 25, purchase history 20.
-6. **Request message preview — open, decided before part C starts.** Note: the table itself never shows the message, only the detail modal does (`RequestsTable.tsx:144`), so the preview only fills the modal while the full text loads. C3/C11/C18 change if the preview is dropped.
+6. **No message preview (decided 2026-12-13).** The list selects no message text; the modal opens immediately and shows «Загрузка…» in the message area until `getRequestMessage(id)` returns. C3 dropped; C11 and C18 updated.
 7. **Split into three PRs into `staging`** — see Delivery below.
 
 ## Delivery
@@ -124,7 +124,7 @@ Gates:
 |---|---|---|
 | **A** | `parsePage`, `AdminPagination`, skeletons, all `loading.tsx`, `app/admin/error.tsx`, Suspense shell/section split + badge-count boundary for walks, expeditions, requests; `allGuides` only on `all` tab | C1, C2, C5–C10, C15–C17 (walks/expeditions/requests), C23, C24, C21 |
 | **B** | Users pagination, purchase-history pagination, Suspense split for users, `users/[id]`, orders | C4, C12–C14, C15–C16 (users/`users/[id]`/orders), C21, C22 |
-| **C** | Index migration, requests `select` + message lazy-load | C3, C11, C18–C20, C21 |
+| **C** | Index migration, requests `select` + message lazy-load | C11, C18–C20, C21 |
 
 Each part follows the TDD cycle (failing tests committed first) and is its own PR into `staging`.
 

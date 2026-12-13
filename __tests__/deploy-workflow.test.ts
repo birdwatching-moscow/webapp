@@ -5,7 +5,8 @@ import { join } from 'node:path'
 // The live site must never run while its .next folder is being rebuilt («client reference manifest
 // … does not exist» 500s during deploys), and two deploys must not build in the same folder at once.
 
-const workflow = readFileSync(join(process.cwd(), '.github', 'workflows', 'deploy.yml'), 'utf8')
+// Normalised: with core.autocrlf (Windows checkouts) the file has \r\n line endings.
+const workflow = readFileSync(join(process.cwd(), '.github', 'workflows', 'deploy.yml'), 'utf8').replace(/\r\n/g, '\n')
 
 /** The `script: |` block of one job, by its pm2 app name. */
 const scriptFor = (pm2App: string): string => {
