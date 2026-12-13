@@ -1,7 +1,12 @@
 name: Playwright E2E
 
 on:
-  push:
+  # After the staging deploy, not on the push itself: on push, E2E started together with Deploy and usually
+  # tested the previous version. workflow_run uses this file from the default branch (main), so it must be on
+  # main too, and it checks out main by default: every checkout below takes the deployed commit instead.
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
     branches: [staging]
   pull_request:
     branches: [staging]
@@ -9,6 +14,11 @@ on:
 jobs:
   test:
     name: E2E (shard ${{ matrix.shard }})
+    # After a deploy: only a successful one. On PRs: not for Dependabot, whose runs get no repository secrets
+    # (STAGING_URL is empty); E2E tests the deployed staging anyway, so updates get E2E after their deploy.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -16,7 +26,10 @@ jobs:
         shard: ['1/3', '2/3', '3/3']
 
     steps:
+      # The deployed commit after a deploy; empty on PRs, which keeps the default
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -58,11 +71,14 @@ jobs:
   merge-reports:
     name: Merge reports & publish
     needs: test
-    if: always()
+    if: always() && needs.test.result != 'skipped'
     runs-on: ubuntu-latest
 
     steps:
+      # The deployed commit after a deploy; empty on PRs, which keeps the default
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - uses: actions/setup-node@v4
         with:
