@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { spotsLeftError } from '@/lib/admin/spots'
+import { capacityBelowSoldError, spotsLeftError } from '@/lib/admin/spots'
 
 // «Мест осталось» can never exceed «Мест всего»
 
@@ -16,5 +16,16 @@ describe('spotsLeftError', () => {
 
   it('a negative number is an error too', () => {
     expect(spotsLeftError(-1, 11)).toBe('Не может быть меньше 0')
+  })
+})
+
+describe('capacityBelowSoldError', () => {
+  it('no error while total ≥ sold', () => {
+    expect(capacityBelowSoldError(10, 0)).toBeNull()
+    expect(capacityBelowSoldError(10, 10)).toBeNull()
+  })
+
+  it('names both numbers when total < sold', () => {
+    expect(capacityBelowSoldError(8, 10)).toBe('Мест всего (8) меньше, чем уже продано билетов (10)')
   })
 })
