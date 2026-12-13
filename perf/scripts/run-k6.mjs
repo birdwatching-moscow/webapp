@@ -31,6 +31,12 @@ export function buildDockerArgs({ script, perfDir, env }) {
 
 const SCENARIOS = { browse: 'browse.js', 'checkout-rush': 'checkout-rush.js' }
 
+/** DB check after a scenario (`pnpm …` args). It runs even when k6 fails: that is when its output matters most. */
+export const VERIFY_STEP = { 'checkout-rush': ['exec', 'tsx', 'perf/scripts/verify-checkout.ts'] }
+
+/** k6 failure wins (its summary says why); otherwise the DB check decides. No status means it did not run. */
+export const combineExitCodes = (k6Status, verifyStatus) => (k6Status === null ? 1 : k6Status || verifyStatus || 0)
+
 /** `PROFILE=ci pnpm perf:smoke`: the environment wins over the profile the npm script passes. */
 export const resolveProfile = (argProfile, envProfile) => envProfile || argProfile || 'smoke'
 
@@ -66,7 +72,12 @@ function main() {
   const result = spawnSync('docker', buildDockerArgs({ script, perfDir, env }), { stdio: 'inherit' })
   markUsed?.()
   if (result.error) throw new Error(`could not start docker: ${result.error.message}`)
-  process.exit(result.status ?? 1)
+
+  const verifyArgs = VERIFY_STEP[scenario]
+  if (!verifyArgs) process.exit(result.status ?? 1)
+  // pnpm is a .cmd on Windows, which needs a shell to start
+  const verify = spawnSync('pnpm', verifyArgs, { stdio: 'inherit', shell: process.platform === 'win32' })
+  process.exit(combineExitCodes(result.status, verify.status ?? 1))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -15,7 +15,7 @@
     "perf:seed": "tsx perf/scripts/seed.ts",
     "perf:smoke": "node perf/scripts/run-k6.mjs browse smoke",
     "perf:browse": "node perf/scripts/run-k6.mjs browse load",
-    "perf:checkout": "node perf/scripts/run-k6.mjs checkout-rush && tsx perf/scripts/verify-checkout.ts",
+    "perf:checkout": "node perf/scripts/run-k6.mjs checkout-rush",
     "perf:cleanup": "tsx perf/scripts/cleanup.ts"
   },
   "dependencies": {
