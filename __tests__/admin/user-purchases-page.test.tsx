@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 const { prismaMock, notFoundMock } = vi.hoisted(() => ({
-  prismaMock: { user: { findFirst: vi.fn() }, order: { findMany: vi.fn() } },
+  prismaMock: { user: { findFirst: vi.fn() }, order: { findMany: vi.fn(), count: vi.fn() } },
   notFoundMock: vi.fn(() => { throw new Error('NEXT_NOT_FOUND') }),
 }))
 
@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ notFound: notFoundMock }))
 vi.mock('@/hooks/useBrowserTimeZone', () => ({ useBrowserTimeZone: () => 'Europe/Moscow' }))
 
 import UserPurchasesPage from '@/app/admin/users/[id]/page'
+import { resolveServerTree } from './helpers/resolveServerTree'
 
 const USER = {
   id: 'user-1', email: 'anna@test.com', name: 'Анна', role: 'USER',
@@ -33,12 +34,13 @@ const ORDERS = [
 ]
 
 const renderPage = async (id = 'user-1') =>
-  render(await UserPurchasesPage({ params: Promise.resolve({ id }) }))
+  render(await resolveServerTree(UserPurchasesPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })))
 
 beforeEach(() => {
   vi.clearAllMocks()
   prismaMock.user.findFirst.mockResolvedValue(USER)
   prismaMock.order.findMany.mockResolvedValue(ORDERS)
+  prismaMock.order.count.mockResolvedValue(ORDERS.length)
 })
 
 describe('/admin/users/[id] — not found', () => {

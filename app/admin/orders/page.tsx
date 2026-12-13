@@ -1,88 +1,27 @@
-import Link from 'next/link'
+import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
-import { MAX_REF_MATCHES, parseOrderQuery } from '@/lib/admin/orderLookup'
-import { effectiveOrderStatus } from '@/lib/admin/userPurchases'
-import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
-import { formatKopecksShort } from '@/utils/formatMoney'
+import { parseOrderQuery } from '@/lib/admin/orderLookup'
 import { ROUTES } from '@/utils/routes'
-import { LocalDateTime } from '../users/LocalDateTime'
+import { AdminTableSkeleton } from '@/components/admin/skeleton/AdminTableSkeleton'
+import { firstParam, listKey, type RawParams } from '../_shared/listUtils'
+import { OpenIssuesSection } from './OpenIssuesSection'
+import { OrderRefSection } from './OrderRefSection'
 import s from '../walks/walks.module.css'
-import users from '../users/users.module.css'
 import styles from './orders.module.css'
-import { OpenIssuesTable, findOpenIssues } from './OpenIssuesTable'
 
 const NOT_FOUND_TEXT = 'Заказ не найден'
 
 const orderHref = (id: string) => `${ROUTES.admin.orders}/${id}`
 
-/** Orders whose id ends with the 4 hex chars of a BW code, newest first (one extra to detect «more»). */
-const findByReference = (suffix: string) =>
-  prisma.order.findMany({
-    where: { id: { endsWith: suffix } },
-    orderBy: { createdAt: 'desc' },
-    take: MAX_REF_MATCHES + 1,
-    select: {
-      id: true,
-      createdAt: true,
-      status: true,
-      expiresAt: true,
-      totalKopecks: true,
-      user: { select: { email: true } },
-    },
-  })
-
-type Matches = Awaited<ReturnType<typeof findByReference>>
-
-const MatchesTable = ({ matches }: { matches: Matches }) => {
-  const now = new Date()
-  return (
-    <>
-      <div className={s.tableWrapper}>
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th>Заказ</th>
-              <th>Дата</th>
-              <th>Покупатель</th>
-              <th>Сумма</th>
-              <th>Статус</th>
-            </tr>
-          </thead>
-          <tbody>
-            {matches.slice(0, MAX_REF_MATCHES).map(order => {
-              const status = effectiveOrderStatus(order.status, order.expiresAt, now)
-              return (
-                <tr key={order.id}>
-                  <td className={styles.idCell}>
-                    <Link href={orderHref(order.id)} className={s.nameLink}>{order.id}</Link>
-                  </td>
-                  <td><LocalDateTime iso={order.createdAt.toISOString()} /></td>
-                  <td className={users.emailCell}>{order.user.email}</td>
-                  <td className={users.totalCell}>{formatKopecksShort(order.totalKopecks)}</td>
-                  <td>
-                    <span className={`${s.badge} ${users[`order${status}`]}`}>{ORDER_STATUS_LABELS[status]}</span>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      {matches.length > MAX_REF_MATCHES && (
-        <p className={s.muted}>
-          Показаны последние {MAX_REF_MATCHES} заказов с этим кодом. Если нужного нет — найдите его по полному номеру.
-        </p>
-      )}
-    </>
-  )
-}
-
-export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams
+/**
+ * Shell: the search form renders immediately. A full order id is looked up here (it ends in a redirect,
+ * which must happen before streaming starts); BW-code matches and the open-issues list stream in Suspense.
+ */
+export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<RawParams> }) {
+  const params = await searchParams
+  const q = firstParam(params.q)
   const query = parseOrderQuery(q)
-  // The review list only on the plain page, not while searching
-  const openIssues = query.kind === 'empty' ? await findOpenIssues() : null
 
   let result: React.ReactNode = (
     <p className={s.muted}>
@@ -97,8 +36,11 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     if (order) redirect(orderHref(order.id))
     result = <p className={s.empty}>{NOT_FOUND_TEXT}</p>
   } else if (query.kind === 'ref') {
-    const matches = await findByReference(query.suffix)
-    result = matches.length === 0 ? <p className={s.empty}>{NOT_FOUND_TEXT}</p> : <MatchesTable matches={matches} />
+    result = (
+      <Suspense key={listKey(params)} fallback={<AdminTableSkeleton />}>
+        <OrderRefSection suffix={query.suffix} />
+      </Suspense>
+    )
   }
 
   return (
@@ -123,7 +65,12 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
 
       {result}
 
-      {openIssues && <OpenIssuesTable orders={openIssues} />}
+      {/* The review list only on the plain page, not while searching */}
+      {query.kind === 'empty' && (
+        <Suspense fallback={<AdminTableSkeleton />}>
+          <OpenIssuesSection />
+        </Suspense>
+      )}
     </div>
   )
 }
