@@ -27,19 +27,39 @@ describe('ci.yml: lint, typecheck, tests and build on every PR', () => {
   })
 })
 
-describe('playwright.yml: skipped on Dependabot PRs (no secrets, and it tests the deployed staging, not the PR)', () => {
-  it('the E2E job does not run for dependabot[bot]', () => {
-    expect(job(workflow('playwright.yml'), 'test')).toMatch(/\n {4}if: github\.actor != 'dependabot\[bot\]'\n/)
+describe('playwright.yml: E2E tests staging after the deploy, not during it', () => {
+  // Pushes used to start E2E together with Deploy, so E2E usually tested the previous version.
+
+  it('runs when Deploy completes for staging, no longer on the push itself', () => {
+    const text = workflow('playwright.yml')
+    expect(text).toMatch(/workflow_run:\n\s+workflows: \[Deploy\]\n\s+types: \[completed\]\n\s+branches: \[staging\]/)
+    expect(text).not.toMatch(/\n {2}push:/)
   })
+
+  it('still runs on PRs into staging', () => {
+    expect(workflow('playwright.yml')).toMatch(/pull_request:\n\s+branches: \[staging\]/)
+  })
+
+  it('after a deploy, runs only when the deploy succeeded', () => {
+    expect(job(workflow('playwright.yml'), 'test'))
+      .toContain("github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'")
+  })
+
+  it('on PRs, is still skipped for dependabot[bot] (no secrets, and it tests the deployed staging, not the PR)', () => {
+    expect(job(workflow('playwright.yml'), 'test'))
+      .toContain("github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'")
+  })
+
+  it.each(['test', 'merge-reports'])(
+    '%s checks out the deployed commit (workflow_run defaults to the latest commit of main)',
+    (name) => {
+      expect(job(workflow('playwright.yml'), name))
+        .toMatch(/uses: actions\/checkout@v4\n\s+with:\n\s+ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/)
+    },
+  )
 
   it('merge-reports does not run when E2E was skipped (there are no reports to merge)', () => {
     expect(job(workflow('playwright.yml'), 'merge-reports'))
       .toMatch(/\n {4}if: always\(\) && needs\.test\.result != 'skipped'\n/)
-  })
-
-  it('still runs on pushes to staging and on other PRs into staging', () => {
-    const text = workflow('playwright.yml')
-    expect(text).toMatch(/push:\n\s+branches: \[staging\]/)
-    expect(text).toMatch(/pull_request:\n\s+branches: \[staging\]/)
   })
 })
