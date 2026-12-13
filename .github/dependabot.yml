@@ -2,11 +2,32 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Everything goes through staging first; main is updated by hand
+    target-branch: staging
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    # A dependency joins the first group it matches, so order matters
     groups:
+      # next and eslint-config-next must stay on the same version
+      nextjs:
+        patterns:
+          - "next"
+          - "eslint-config-next"
+      # Minor and patch only: each major update comes as its own PR, so one breaking change
+      # cannot block the rest (PR #182: typescript ^7 broke lint for all 14 updates)
       dev-dependencies:
         dependency-type: development
+        update-types:
+          - "minor"
+          - "patch"
       production-dependencies:
         dependency-type: production
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # typescript-eslint (via eslint-config-next) refuses TypeScript 7.
+      # Remove once typescript-eslint supports it: https://github.com/typescript-eslint/typescript-eslint/issues/10940
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
