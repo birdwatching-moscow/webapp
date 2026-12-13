@@ -1,6 +1,8 @@
 # Spec: Performance testing with k6 (option 2)
 
 > **Revision 2 (2026-12-14):** YooKassa stub mode allowed; CI job added; staging basic auth; existing `k6/check-email.js` moved under `perf/k6/`. Changes are marked **[R2]**.
+>
+> **Revision 3 (2026-12-13), after the first staging smoke:** remote runs limit server time (TTFB), a missing detail page fails the run, and a 401 stops it at once with a hint. Marked **[R3]**.
 
 **Goal:** Repeatable k6 load tests for the most important user flows. They show (a) how fast public pages respond under load and (b) that checkout never oversells a walk when many people buy the last seats at the same time (roadmap item 43).
 
@@ -87,6 +89,11 @@ Thresholds (the run fails if broken):
 
 **[R2] Basic auth:** when `STAGING_USER` and `STAGING_PASS` are set, every browse request sends `Authorization: Basic …`.
 
+**[R3] Remote runs.** Total time measured from the tester's machine is mostly network: the first staging smoke had a minimum of ~270 ms per request, against ~45 ms for the same pages locally. So:
+- **Latency limit:** for a non-local host it applies to `http_req_waiting` (time to first byte: server time plus one round trip) per page. Local runs keep the limit on `http_req_duration`.
+- **Missing detail pages:** `skipped_detail` must be 0 in every profile. A listing without walks or expeditions now fails the run, instead of passing two empty "0 s" limits.
+- **Early stop:** `setup()` opens `/` once. A 401 stops the run at once with a hint: "set STAGING_USER and STAGING_PASS" when no credentials were sent, "credentials rejected" when they were. Any other non-200 status (or no answer) stops it with that status.
+
 ### Scenario 2: `checkout-rush.js` (N buyers, C seats)
 
 - `seed` creates the walk `perf-checkout-walk`: ACTIVE, starts in 30 days, one ticket type, **capacity C = 10** (`PERF_SEATS`). It also creates **N = 50** users (`PERF_BUYERS`) and their session cookies.
@@ -155,7 +162,7 @@ Runs the checkout rush and a short browse on every PR, against an app built insi
 
 - `perf:checkout` without a seed, or after the walk was deleted → `setup()` aborts with "run pnpm perf:seed first", and no requests are sent.
 - A second `perf:checkout` without re-seeding → the earlier holds are still active (15 min). `setup()` detects this through `users.json` metadata (`usedAt` set by the previous run) and aborts with "re-seed first".
-- A listing page with no items (e.g. no expeditions on staging) → the detail step is skipped and counted, and the run doesn't fail on it.
+- A listing page with no items (e.g. no expeditions on staging) → the detail step is skipped and counted. **[R3]** The run fails (`skipped_detail` must be 0).
 - C ≥ N (e.g. `PERF_SEATS=60`) → expected `checkout_ok` = N and `checkout_full` = 0; the thresholds adapt.
 - Seed run twice → the second run first removes the earlier perf data, so the result is the same as a single run.
 
@@ -194,6 +201,9 @@ Runs the checkout rush and a short browse on every PR, against an app built insi
   - runs `perf:seed`, then `perf:checkout`, then `perf:smoke` with `PROFILE: ci`;
   - uploads the app log on failure.
 - [x] SC17 **[R2]** `k6/check-email.js` is moved to `perf/k6/check-email.js` with identical content, and `k6.yml` uses the new path (Vitest).
+- [ ] SC19 **[R3]** `browseThresholds(profile, { remote })`: a remote run limits `http_req_waiting{page:*}` to p95 < 500 ms and has no `http_req_duration` limits; a local run is as before; `ci` has no latency limits (Vitest).
+- [ ] SC20 **[R3]** Every profile has `skipped_detail: ['count<=0']` (Vitest).
+- [ ] SC21 **[R3]** `homeAnswerProblem(status, hasCredentials)`: `null` for 200; for 401 a hint naming `STAGING_USER`/`STAGING_PASS` (none sent) or "rejected" (sent); otherwise the status, or "not reachable" for 0 (Vitest).
 - [ ] SC18 **[R2]** The `perf.yml` run on this feature's PR is green. Its link goes in the PR.
 
 SC10–SC12 are measured runs rather than unit tests: they check the system, not the code in `perf/`.
