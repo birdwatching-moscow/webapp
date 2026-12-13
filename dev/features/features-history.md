@@ -351,3 +351,19 @@ Wired the three missing infrastructure pieces needed before admin image manageme
 ### Summary
 
 Spec and handoff in `dev/specs/alert-coverage-gaps/`. Merged into `staging` via PR #154 (entry added retroactively).
+
+## Admin List Loading
+
+**Branch:** admin-list-loading-a, admin-list-loading-b, admin-list-loading-c
+**Completed:** 2026-12-13
+
+### Goals
+
+- Admin navigation gives instant feedback: neutral `loading.tsx` skeletons and list tables streamed in keyed `<Suspense>` boundaries
+- Shared `parsePage` (no `NaN`, clamps to the last page) and `AdminPagination` instead of duplicated pagination code
+- Users and purchase history paginated (25 / 20 per page) instead of loading up to 200 / all rows
+- Indexes for the list queries; requests list loads only the fields it shows
+
+### Summary
+
+Spec `dev/specs/admin-list-loading/spec.md`, delivered in three PRs into `staging`. **#175 (A):** `loading.tsx` with `AdminPageSkeleton` in the admin root and five sections; walks, expeditions and requests split into an immediate shell (header, tabs, filters) and an async `*Section` in `<Suspense key={listKey(params)}>` with `AdminTableSkeleton`; tab badge counts stream separately; `parsePage`/`fetchClampedPage`/`AdminPagination` (fixes the `?page=abc` crash); guides queried only on the «Все» tab; `app/admin/error.tsx` using Next 16.4 `retry()`. **#176 (B):** users (25/page, `UsersSection` calls `auth()` itself), purchase history (20/page, user lookup and `notFound()` stay in the shell) and orders (BW-code matches and open issues stream; full-id lookup stays in the shell because it redirects); existing page tests kept their assertions via the `resolveServerTree` test helper. **#178 (C):** migration `20261213000001_admin_list_indexes` (`Ticket(walkId)`, `Request(createdAt)`, `User(createdAt)`, `Order(userId, createdAt)`); requests list no longer selects `message`, the modal fetches it via `getRequestMessage(id)` with a «Загрузка…» state (no preview, Decision 6). Out of scope: infinite scroll, virtualization, client-side lists. Side fix during the feature: #177 stops counting deploy restarts as a pm2 crash loop.
