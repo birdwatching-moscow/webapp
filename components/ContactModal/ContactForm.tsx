@@ -11,18 +11,12 @@ import { MAX_EMAIL } from '@/lib/constants'
 import { pluralRu } from '@/utils/pluralRu'
 import { validateEmail, validateName } from '@/utils/validateAuthFields'
 import { CONTACT_FORM_LABELS } from '@/lib/contact-form-labels'
+import type { RequestType } from '@/lib/enums'
 import styles from './ContactForm.module.css'
 
-export type ContactRequestType = 'EXPEDITION' | 'CERTIFICATE' | 'QUESTION' | 'PRIVATE_EVENT'
-export type ContactFormType = ContactRequestType | 'PRIVATE_LECTURE'
-
-export const REQUEST_TYPE: Record<ContactFormType, ContactRequestType> = {
-  EXPEDITION:      'EXPEDITION',
-  CERTIFICATE:     'CERTIFICATE',
-  QUESTION:        'QUESTION',
-  PRIVATE_EVENT:   'PRIVATE_EVENT',
-  PRIVATE_LECTURE: 'PRIVATE_EVENT',
-}
+export type ContactRequestType = RequestType
+/** Each form is stored as the request type of the same name. */
+export type ContactFormType = ContactRequestType
 
 export type TypeConfig = {
   label: string
@@ -47,8 +41,8 @@ export const TYPE_CONFIG: Record<ContactFormType, TypeConfig> = {
     subtitle: 'Напишите вопрос — мы ответим в течение 24 часов.',
     successText: 'Спасибо, что написали. Мы ответим в течение 24 часов.',
   },
-  PRIVATE_EVENT: {
-    label: 'Заявка на частное событие',
+  PRIVATE_WALK: {
+    label: 'Заявка на частную прогулку',
     subtitle: (
       <ul>
         <li>желаемый диапазон дат для прогулки,</li>
@@ -72,6 +66,17 @@ export const TYPE_CONFIG: Record<ContactFormType, TypeConfig> = {
       </ul>
     ),
     successText: 'Спасибо, что написали. Обычно мы отвечаем в течение дня, чтобы обсудить тему, формат и дату лекции.',
+  },
+  PRIVATE_CONSULTATION: {
+    label: 'Заявка на консультацию',
+    subtitle: (
+      <ul>
+        <li>тему или задачу, с которой нужна помощь,</li>
+        <li>сроки, к которым нужен результат,</li>
+        <li>удобный формат: онлайн или встреча.</li>
+      </ul>
+    ),
+    successText: 'Спасибо, что написали. Обычно мы отвечаем в течение дня, чтобы обсудить задачу и формат консультации.',
   },
 }
 
@@ -131,7 +136,7 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
     setSubmitting(true)
     setServerError(null)
     try {
-      await submitContactRequest({ type: REQUEST_TYPE[type], expeditionId, name, email, message, isWaitlist, _hp: hp })
+      await submitContactRequest({ type, expeditionId, name, email, message, isWaitlist, _hp: hp })
       setSubmitted(true)
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 429) {

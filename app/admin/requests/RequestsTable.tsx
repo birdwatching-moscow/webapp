@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui/modal/Modal'
 import { Button } from '@/components/ui/buttons/Button'
 import { StatusPicker } from './StatusPicker'
 import { deleteRequest, getRequestMessage } from './_actions'
-import { STATUS_DISPLAY, TYPE_LABELS } from './_constants'
+import { isPrivateType, PRIVATE_ROW_HINT, PRIVATE_SHORT_LABELS, STATUS_DISPLAY, TYPE_LABELS } from './_constants'
 import styles from './requests.module.css'
 
 export type RequestRow = {
@@ -110,9 +110,16 @@ export function RequestsTable({ requests: initialRequests }: Props) {
                 <td className={styles.nameCell}>{r.name}</td>
                 <td className={styles.emailCell}>{r.email}</td>
                 <td>
-                  <span>{TYPE_LABELS[r.type] ?? r.type}</span>
+                  {isPrivateType(r.type) ? (
+                    <>
+                      <span>{PRIVATE_SHORT_LABELS[r.type]}</span>
+                      <span className={styles.typeHint}>{PRIVATE_ROW_HINT}</span>
+                    </>
+                  ) : (
+                    <span>{TYPE_LABELS[r.type]}</span>
+                  )}
                   {r.expeditionTitle && (
-                    <span className={styles.expeditionHint}>{r.expeditionTitle}</span>
+                    <span className={styles.typeHint}>{r.expeditionTitle}</span>
                   )}
                 </td>
                 <td onClick={e => e.stopPropagation()} data-status-picker="">
@@ -138,7 +145,7 @@ export function RequestsTable({ requests: initialRequests }: Props) {
         <Modal
           open
           onClose={closeRequest}
-          title={TYPE_LABELS[active.type] ?? active.type}
+          title={TYPE_LABELS[active.type]}
         >
           <div className={styles.detailGrid}>
             <div className={styles.detailRow}>

@@ -3,18 +3,30 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { ROUTES } from '@/utils/routes'
-import { STATUS_FILTER_OPTIONS, TYPE_OPTIONS } from './_constants'
+import type { RequestType } from '@/lib/enums'
+import {
+  ALL_TYPES,
+  PRIVATE_GROUP_LABEL,
+  PRIVATE_SHORT_LABELS,
+  PRIVATE_TYPES,
+  STANDALONE_TYPES,
+  STATUS_FILTER_OPTIONS,
+  TYPE_LABELS,
+} from './_constants'
+import { privateGroupState, togglePrivateGroup, typeFilterLabel } from './_typeFilter'
 import styles from './requests.module.css'
 
+const PRIVATE_GROUP_ID = 'req-type-private'
+
 interface Props {
-  initial: { q: string; statuses: string[]; types: string[] }
+  initial: { q: string; statuses: string[]; types: readonly string[] }
 }
 
 export function RequestsFilters({ initial }: Props) {
   const router = useRouter()
   const [q, setQ]           = useState(initial.q)
   const [statuses, setStatuses] = useState(initial.statuses)
-  const [types, setTypes]   = useState(initial.types)
+  const [types, setTypes]   = useState(() => ALL_TYPES.filter(t => initial.types.includes(t)))
   const [statusOpen, setStatusOpen] = useState(false)
   const [typeOpen, setTypeOpen]     = useState(false)
   const statusRef = useRef<HTMLDivElement>(null)
@@ -32,7 +44,7 @@ export function RequestsFilters({ initial }: Props) {
 
   const hasFilters = q !== '' || statuses.length > 0 || types.length > 0
 
-  const buildUrl = useCallback((overrides?: Partial<{ q: string; statuses: string[]; types: string[] }>) => {
+  const buildUrl = useCallback((overrides?: Partial<{ q: string; statuses: string[]; types: RequestType[] }>) => {
     const state = { q, statuses, types, ...overrides }
     const params = new URLSearchParams()
     if (state.q) params.set('q', state.q)
@@ -57,7 +69,7 @@ export function RequestsFilters({ initial }: Props) {
     setStatuses(prev => prev.includes(value) ? prev.filter(s => s !== value) : [...prev, value])
   }
 
-  function toggleType(value: string) {
+  function toggleType(value: RequestType) {
     setTypes(prev => prev.includes(value) ? prev.filter(t => t !== value) : [...prev, value])
   }
 
@@ -66,10 +78,9 @@ export function RequestsFilters({ initial }: Props) {
     statuses.length === 1 ? (STATUS_FILTER_OPTIONS.find(o => o.value === statuses[0])?.label ?? statuses[0]) :
     `${statuses.length} выбрано`
 
-  const typeLabel =
-    types.length === 0 ? 'Все типы' :
-    types.length === 1 ? (TYPE_OPTIONS.find(o => o.value === types[0])?.label ?? types[0]) :
-    `${types.length} выбрано`
+  const typeLabel = typeFilterLabel(types)
+  const groupState = privateGroupState(types)
+  const allTypesSelected = types.length === ALL_TYPES.length
 
   return (
     <div className={styles.filters}>
@@ -99,27 +110,51 @@ export function RequestsFilters({ initial }: Props) {
               <span className={styles.statusSelectCaret} aria-hidden="true">▾</span>
             </button>
             {typeOpen && (
-              <div className={styles.statusSelectDropdown} role="listbox" aria-multiselectable="true">
+              <div
+                className={[styles.statusSelectDropdown, styles.typeSelectDropdown].join(' ')}
+                role="listbox"
+                aria-multiselectable="true"
+              >
                 <button
                   type="button"
                   className={styles.statusSelectToggleAll}
-                  onClick={() =>
-                    setTypes(types.length === TYPE_OPTIONS.length ? [] : TYPE_OPTIONS.map(o => o.value))
-                  }
+                  onClick={() => setTypes(allTypesSelected ? [] : [...ALL_TYPES])}
                 >
-                  {types.length === TYPE_OPTIONS.length ? 'Убрать все' : 'Выбрать все'}
+                  {allTypesSelected ? 'Убрать все' : 'Выбрать все'}
                 </button>
                 <div className={styles.statusSelectDivider} />
-                {TYPE_OPTIONS.map(opt => (
-                  <label key={opt.value} className={styles.statusSelectOption}>
+                {STANDALONE_TYPES.map(type => (
+                  <label key={type} className={styles.statusSelectOption}>
                     <input
                       type="checkbox"
-                      checked={types.includes(opt.value)}
-                      onChange={() => toggleType(opt.value)}
+                      checked={types.includes(type)}
+                      onChange={() => toggleType(type)}
                     />
-                    {opt.label}
+                    {TYPE_LABELS[type]}
                   </label>
                 ))}
+                <div role="group" aria-labelledby={PRIVATE_GROUP_ID} className={styles.typeGroup}>
+                  <label className={[styles.statusSelectOption, styles.typeGroupHeader].join(' ')}>
+                    <input
+                      type="checkbox"
+                      checked={groupState === 'all'}
+                      // «mixed» has no HTML attribute; the DOM property sets it and screen readers read it
+                      ref={el => { if (el) el.indeterminate = groupState === 'some' }}
+                      onChange={() => setTypes(togglePrivateGroup(types))}
+                    />
+                    <span id={PRIVATE_GROUP_ID}>{PRIVATE_GROUP_LABEL}</span>
+                  </label>
+                  {PRIVATE_TYPES.map(type => (
+                    <label key={type} className={[styles.statusSelectOption, styles.typeGroupChild].join(' ')}>
+                      <input
+                        type="checkbox"
+                        checked={types.includes(type)}
+                        onChange={() => toggleType(type)}
+                      />
+                      {PRIVATE_SHORT_LABELS[type]}
+                    </label>
+                  ))}
+                </div>
               </div>
             )}
           </div>

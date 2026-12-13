@@ -25,6 +25,8 @@ export const RequestType = {
   EXPEDITION:    'EXPEDITION',
   CERTIFICATE:   'CERTIFICATE',
   QUESTION:      'QUESTION',
-  PRIVATE_EVENT: 'PRIVATE_EVENT',
+  PRIVATE_WALK:         'PRIVATE_WALK',
+  PRIVATE_CONSULTATION: 'PRIVATE_CONSULTATION',
+  PRIVATE_LECTURE:      'PRIVATE_LECTURE',
 } as const
 export type RequestType = typeof RequestType[keyof typeof RequestType]

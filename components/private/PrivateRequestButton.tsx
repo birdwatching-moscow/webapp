@@ -6,12 +6,12 @@ import { ContactModal, type ContactFormType } from '@/components/ContactModal/Co
 
 type PrivateRequestButtonProps = {
   className?: string
-  /** Which form texts to show; both are stored as a private event request */
-  formType?: Extract<ContactFormType, 'PRIVATE_EVENT' | 'PRIVATE_LECTURE'>
+  /** Which private form to open; required so a new page cannot fall back to the walk form unnoticed */
+  formType: Extract<ContactFormType, 'PRIVATE_WALK' | 'PRIVATE_CONSULTATION' | 'PRIVATE_LECTURE'>
 }
 
-/** «Оставить заявку» — opens the contact form preset to a private event. */
-export const PrivateRequestButton = ({ className, formType = 'PRIVATE_EVENT' }: PrivateRequestButtonProps) => {
+/** «Оставить заявку» — opens the contact form for one kind of private request. */
+export const PrivateRequestButton = ({ className, formType }: PrivateRequestButtonProps) => {
   const [open, setOpen] = useState(false)
 
   return (

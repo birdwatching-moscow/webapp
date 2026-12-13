@@ -27,16 +27,36 @@ export const STATUS_FILTER_OPTIONS: { value: RequestStatus; label: string }[] = 
   { value: 'CLOSED',      label: 'Закрыта' },
 ]
 
-export const TYPE_OPTIONS: { value: RequestType; label: string }[] = [
-  { value: 'EXPEDITION',    label: 'Экспедиция' },
-  { value: 'CERTIFICATE',   label: 'Сертификат' },
-  { value: 'QUESTION',      label: 'Вопрос' },
-  { value: 'PRIVATE_EVENT', label: 'Частное мероприятие' },
-]
+/** Private request kinds, shown together as the «Частные» group. */
+export const PRIVATE_TYPES = ['PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const satisfies readonly RequestType[]
+export type PrivateRequestType = typeof PRIVATE_TYPES[number]
 
+/** Types listed on their own in the filter, above the «Частные» group. */
+export const STANDALONE_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION'] as const satisfies readonly RequestType[]
+
+/** Every type, in filter order. */
+export const ALL_TYPES: readonly RequestType[] = [...STANDALONE_TYPES, ...PRIVATE_TYPES]
+
+export const isPrivateType = (type: RequestType): type is PrivateRequestType =>
+  (PRIVATE_TYPES as readonly RequestType[]).includes(type)
+
+/** Full label: modal title, filter trigger, Excel export. */
 export const TYPE_LABELS: Record<RequestType, string> = {
-  EXPEDITION:    'Экспедиция',
-  CERTIFICATE:   'Сертификат',
-  QUESTION:      'Вопрос',
-  PRIVATE_EVENT: 'Частное мероприятие',
+  EXPEDITION:           'Экспедиция',
+  CERTIFICATE:          'Сертификат',
+  QUESTION:             'Вопрос',
+  PRIVATE_WALK:         'Частная прогулка',
+  PRIVATE_CONSULTATION: 'Частная консультация',
+  PRIVATE_LECTURE:      'Частная лекция',
 }
+
+/** Short label inside the private group: filter children and the table's main line. */
+export const PRIVATE_SHORT_LABELS: Record<PrivateRequestType, string> = {
+  PRIVATE_WALK:         'Прогулка',
+  PRIVATE_CONSULTATION: 'Консультация',
+  PRIVATE_LECTURE:      'Лекция',
+}
+
+export const PRIVATE_GROUP_LABEL = 'Частные'
+/** Muted line under a private request's kind in the table. */
+export const PRIVATE_ROW_HINT = 'Частная заявка'

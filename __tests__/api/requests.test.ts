@@ -108,48 +108,55 @@ describe('POST /api/requests — EXPEDITION happy path', () => {
   })
 })
 
-// ─── SC2: valid PRIVATE_EVENT body ────────────────────────────────────────────
+// ─── SC2: private request types (private-request-types SC1, SC4) ─────────────
 
-describe('POST /api/requests — PRIVATE_EVENT happy path', () => {
-  it('returns 201 with { id } for a valid PRIVATE_EVENT request', async () => {
-    const res = await POST(makePost({
-      type: 'PRIVATE_EVENT',
-      name: 'Иван Иванов',
-      email: 'ivan@example.com',
-      message: 'Хочу организовать прогулку',
-    }))
+const PRIVATE_TYPES = [
+  ['PRIVATE_WALK',         'Заявка на частную прогулку'],
+  ['PRIVATE_CONSULTATION', 'Заявка на консультацию'],
+  ['PRIVATE_LECTURE',      'Заявка на лекцию'],
+] as const
+
+describe.each(PRIVATE_TYPES)('POST /api/requests — %s happy path', (type, label) => {
+  const body = { type, name: 'Иван Иванов', email: 'ivan@example.com', message: 'Хочу организовать' }
+
+  it('returns 201 with { id }', async () => {
+    const res = await POST(makePost(body))
     expect(res.status).toBe(201)
-    const body = await res.json()
-    expect(body).toEqual({ id: CREATED_REQUEST.id })
+    expect(await res.json()).toEqual({ id: CREATED_REQUEST.id })
   })
 
-  it('creates DB row with type PRIVATE_EVENT, status OPEN, expeditionId null', async () => {
-    await POST(makePost({
-      type: 'PRIVATE_EVENT',
-      name: 'Иван Иванов',
-      email: 'ivan@example.com',
-      message: 'Хочу организовать прогулку',
-    }))
+  it('creates DB row with that type, status OPEN, expeditionId null', async () => {
+    await POST(makePost(body))
     expect(requestCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          type: 'PRIVATE_EVENT',
-          expeditionId: null,
-          status: 'OPEN',
-        }),
+        data: expect.objectContaining({ type, expeditionId: null, status: 'OPEN' }),
       }),
     )
   })
 
-  it('does not call expedition lookup for PRIVATE_EVENT', async () => {
+  it('does not call expedition lookup', async () => {
+    await POST(makePost(body))
+    expect(expeditionFindUniqueMock).not.toHaveBeenCalled()
+  })
+
+  it(`emails the team with the label «${label}»`, async () => {
+    await POST(makePost(body))
+    expect(sendMailMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'contact-request', data: expect.objectContaining({ label }) }),
+    )
+  })
+})
+
+describe('POST /api/requests — legacy PRIVATE_EVENT (private-request-types SC2)', () => {
+  it('returns 400 for type PRIVATE_EVENT', async () => {
     const res = await POST(makePost({
       type: 'PRIVATE_EVENT',
       name: 'Иван Иванов',
       email: 'ivan@example.com',
       message: 'Хочу организовать прогулку',
     }))
-    expect(res.status).toBe(201)
-    expect(expeditionFindUniqueMock).not.toHaveBeenCalled()
+    expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
+    expect(requestCreateMock).not.toHaveBeenCalled()
   })
 })
 
@@ -264,36 +271,26 @@ describe('POST /api/requests — required field validation', () => {
   })
 })
 
-// ─── SC9: PRIVATE_EVENT requires message ─────────────────────────────────────
+// ─── SC9/SC10: private types require message, reject expeditionId (private-request-types SC3) ─
 
-describe('POST /api/requests — PRIVATE_EVENT validation', () => {
-  it('returns 400 when type=PRIVATE_EVENT and message is missing', async () => {
-    const res = await POST(makePost({
-      type: 'PRIVATE_EVENT',
-      name: 'Иван',
-      email: 'ivan@example.com',
-    }))
+describe.each(PRIVATE_TYPES.map(([type]) => type))('POST /api/requests — %s validation', (type) => {
+  it('returns 400 when message is missing', async () => {
+    const res = await POST(makePost({ type, name: 'Иван', email: 'ivan@example.com' }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
-  it('returns 400 when type=PRIVATE_EVENT and message is empty string', async () => {
-    const res = await POST(makePost({
-      type: 'PRIVATE_EVENT',
-      name: 'Иван',
-      email: 'ivan@example.com',
-      message: '',
-    }))
+  it('returns 400 when message is empty string', async () => {
+    const res = await POST(makePost({ type, name: 'Иван', email: 'ivan@example.com', message: '' }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
 
-  // ─── SC10: PRIVATE_EVENT with expeditionId supplied ───────────────────────
-  it('returns 400 when type=PRIVATE_EVENT and expeditionId is supplied', async () => {
+  it('returns 400 when expeditionId is supplied', async () => {
     const res = await POST(makePost({
-      type: 'PRIVATE_EVENT',
+      type,
       expeditionId: EXPEDITION_ID,
       name: 'Иван',
       email: 'ivan@example.com',
-      message: 'Хочу прогулку',
+      message: 'Хочу',
     }))
     expect(res.status).toBe(HTTP_STATUS_BAD_REQUEST)
   })
