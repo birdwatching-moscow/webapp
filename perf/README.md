@@ -1,0 +1,51 @@
+# Performance tests (k6)
+
+Spec: `dev/specs/performance-testing/spec.md`. k6 runs in Docker (`grafana/k6`, pinned in `scripts/run-k6.mjs`), so there is nothing to install apart from Docker Desktop.
+
+## Safety rules
+
+- **Never production.** Every run refuses `birdwatching.moscow` / `www.birdwatching.moscow` and any host in `PERF_BLOCKED_HOSTS` (comma-separated).
+- **Heavy runs are local.** Staging shares the VPS and Postgres with production.
+  - `perf:checkout` runs only against a local app.
+  - `perf:browse` (load profile) runs against staging only with `PERF_ALLOW_REMOTE_LOAD=1`, and only before launch.
+  - `perf:smoke` (1 visitor, 1 min) is fine against staging at any time.
+- **Local DB only.** `perf:seed`, `perf:checkout` (its DB check) and `perf:cleanup` refuse any `DATABASE_URL` that isn't `localhost` / `127.0.0.1`.
+- **Test data is tagged** (`@perf.test` emails, `perf-` slugs, guide «Perf Guide»). Cleanup deletes nothing else.
+- `perf/.data/users.json` holds session cookies for the test users. It is gitignored; don't share it.
+
+## Local run
+
+```bash
+docker compose up -d                  # Postgres
+NODE_ENV=production pnpm build        # the shell has NODE_ENV=development, which breaks the build
+pnpm start                            # app on http://localhost:3000 (applies migrations to the local DB first)
+
+pnpm perf:seed                        # fresh test data + 50 buyers + walk with 10 seats
+pnpm perf:checkout                    # the rush, then the DB check (verify-checkout)
+pnpm perf:browse                      # visitor browsing, load profile (~5 visitors/s for 5 min)
+pnpm perf:cleanup                     # remove all perf data
+```
+
+- **Re-seed before every `perf:checkout`:** each winner's seat stays held for 15 minutes. The runner refuses a seed that was already used.
+- **Different numbers:** `PERF_BUYERS=80 PERF_SEATS=20 pnpm perf:seed`.
+- **Other address:** the k6 container reaches your app at `http://host.docker.internal:3000` by default. Set `BASE_URL` to use another one.
+
+## Staging smoke
+
+```bash
+BASE_URL=https://<staging host> pnpm perf:smoke
+```
+
+## Reading the results
+
+k6 prints a summary at the end. A run **fails** (non-zero exit, `✗` next to a threshold) when:
+
+| Scenario | Threshold |
+|---|---|
+| browse | more than 1% failed requests; fewer than 99% of checks passed (status 200 and the page has an `<h1>`); p95 of any page (`page:home/walks/walk/expeditions/expedition`) ≥ 500 ms |
+| checkout-rush | `checkout_ok` ≠ min(buyers, seats); `checkout_full` ≠ the rest; any `checkout_other` (5xx, 401, …); checkout p95 ≥ 1000 ms |
+
+- **`verify-checkout`** then checks the DB: exactly that many held orders and seats, nothing over capacity, no paid tickets, one order per buyer.
+- **`skipped_detail`** counts visits where a listing had no items (for example no expeditions on staging). It doesn't fail the run.
+
+Don't loosen a threshold to get a green run. A breach is a finding: record it in the PR.

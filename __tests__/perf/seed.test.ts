@@ -1,3 +1,5 @@
+// @vitest-environment node
+// The seed runs in Node; jose (Auth.js JWT) rejects jsdom's Uint8Array from another realm.
 import { describe, it, expect } from 'vitest'
 import { decode } from 'next-auth/jwt'
 import { seed, CHECKOUT_WALK_SLUG, SESSION_COOKIE_NAME } from '@/perf/scripts/seed'
