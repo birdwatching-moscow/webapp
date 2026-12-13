@@ -210,3 +210,9 @@
   font-size: var(--font-size-sm);
   color: var(--color-error);
 }
+
+/* Link to the manual's explanation, shown when a purchase needs checking */
+.helpNote {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}

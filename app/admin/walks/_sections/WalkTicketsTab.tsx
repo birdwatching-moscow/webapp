@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { getWalkPurchases, exportWalkParticipants, type WalkPurchaseRow } from '@/app/admin/walks/_actions'
 import { labelForState, type PurchaseState } from '@/lib/admin/purchaseState'
+import { PAYMENT_ISSUE_HELP_ID } from '@/lib/admin/manualAnchors'
 import { ROUTES } from '@/utils/routes'
 import ticketStyles from './walk-tickets-tab.module.css'
 
@@ -150,6 +151,14 @@ export function WalkTicketsTab({ walkId }: Props) {
           </button>
         ))}
       </div>
+
+      {rows.some(r => r.needsCheck) && (
+        <p className={ticketStyles.helpNote}>
+          <Link href={`${ROUTES.admin.help}#${PAYMENT_ISSUE_HELP_ID}`} className={ticketStyles.email}>
+            Что значит «Требует проверки»?
+          </Link>
+        </p>
+      )}
 
       {error && <p className={ticketStyles.stateError}>{error}</p>}
 
