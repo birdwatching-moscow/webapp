@@ -18,6 +18,7 @@ import { makeSupportReference } from '@/utils/supportReference'
 const UUID = '3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab'
 const NOW = new Date('2026-12-12T12:00:00Z')
 const WALK = { id: 'walk-1', title: 'Лесная прогулка', startsAt: new Date('2026-12-20T07:00:00Z') }
+const ISSUE_RU = 'Мест продано больше, чем есть: на прогулке «Лесная прогулка» оплаченных билетов — 11, а мест — 10.'
 
 const ORDER = {
   id: UUID,
@@ -104,11 +105,15 @@ describe('/admin/orders/[id] — status (SC-9)', () => {
 })
 
 describe('/admin/orders/[id] — payment issue (SC-10)', () => {
-  it('shows the issue as visible text', async () => {
+  // Changed with human OK (walk-all-tickets, 2026-12-14): admins don't read English, so the issue is shown in Russian.
+  it('shows the issue in Russian, with the walk name linked and «Что делать?»', async () => {
     prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, paymentIssue: 'Oversold: walk walk-1 has 11 paid tickets for capacity 10' })
     await renderPage()
-    expect(screen.getByText('Требует проверки')).toBeInTheDocument()
-    expect(screen.getByText('Oversold: walk walk-1 has 11 paid tickets for capacity 10')).toBeInTheDocument()
+    const block = screen.getByText('Требует проверки').closest('section') as HTMLElement
+    expect(block).toHaveTextContent(ISSUE_RU)
+    expect(block).not.toHaveTextContent('Oversold')
+    expect(within(block).getByRole('link', { name: 'Лесная прогулка' })).toHaveAttribute('href', '/admin/walks/walk-1')
+    expect(within(block).getByRole('link', { name: 'Что делать?' })).toHaveAttribute('href', '/admin/help#payment-issue')
   })
 
   it('has no issue block without an issue', async () => {
@@ -176,7 +181,7 @@ describe('/admin/orders/[id] — resolving the issue (resolve-payment-issues SC-
     prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, paymentIssue: ISSUE, paymentIssueResolvedAt: null, paymentIssueResolution: null, paymentIssueResolvedBy: null })
     await renderPage()
     expect(screen.getByText('Требует проверки')).toBeInTheDocument()
-    expect(screen.getByText(ISSUE)).toBeInTheDocument()
+    expect(screen.getByText('Требует проверки').closest('section')).toHaveTextContent(ISSUE_RU)
     const comment = screen.getByRole('textbox', { name: 'Что сделано (комментарий)' })
     expect(comment).toHaveAttribute('maxLength', '500')
     expect(comment).toBeRequired()
@@ -197,7 +202,8 @@ describe('/admin/orders/[id] — resolving the issue (resolve-payment-issues SC-
     })
     const { container } = await renderPage()
     expect(screen.getByText('Проблема решена')).toBeInTheDocument()
-    expect(screen.getByText(ISSUE)).toBeInTheDocument()
+    expect(screen.getByText('Проблема решена').closest('section')).toHaveTextContent(ISSUE_RU)
+    expect(container.textContent).not.toContain('Oversold')
     expect(container.textContent).toMatch(/Решено/)
     expect(container.textContent).toContain('Мария')
     expect(container.textContent).toContain('Перенесли на другую дату')

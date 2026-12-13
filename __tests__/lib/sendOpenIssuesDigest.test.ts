@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { formatKopecksShort } from '@/utils/formatMoney'
 
 const { prismaMock, deliverMailMock, readRecipientsMock, alertSinkSpy, log } = vi.hoisted(() => ({
   prismaMock: { order: { count: vi.fn(), findMany: vi.fn() } },
@@ -24,7 +25,12 @@ const row = (n: number) => ({
   id: `00000000-0000-4000-8000-00000000${String(n).padStart(4, '0')}`,
   createdAt: new Date(NOW.getTime() - (30 + n) * HOUR),
   paymentIssue: `Amount mismatch: expected 150000 kopecks, received ${n} kopecks`,
+  orderItems: [{ walk: { id: 'walk-1', title: 'Лесная прогулка' } }],
 })
+
+// Changed with human OK (walk-all-tickets): the email goes to admins, so the issue is in Russian.
+const issueRu = (n: number) =>
+  `Сумма оплаты не совпала с суммой заказа: ожидалось ${formatKopecksShort(150000)}, пришло ${formatKopecksShort(n)}.`
 
 const withRows = (rows: ReturnType<typeof row>[], total = rows.length) => {
   prismaMock.order.count.mockResolvedValue(total)
@@ -49,8 +55,8 @@ describe('sendOpenIssuesDigest — sends one email (SC-1)', () => {
     expect(args.to).toEqual(['a@x.ru', 'b@x.ru'])
     expect(mailData().total).toBe('2')
     expect(JSON.parse(mailData().items)).toEqual([
-      { id: row(1).id, issue: row(1).paymentIssue, createdAt: row(1).createdAt.toISOString() },
-      { id: row(2).id, issue: row(2).paymentIssue, createdAt: row(2).createdAt.toISOString() },
+      { id: row(1).id, issue: issueRu(1), createdAt: row(1).createdAt.toISOString() },
+      { id: row(2).id, issue: issueRu(2), createdAt: row(2).createdAt.toISOString() },
     ])
   })
 })
@@ -65,7 +71,7 @@ describe('sendOpenIssuesDigest — nothing to report (SC-2)', () => {
 })
 
 describe('sendOpenIssuesDigest — query (SC-3, SC-4)', () => {
-  it('open issues on orders created at least 24 h ago, oldest first, three fields only', async () => {
+  it('open issues on orders created at least 24 h ago, oldest first, only the fields it needs', async () => {
     await sendOpenIssuesDigest(NOW)
     const where = { ...OPEN_PAYMENT_ISSUE_WHERE, createdAt: { lte: new Date(NOW.getTime() - 24 * HOUR) } }
     expect(prismaMock.order.count).toHaveBeenCalledWith({ where })
@@ -73,7 +79,10 @@ describe('sendOpenIssuesDigest — query (SC-3, SC-4)', () => {
     expect(args.where).toEqual(where)
     expect(args.orderBy).toEqual({ createdAt: 'asc' })
     expect(args.take).toBe(20)
-    expect(args.select).toEqual({ id: true, createdAt: true, paymentIssue: true })
+    expect(args.select).toEqual({
+      id: true, createdAt: true, paymentIssue: true,
+      orderItems: { select: { walk: { select: { id: true, title: true } } } },
+    })
   })
 
   it('the shared open filter excludes resolved and unflagged orders', () => {
