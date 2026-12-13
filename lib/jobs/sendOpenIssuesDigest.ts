@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { describePaymentIssue, orderWalks } from '@/lib/admin/paymentIssueText'
 import { deliverMail } from '@/lib/mail'
 import { readAlertRecipients } from '@/lib/alertRecipients'
 import { OPEN_PAYMENT_ISSUE_WHERE } from '@/lib/admin/paymentIssue'
@@ -26,12 +27,21 @@ export async function sendOpenIssuesDigest(now: Date = new Date()): Promise<Open
       where,
       orderBy: { createdAt: 'asc' }, // the longest-forgotten first
       take: OPEN_ISSUES_DIGEST_MAX_LISTED,
-      select: { id: true, createdAt: true, paymentIssue: true },
+      select: {
+        id: true, createdAt: true, paymentIssue: true,
+        // Walk names for the Russian issue text (the stored text names walks by id)
+        orderItems: { select: { walk: { select: { id: true, title: true } } } },
+      },
     }),
   ])
   if (open === 0) return { open: 0, listed: 0, sent: false, orderIds: [] }
 
-  const items = orders.map(o => ({ id: o.id, issue: o.paymentIssue ?? '', createdAt: o.createdAt.toISOString() }))
+  // The email goes to admins: the issue in Russian, not the stored English text
+  const items = orders.map(o => ({
+    id: o.id,
+    issue: describePaymentIssue(o.paymentIssue ?? '', orderWalks(o.orderItems)),
+    createdAt: o.createdAt.toISOString(),
+  }))
   const { list } = await readAlertRecipients()
   const sent = await deliverMail({
     to: list,

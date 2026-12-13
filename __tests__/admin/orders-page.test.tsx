@@ -118,7 +118,11 @@ describe('/admin/orders — BW reference (SC-5, SC-6)', () => {
 })
 
 describe('/admin/orders — «Требуют проверки» list (resolve-payment-issues SC-9 to SC-11)', () => {
-  const issueRow = (n: number) => ({ ...listRow(n), paymentIssue: `Oversold: walk walk-${n} has 11 paid tickets for capacity 10` })
+  const issueRow = (n: number) => ({
+    ...listRow(n),
+    paymentIssue: `Oversold: walk walk-${n} has 11 paid tickets for capacity 10`,
+    orderItems: [{ walk: { id: `walk-${n}`, title: `Прогулка ${n}` } }],
+  })
 
   it('lists open issues newest first, with a link, status, total, email and the issue text', async () => {
     prismaMock.order.findMany.mockResolvedValue([issueRow(1)])
@@ -128,8 +132,10 @@ describe('/admin/orders — «Требуют проверки» list (resolve-pa
     expect(args.where).toEqual({ paymentIssue: { not: null }, paymentIssueResolvedAt: null })
     expect(args.orderBy).toEqual({ createdAt: 'desc' })
     expect(args.take).toBe(51)
-    expect(Object.keys(args.select).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'paymentIssue', 'status', 'totalKopecks', 'user'])
+    // orderItems added with human OK (walk-all-tickets): walk names for the Russian issue text
+    expect(Object.keys(args.select).sort()).toEqual(['createdAt', 'expiresAt', 'id', 'orderItems', 'paymentIssue', 'status', 'totalKopecks', 'user'])
     expect(args.select.user).toEqual({ select: { email: true } })
+    expect(args.select.orderItems).toEqual({ select: { walk: { select: { id: true, title: true } } } })
 
     expect(screen.getByRole('heading', { level: 2, name: 'Требуют проверки' })).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
@@ -138,7 +144,10 @@ describe('/admin/orders — «Требуют проверки» list (resolve-pa
     expect(within(rows[0]).getByText('Оплачен')).toBeInTheDocument()
     expect(within(rows[0]).getByText(/1\s500 ₽/)).toBeInTheDocument()
     expect(within(rows[0]).getByText('buyer1@test.com')).toBeInTheDocument()
-    expect(within(rows[0]).getByText(issueRow(1).paymentIssue)).toBeInTheDocument()
+    expect(within(rows[0]).getByText(
+      'Мест продано больше, чем есть: на прогулке «Прогулка 1» оплаченных билетов — 11, а мест — 10.',
+    )).toBeInTheDocument()
+    expect(rows[0]).not.toHaveTextContent('Oversold')
     expect(prismaMock.order.findUnique).not.toHaveBeenCalled()
   })
 

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { describePaymentIssue, orderWalks } from '@/lib/admin/paymentIssueText'
 import { prisma } from '@/lib/prisma'
 import { effectiveOrderStatus } from '@/lib/admin/userPurchases'
 import { OPEN_PAYMENT_ISSUE_WHERE } from '@/lib/admin/paymentIssue'
@@ -26,6 +27,8 @@ export const findOpenIssues = () =>
       totalKopecks: true,
       paymentIssue: true,
       user: { select: { email: true } },
+      // Walk names for the Russian issue text (the stored text names walks by id)
+      orderItems: { select: { walk: { select: { id: true, title: true } } } },
     },
   })
 
@@ -68,7 +71,9 @@ export const OpenIssuesTable = ({ orders }: { orders: OpenIssue[] }) => {
                       <td>
                         <span className={`${s.badge} ${users[`order${status}`]}`}>{ORDER_STATUS_LABELS[status]}</span>
                       </td>
-                      <td className={styles.issueCell}>{order.paymentIssue}</td>
+                      <td className={styles.issueCell}>
+                        {order.paymentIssue && describePaymentIssue(order.paymentIssue, orderWalks(order.orderItems))}
+                      </td>
                     </tr>
                   )
                 })}

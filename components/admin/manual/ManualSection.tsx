@@ -18,7 +18,7 @@ export const ManualSection = ({ section }: Props) => {
       </ul>
 
       {steps.map(step => (
-        <div key={step.title} className={styles.steps}>
+        <div key={step.title} id={step.id} className={styles.steps}>
           <h3 className={styles.subTitle}>{step.title}</h3>
           <ol className={styles.stepList}>
             {step.items.map(item => <li key={item}>{item}</li>)}
