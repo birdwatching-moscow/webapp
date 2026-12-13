@@ -118,3 +118,43 @@ describe('«Покупки» section — resolving payment issues (resolve-payme
     expect(text).toMatch(/Отметить решённым/)
   })
 })
+
+describe('«FAQ на сайте» section (admin-faq SC37)', () => {
+  const section = () => MANUAL_SECTIONS.find(s => s.id === 'faq-page')
+  const source = readFileSync(path.join(process.cwd(), 'lib', 'admin', 'manualContent.ts'), 'utf8')
+
+  it('exists with its own anchor (the manual\'s own FAQ block already uses "faq")', () => {
+    expect(section()?.title).toBe('FAQ на сайте')
+  })
+
+  it('explains adding, editing, hiding, reordering by dragging and deleting', () => {
+    const text = JSON.stringify(section())
+    for (const word of ['Добавить', 'Изменить', 'Скрыт', 'перетаскивая', 'Удалить']) {
+      expect(text).toContain(word)
+    }
+  })
+
+  it('says that changes appear on the site immediately and both fields are required', () => {
+    const text = JSON.stringify(section())
+    expect(text).toMatch(/сразу/)
+    expect(text).toMatch(/вопрос и ответ обязательны/i)
+  })
+
+  it('states the 200 / 2000 limits, taken from lib/constants.ts', () => {
+    const text = JSON.stringify(section())
+    expect(text).toContain('200')
+    expect(text).toContain('2000')
+    expect(source).toContain('FAQ_QUESTION_MAX')
+    expect(source).toContain('FAQ_ANSWER_MAX')
+  })
+
+  it('mentions the markdown syntax', () => {
+    expect(JSON.stringify(section())).toMatch(/\*\*жирный\*\*/)
+  })
+
+  it('has a permission row for both roles, enforced by the FAQ API route', () => {
+    expect(rowById('faq-page')).toMatchObject({
+      admin: true, superadmin: true, source: 'app/api/admin/faq/route.ts',
+    })
+  })
+})

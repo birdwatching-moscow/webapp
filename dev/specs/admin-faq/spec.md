@@ -177,8 +177,8 @@ Migration / manual / gates
 | 25-27 | `__tests__/app/faq-page.test.tsx` |
 | 28-30 | `__tests__/admin/faq-list.test.tsx` |
 | 31-33, 35 | `__tests__/admin/faq-form.test.tsx` |
-| 34 | `__tests__/components/admin-nav.test.tsx` (extend existing nav test, or new file if none) |
-| 36 | `__tests__/prisma/faq-migration.test.ts` |
+| 34 | `__tests__/admin/faq-nav.test.tsx` (next to the existing `orders-nav.test.tsx`) |
+| 36 | `__tests__/schema/faq-schema.test.ts` (repo convention for migration checks), fixture `__tests__/fixtures/faqSeed.ts` |
 | 37 | `__tests__/admin/manual-content.test.ts` |
 | 38 | CI commands (`prisma validate`, `lint`, `typecheck`, `test:run`) |
 
