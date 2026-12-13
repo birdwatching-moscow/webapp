@@ -403,3 +403,38 @@ Merged into `staging` via PR #181. The section is renamed «Покупки» (na
 - **Expeditions:** red field and message, `max` on the input, save blocked. `updateExpedition` rejects the value before any write.
 - **Walks:** the form shows «Продано билетов: N» and marks every «Количество» field when the total drops below N. `updateWalkFull` now runs as one interactive transaction that takes the same `FOR UPDATE` lock on the walk row as checkout.
 - **Limits:** walks are checked on the total only, because tickets don't record their type. Seats held by unpaid orders aren't counted; the oversold alert covers that case.
+
+## Performance Testing (k6)
+
+**Branch:** performance-testing
+**Completed:** 2026-12-13
+
+### Goals
+
+- Repeatable k6 load tests for the main visitor flows: browsing and buying the last seats of a walk
+- Prove checkout never oversells under concurrent buyers (roadmap item 43)
+- Run automatically on PRs without touching staging or production
+
+### Summary
+
+Spec `dev/specs/performance-testing/spec.md` (option 2, revisions R2 and R3), merged into `staging` via PR #184. Usage and safety rules are in `perf/README.md`.
+
+**Scenarios** (k6 in Docker, `grafana/k6:2.4.0` pinned):
+- `perf/k6/browse.js`: home → walks → a walk → expeditions → an expedition. Profiles `smoke`, `load` (~5 visitors/s) and `ci` (no latency limits).
+- `perf/k6/checkout-rush.js`: 50 buyers for 10 seats; exactly 10 succeed and 40 are refused.
+
+**Scripts:** `perf/scripts/` seeds tagged test data and makes session cookies with `next-auth/jwt` `encode`. `verify-checkout` checks the DB after the rush; it always runs, even when k6 fails. `cleanup` deletes only tagged data.
+
+**Safety:** production is always refused. The rush and the DB scripts run only locally. The seed requires the YooKassa stub, or a `test_` key in live mode.
+
+**CI:** `.github/workflows/perf.yml` builds the app with its own Postgres on PRs into `staging`/`main` and runs seed, rush and browse (~2 min). It uses no secrets. `k6/check-email.js` moved to `perf/k6/`.
+
+**Local results:** 3 rushes, no overselling; p95 of checkout was 744–798 ms after warm-up, and 1.13 s on a cold start. Browse load: p95 115–135 ms per page, 0 errors.
+
+**R3, after the first staging smoke:**
+- Remote runs limit server time (`http_req_waiting`), because total time from the tester's machine was mostly network.
+- A listing without walks or expeditions fails the run.
+- A 401 stops the run at once with a hint.
+- The R3 commits went straight to `staging` without a PR; `perf.yml` was run on `staging` by hand afterwards (green).
+
+**Open:** SC12, the staging smoke with the R3 rules. It needs upcoming walks and expeditions on staging, and the staging basic-auth password should be rotated first.

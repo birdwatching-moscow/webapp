@@ -201,10 +201,10 @@ Runs the checkout rush and a short browse on every PR, against an app built insi
   - runs `perf:seed`, then `perf:checkout`, then `perf:smoke` with `PROFILE: ci`;
   - uploads the app log on failure.
 - [x] SC17 **[R2]** `k6/check-email.js` is moved to `perf/k6/check-email.js` with identical content, and `k6.yml` uses the new path (Vitest).
-- [ ] SC19 **[R3]** `browseThresholds(profile, { remote })`: a remote run limits `http_req_waiting{page:*}` to p95 < 500 ms and has no `http_req_duration` limits; a local run is as before; `ci` has no latency limits (Vitest).
-- [ ] SC20 **[R3]** Every profile has `skipped_detail: ['count<=0']` (Vitest).
-- [ ] SC21 **[R3]** `homeAnswerProblem(status, hasCredentials)`: `null` for 200; for 401 a hint naming `STAGING_USER`/`STAGING_PASS` (none sent) or "rejected" (sent); otherwise the status, or "not reachable" for 0 (Vitest).
-- [ ] SC18 **[R2]** The `perf.yml` run on this feature's PR is green. Its link goes in the PR.
+- [x] SC19 **[R3]** `browseThresholds(profile, { remote })`: a remote run limits `http_req_waiting{page:*}` to p95 < 500 ms and has no `http_req_duration` limits; a local run is as before; `ci` has no latency limits (Vitest).
+- [x] SC20 **[R3]** Every profile has `skipped_detail: ['count<=0']` (Vitest).
+- [x] SC21 **[R3]** `homeAnswerProblem(status, hasCredentials)`: `null` for 200; for 401 a hint naming `STAGING_USER`/`STAGING_PASS` (none sent) or "rejected" (sent); otherwise the status, or "not reachable" for 0 (Vitest).
+- [x] SC18 **[R2]** The `perf.yml` run on this feature's PR is green. Its link goes in the PR. Green on PR #184 (run 49145478700) and on `staging` after R3 (run 49146934968).
 
 SC10–SC12 are measured runs rather than unit tests: they check the system, not the code in `perf/`.
 
