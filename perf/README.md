@@ -11,6 +11,7 @@ Spec: `dev/specs/performance-testing/spec.md`. k6 runs in Docker (`grafana/k6`, 
   - `perf:smoke` (1 visitor, 1 min) is fine against staging at any time.
 - **Local DB only.** `perf:seed`, `perf:checkout` (its DB check) and `perf:cleanup` refuse any `DATABASE_URL` that isn't `localhost` / `127.0.0.1`.
 - **Test data is tagged** (`@perf.test` emails, `perf-` slugs, guide «Perf Guide»). Cleanup deletes nothing else.
+- **No real payments.** `perf:seed` runs only when the app uses the YooKassa stub (`YOOKASSA_MODE` unset or `stub`, the default) or, in `live` mode, a test-shop key (`test_…`).
 - `perf/.data/users.json` holds session cookies for the test users. It is gitignored; don't share it.
 
 ## Local run
@@ -32,9 +33,29 @@ pnpm perf:cleanup                     # remove all perf data
 
 ## Staging smoke
 
+Staging is behind basic auth: pass the same values as the `STAGING_URL` / `STAGING_USER` / `STAGING_PASS` repository secrets.
+
 ```bash
-BASE_URL=https://<staging host> pnpm perf:smoke
+BASE_URL=https://<staging host> STAGING_USER=… STAGING_PASS=… pnpm perf:smoke
 ```
+
+## Profiles
+
+| `PROFILE` | Use | Latency limits |
+|---|---|---|
+| `smoke` | 1 visitor for 1 min, any non-production host | yes |
+| `load` | ~5 visitors/s for 5 min, local (staging only with `PERF_ALLOW_REMOTE_LOAD=1`, before launch) | yes |
+| `ci` | GitHub Actions: 3 visits; the checkout rush keeps its counts | no: shared runners are too noisy |
+
+`PROFILE` from the environment wins over the npm script's own profile, so `PROFILE=ci pnpm perf:smoke` runs `ci`.
+
+## CI
+
+`.github/workflows/perf.yml` runs on every PR into `staging` and `main`, and can also be started by hand. It builds the app in the runner with its own Postgres, `YOOKASSA_MODE=stub` and a one-off `AUTH_SECRET`, then runs `perf:seed`, `perf:checkout` and `perf:smoke` with `PROFILE=ci`. It never contacts staging or production. On failure, the app log is attached to the run.
+
+## Other k6 scripts
+
+`perf/k6/check-email.js` is the earlier `/api/auth/check-email` test against staging. Run it by hand from GitHub: Actions → *k6 Load Test*.
 
 ## Reading the results
 
