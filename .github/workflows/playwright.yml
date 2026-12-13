@@ -9,6 +9,9 @@ on:
 jobs:
   test:
     name: E2E (shard ${{ matrix.shard }})
+    # Dependabot runs get no repository secrets (STAGING_URL is empty), and E2E tests the deployed staging,
+    # not the PR's code. Updates are covered by ci.yml / perf.yml on the PR and by E2E after the push to staging.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -58,7 +61,7 @@ jobs:
   merge-reports:
     name: Merge reports & publish
     needs: test
-    if: always()
+    if: always() && needs.test.result != 'skipped'
     runs-on: ubuntu-latest
 
     steps:
