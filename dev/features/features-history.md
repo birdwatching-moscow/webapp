@@ -367,3 +367,39 @@ Spec and handoff in `dev/specs/alert-coverage-gaps/`. Merged into `staging` via 
 ### Summary
 
 Spec `dev/specs/admin-list-loading/spec.md`, delivered in three PRs into `staging`. **#175 (A):** `loading.tsx` with `AdminPageSkeleton` in the admin root and five sections; walks, expeditions and requests split into an immediate shell (header, tabs, filters) and an async `*Section` in `<Suspense key={listKey(params)}>` with `AdminTableSkeleton`; tab badge counts stream separately; `parsePage`/`fetchClampedPage`/`AdminPagination` (fixes the `?page=abc` crash); guides queried only on the «Все» tab; `app/admin/error.tsx` using Next 16.4 `retry()`. **#176 (B):** users (25/page, `UsersSection` calls `auth()` itself), purchase history (20/page, user lookup and `notFound()` stay in the shell) and orders (BW-code matches and open issues stream; full-id lookup stays in the shell because it redirects); existing page tests kept their assertions via the `resolveServerTree` test helper. **#178 (C):** migration `20261213000001_admin_list_indexes` (`Ticket(walkId)`, `Request(createdAt)`, `User(createdAt)`, `Order(userId, createdAt)`); requests list no longer selects `message`, the modal fetches it via `getRequestMessage(id)` with a «Загрузка…» state (no preview, Decision 6). Out of scope: infinite scroll, virtualization, client-side lists. Side fix during the feature: #177 stops counting deploy restarts as a pm2 crash loop.
+
+## Private Request Types
+
+**Branch:** private-request-types
+**Completed:** 2026-12-13
+
+### Goals
+
+- Private requests are stored as walk, consultation or lecture instead of one `PRIVATE_EVENT` type
+- Each private page opens its own form; the consultations page no longer shows the walk form
+- Admins filter requests by private kind, or by all private requests at once
+
+### Summary
+
+Spec `dev/specs/private-request-types/spec.md`, merged into `staging` via PR #180. Migration `20261213000002_split_private_request_types` renames `PRIVATE_EVENT` → `PRIVATE_WALK` and adds `PRIVATE_CONSULTATION` and `PRIVATE_LECTURE`; existing private requests became walks, because their kind was never recorded. `POST /api/requests` rejects `PRIVATE_EVENT` with 400, and the team email subject names the kind. `PrivateRequestButton.formType` is now required. `/admin/requests`:
+- The «Тип» filter has a «Частные» group checkbox (indeterminate when only some kinds are selected; toggling it keeps other selected types), with helpers in `app/admin/requests/_typeFilter.ts`.
+- Private rows show the kind and a muted «Частная заявка» line.
+- Side fix: «Скачать Excel» now honours the type filter by reusing `buildRequestsWhere`.
+
+## Admin Orders Rename and Seat Checks
+
+**Branch:** admin-orders-rename
+**Completed:** 2026-12-13
+
+### Goals
+
+- The admin «Заказы» section gets a clearer name
+- Expeditions: «Мест осталось» can't exceed «Мест всего»
+- Walks: total seats can't drop below tickets already sold
+
+### Summary
+
+Merged into `staging` via PR #181. The section is renamed «Покупки» (nav, heading, back link, manual, alert hints), matching the purchases section on a user's page. A single item is still a «заказ», and the URL `/admin/orders` is unchanged. Seat checks run live in the edit forms and again on save; the shared rules are in `lib/admin/spots.ts`.
+- **Expeditions:** red field and message, `max` on the input, save blocked. `updateExpedition` rejects the value before any write.
+- **Walks:** the form shows «Продано билетов: N» and marks every «Количество» field when the total drops below N. `updateWalkFull` now runs as one interactive transaction that takes the same `FOR UPDATE` lock on the walk row as checkout.
+- **Limits:** walks are checked on the total only, because tickets don't record their type. Seats held by unpaid orders aren't counted; the oversold alert covers that case.
