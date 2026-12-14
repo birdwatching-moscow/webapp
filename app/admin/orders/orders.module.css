@@ -1,5 +1,12 @@
 /* Page, table, badges and info cards come from ../walks/walks.module.css and ../users/users.module.css */
 
+/* Under the title: what this page lists, and where all purchases are */
+.pageHint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
 .searchForm {
   display: flex;
   flex-direction: column;
