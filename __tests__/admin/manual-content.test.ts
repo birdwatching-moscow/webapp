@@ -119,12 +119,13 @@ describe('«Покупки» section — resolving payment issues (resolve-payme
   })
 })
 
-describe('«FAQ на сайте» section (admin-faq SC37)', () => {
+describe('«FAQ» section (admin-faq SC37)', () => {
   const section = () => MANUAL_SECTIONS.find(s => s.id === 'faq-page')
   const source = readFileSync(path.join(process.cwd(), 'lib', 'admin', 'manualContent.ts'), 'utf8')
 
   it('exists with its own anchor (the manual\'s own FAQ block already uses "faq")', () => {
-    expect(section()?.title).toBe('FAQ на сайте')
+    // Same as the nav tab: manual-nav.test.tsx requires a section titled after every tab.
+    expect(section()?.title).toBe('FAQ')
   })
 
   it('explains adding, editing, hiding, reordering by dragging and deleting', () => {
