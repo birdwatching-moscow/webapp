@@ -128,6 +128,7 @@ export function WalkEditForm({ walk, guides }: Props) {
 
   function getPublishErrors(): string[] {
     const errors: string[] = []
+    if (!title.trim()) errors.push('Название')
     if (!subtitle.trim()) errors.push('Подзаголовок')
     if (!description.trim()) errors.push('Описание')
     if (!startsAt) errors.push('Дата начала')
@@ -135,6 +136,7 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!location.trim()) errors.push('Локация')
     if (!guideId) errors.push('Гид')
     if (!coverUrl.trim()) errors.push('URL фото')
+    if (!coverCredit.trim()) errors.push('Подпись к фото')
     if (!tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')) errors.push('хотя бы один билет с названием, ценой и количеством')
 
     if (!ticketDateTime.trim()) errors.push('Дата и время (информация в билете)')
@@ -389,6 +391,7 @@ export function WalkEditForm({ walk, guides }: Props) {
             onCoverCredit={v => { setCoverCredit(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
+            requireCredit={requireAll}
           />
           <WalkSectionTickets
             tickets={tickets}

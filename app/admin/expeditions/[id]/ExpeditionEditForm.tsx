@@ -160,6 +160,10 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     if (!includedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Включено в стоимость»')
     if (!excludedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Не входит в стоимость»')
     if (days.length === 0)                                     errors.push('Хотя бы один день программы')
+    // Every day's fields are marked required once the expedition is published.
+    if (days.some(d => !d.title.trim()))                       errors.push('Название каждого дня программы')
+    if (days.some(d => !d.description.trim()))                 errors.push('Описание каждого дня программы')
+    if (days.some(d => !d.photoUrl.trim()))                    errors.push('Фото каждого дня программы')
     if (days.some(d => d.photoUrl.trim() && !d.photoCredit.trim())) errors.push('Подпись к фото для всех фотографий в программе')
     return errors
   }
