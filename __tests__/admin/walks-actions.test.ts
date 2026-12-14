@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const { authMock, walkMock, ticketMock, ticketTypeMock, $executeRawMock, $transactionMock } = vi.hoisted(() => {
   const walkMock = { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() }
@@ -44,7 +44,7 @@ beforeEach(() => {
 describe('publishWalk', () => {
   it('throws "Прогулка уже опубликована" when status is already ACTIVE', async () => {
     walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.ACTIVE })
-    await expect(publishWalk('walk-1')).rejects.toThrow('Прогулка уже опубликована')
+    await expect(publishWalk('walk-1')).resolves.toEqual({ ok: false, error: 'Прогулка уже опубликована' })
   })
 })
 
@@ -52,7 +52,7 @@ describe('deleteWalk', () => {
   it('throws when ticket count is greater than 0', async () => {
     walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.DRAFT })
     ticketMock.count.mockResolvedValue(1)
-    await expect(deleteWalk('walk-1')).rejects.toThrow(/проданными билетами/)
+    await expect(deleteWalk('walk-1')).resolves.toEqual({ ok: false, error: expect.stringMatching(/проданными билетами/) })
   })
 
   it('calls walk.update with status DELETED when no tickets sold', async () => {
@@ -71,7 +71,7 @@ describe('deleteWalk', () => {
 describe('cancelWalk', () => {
   it('throws when walk status is not ACTIVE', async () => {
     walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.DRAFT })
-    await expect(cancelWalk('walk-1')).rejects.toThrow()
+    await expect(cancelWalk('walk-1')).resolves.toMatchObject({ ok: false })
   })
 
   it('calls walk.update with CANCELLED when walk is ACTIVE', async () => {
@@ -87,12 +87,12 @@ describe('cancelWalk', () => {
 describe('reactivateWalk', () => {
   it('throws when walk status is not CANCELLED', async () => {
     walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.DRAFT, startsAt: new Date(FUTURE) })
-    await expect(reactivateWalk('walk-1')).rejects.toThrow('Прогулка не отменена')
+    await expect(reactivateWalk('walk-1')).resolves.toEqual({ ok: false, error: 'Прогулка не отменена' })
   })
 
   it('throws when start time is in the past', async () => {
     walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.CANCELLED, startsAt: new Date(PAST) })
-    await expect(reactivateWalk('walk-1')).rejects.toThrow(/время прогулки уже прошло/)
+    await expect(reactivateWalk('walk-1')).resolves.toEqual({ ok: false, error: expect.stringMatching(/время прогулки уже прошло/) })
   })
 
   it('sets status to ACTIVE when CANCELLED and start time is in the future', async () => {
@@ -124,7 +124,7 @@ const FULL_PAYLOAD = {
 describe('updateWalkFull — permissions', () => {
   it('throws "Недостаточно прав" when unauthenticated', async () => {
     authMock.mockResolvedValue(null)
-    await expect(updateWalkFull('walk-1', FULL_PAYLOAD)).rejects.toThrow('Недостаточно прав')
+    await expect(updateWalkFull('walk-1', FULL_PAYLOAD)).resolves.toEqual({ ok: false, error: 'Недостаточно прав' })
   })
 })
 
@@ -252,7 +252,7 @@ describe('updateWalkFull — capacity vs sold tickets', () => {
   it('rejects a total below the sold tickets and writes nothing', async () => {
     ticketMock.count.mockResolvedValue(10)
     await expect(updateWalkFull('walk-1', withCapacities(5, 3)))
-      .rejects.toThrow('Мест всего (8) меньше, чем уже продано билетов (10)')
+      .resolves.toEqual({ ok: false, error: 'Мест всего (8) меньше, чем уже продано билетов (10)' })
     expect(walkMock.update).not.toHaveBeenCalled()
     expect(ticketTypeMock.deleteMany).not.toHaveBeenCalled()
     expect(ticketTypeMock.createMany).not.toHaveBeenCalled()
@@ -260,7 +260,7 @@ describe('updateWalkFull — capacity vs sold tickets', () => {
 
   it('accepts a total equal to the sold tickets', async () => {
     ticketMock.count.mockResolvedValue(8)
-    await expect(updateWalkFull('walk-1', withCapacities(5, 3))).resolves.toBeUndefined()
+    await expect(updateWalkFull('walk-1', withCapacities(5, 3))).resolves.toEqual({ ok: true })
     expect(walkMock.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ capacity: 8 }) }))
   })
 
@@ -279,5 +279,81 @@ describe('updateWalkFull — capacity vs sold tickets', () => {
     expect(walkId).toBe('walk-1')
     expect($executeRawMock.mock.invocationCallOrder[0]).toBeLessThan(ticketMock.count.mock.invocationCallOrder[0])
     expect(ticketMock.count.mock.invocationCallOrder[0]).toBeLessThan(walkMock.update.mock.invocationCallOrder[0])
+  })
+})
+
+// The form sends Moscow wall-clock time; the server must not read it in its own time zone.
+describe('walk dates are Moscow time, whatever the server time zone', () => {
+  const originalTz = process.env.TZ
+  beforeEach(() => {
+    process.env.TZ = 'UTC'
+    walkMock.update.mockResolvedValue({ id: 'walk-1' })
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
+    walkMock.findFirst.mockResolvedValue(null)
+    ticketMock.count.mockResolvedValue(0)
+  })
+  afterEach(() => { process.env.TZ = originalTz })
+
+  const MOSCOW_PAYLOAD = { ...FULL_PAYLOAD, startsAt: '2026-12-20T09:00', endsAt: '2026-12-20T11:30' }
+
+  it('updateWalkFull stores 09:00 Moscow as 06:00 UTC', async () => {
+    await updateWalkFull('walk-1', MOSCOW_PAYLOAD)
+    const data = writtenData(walkMock.update)
+    expect((data.startsAt as Date).toISOString()).toBe('2026-12-20T06:00:00.000Z')
+    expect((data.endsAt as Date).toISOString()).toBe('2026-12-20T08:30:00.000Z')
+  })
+
+  it('createWalkFull stores 09:00 Moscow as 06:00 UTC', async () => {
+    await createWalkFull(MOSCOW_PAYLOAD)
+    const data = writtenData(walkMock.create)
+    expect((data.startsAt as Date).toISOString()).toBe('2026-12-20T06:00:00.000Z')
+    expect((data.endsAt as Date).toISOString()).toBe('2026-12-20T08:30:00.000Z')
+  })
+})
+
+// Expected errors come back as values: Next.js hides thrown messages in production.
+describe('walk actions return a result', () => {
+  beforeEach(() => {
+    walkMock.update.mockResolvedValue({ id: 'walk-1' })
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
+    ticketMock.count.mockResolvedValue(0)
+  })
+
+  it('createWalkFull returns the new id', async () => {
+    walkMock.findFirst.mockResolvedValue(null)
+    await expect(createWalkFull(FULL_PAYLOAD)).resolves.toEqual({ ok: true, id: 'walk-2' })
+  })
+
+  it('copyWalk returns the new id', async () => {
+    walkMock.findFirst
+      .mockResolvedValueOnce({
+        id: 'walk-1', title: 'Утки', subtitle: null, description: 'd', startsAt: new Date(FUTURE), endsAt: null,
+        location: 'Парк', coverPhotoUrl: 'https://x/y.jpg', priceKopecks: 0, capacity: 0, guideId: 1,
+        reminderDaysBefore: null, ticketDateTime: null, meetingPoint: null, directions: null, accompaniment: null,
+        importantInfo: null, ticketTypes: [],
+      })
+      .mockResolvedValue(null)
+    await expect(copyWalk('walk-1')).resolves.toEqual({ ok: true, id: 'walk-2' })
+  })
+
+  it('a missing walk is a failed result, not a throw', async () => {
+    walkMock.findFirst.mockResolvedValue(null)
+    await expect(publishWalk('walk-x')).resolves.toEqual({ ok: false, error: 'Прогулка не найдена' })
+  })
+
+  it('a non-admin gets a failed result from every mutating action', async () => {
+    authMock.mockResolvedValue({ user: { id: 'u', role: 'USER' } })
+    const denied = { ok: false, error: 'Недостаточно прав' }
+    await expect(createWalkFull(FULL_PAYLOAD)).resolves.toEqual(denied)
+    await expect(publishWalk('walk-1')).resolves.toEqual(denied)
+    await expect(cancelWalk('walk-1')).resolves.toEqual(denied)
+    await expect(reactivateWalk('walk-1')).resolves.toEqual(denied)
+    await expect(deleteWalk('walk-1')).resolves.toEqual(denied)
+    await expect(copyWalk('walk-1')).resolves.toEqual(denied)
+  })
+
+  it('an unexpected database error still rejects', async () => {
+    walkMock.update.mockRejectedValue(new Error('connection lost'))
+    await expect(updateWalkFull('walk-1', FULL_PAYLOAD)).rejects.toThrow('connection lost')
   })
 })

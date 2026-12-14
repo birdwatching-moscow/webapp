@@ -1,0 +1,191 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
+
+// The walk and expedition actions return { ok: false, error } for expected failures, because
+// Next.js replaces thrown messages with a generic one in production. The forms show that error
+// and stay on the page; an unexpected throw shows a Russian fallback, never the raw message.
+
+const { pushMock, refreshMock, walkActions, expeditionActions } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  refreshMock: vi.fn(),
+  walkActions: {
+    updateWalkFull: vi.fn(),
+    createWalkFull: vi.fn(),
+    publishWalk: vi.fn(),
+    cancelWalk: vi.fn(),
+    deleteWalk: vi.fn(),
+    reactivateWalk: vi.fn(),
+    copyWalk: vi.fn(),
+    getWalkPurchases: vi.fn(),
+    exportWalkParticipants: vi.fn(),
+  },
+  expeditionActions: {
+    updateExpedition: vi.fn(),
+    publishExpedition: vi.fn(),
+    cancelExpedition: vi.fn(),
+    deleteExpedition: vi.fn(),
+    reactivateExpedition: vi.fn(),
+    copyExpedition: vi.fn(),
+  },
+}))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, refresh: refreshMock }),
+  useSearchParams: () => ({ get: () => null }),
+}))
+vi.mock('@/app/admin/walks/_actions', () => walkActions)
+vi.mock('@/app/admin/expeditions/_actions', () => expeditionActions)
+
+import { WalkEditForm } from '@/app/admin/walks/[id]/WalkEditForm'
+import { WalkNewForm } from '@/app/admin/walks/new/WalkNewForm'
+import { ExpeditionEditForm } from '@/app/admin/expeditions/[id]/ExpeditionEditForm'
+
+type WalkProps = ComponentProps<typeof WalkEditForm>
+type ExpeditionProps = ComponentProps<typeof ExpeditionEditForm>
+
+const GUIDES = [{ id: 1, name: 'Алексей' }] as WalkProps['guides']
+const SERVER_RENDER_ERROR = 'An error occurred in the Server Components render. The specific message is omitted in production builds.'
+
+const walk = (status: string) => ({
+  id: 'walk-1',
+  title: 'Утки на прудах',
+  subtitle: 'Прогулка для новичков',
+  description: 'Смотрим уток.',
+  startsAt: '2030-06-01T09:00',
+  endsAt: '2030-06-01T11:00',
+  location: 'Царицыно',
+  coverPhotoUrl: 'https://example.com/duck.jpg',
+  coverPhotoCredit: 'Фото: Иван Иванов',
+  guideId: 1,
+  status,
+  reminderDaysBefore: null,
+  ticketDateTime: '1 июня, 9:00–11:00',
+  meetingPoint: 'У входа',
+  directions: 'От метро 5 минут',
+  accompaniment: 'Гид',
+  importantInfo: 'Тёплая одежда',
+  ticketTypes: [{ name: 'Взрослый', priceKopecks: 150000, capacity: 10, description: null }],
+}) as unknown as WalkProps['walk']
+
+const renderWalk = (status: string) => render(<WalkEditForm walk={walk(status)} guides={GUIDES} />)
+const editTitle = () => fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Утки зимой' } })
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  window.scrollTo = vi.fn()
+})
+
+describe('walk edit form — save', () => {
+  it('a failed result shows its error and stays on the page', async () => {
+    walkActions.updateWalkFull.mockResolvedValue({ ok: false, error: 'Мест всего (8) меньше, чем уже продано билетов (10)' })
+    renderWalk('ACTIVE')
+    editTitle()
+    click('Сохранить')
+    expect(await screen.findByText('Мест всего (8) меньше, чем уже продано билетов (10)')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('a successful result goes back to the list', async () => {
+    walkActions.updateWalkFull.mockResolvedValue({ ok: true })
+    renderWalk('ACTIVE')
+    editTitle()
+    click('Сохранить')
+    await waitFor(() => expect(pushMock).toHaveBeenCalled())
+  })
+
+  it('an unexpected error shows a Russian fallback, not the raw message', async () => {
+    walkActions.updateWalkFull.mockRejectedValue(new Error(SERVER_RENDER_ERROR))
+    renderWalk('ACTIVE')
+    editTitle()
+    click('Сохранить')
+    expect(await screen.findByText('Ошибка при сохранении')).toBeInTheDocument()
+    expect(screen.queryByText(SERVER_RENDER_ERROR)).toBeNull()
+  })
+})
+
+describe('walk edit form — publish, delete, cancel', () => {
+  it('a failed publish shows its error', async () => {
+    walkActions.publishWalk.mockResolvedValue({ ok: false, error: 'Прогулка уже опубликована' })
+    renderWalk('DRAFT')
+    click('Опубликовать')
+    expect(await screen.findByText('Прогулка не опубликована: Прогулка уже опубликована')).toBeInTheDocument()
+  })
+
+  it('a failed delete shows its error and stays on the page', async () => {
+    walkActions.deleteWalk.mockResolvedValue({ ok: false, error: 'Нельзя удалить прогулку с проданными билетами.' })
+    renderWalk('DRAFT')
+    click('Удалить черновик')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }))
+    expect(await screen.findByText('Нельзя удалить прогулку с проданными билетами.')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('a failed cancel shows its error and stays on the page', async () => {
+    walkActions.cancelWalk.mockResolvedValue({ ok: false, error: 'Нельзя отменить: прогулка не активна' })
+    renderWalk('ACTIVE')
+    click('Отменить прогулку')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отменить прогулку' }))
+    expect(await screen.findByText('Нельзя отменить: прогулка не активна')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('new walk form', () => {
+  const fillAndCreate = () => {
+    const { container } = render(<WalkNewForm guides={GUIDES} />)
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Утки' } })
+    fireEvent.change(container.querySelector('input[type="datetime-local"]') as HTMLInputElement, { target: { value: '2030-06-01T09:00' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+    click('Создать черновик')
+  }
+
+  it('opens the new walk by the id in the result', async () => {
+    walkActions.createWalkFull.mockResolvedValue({ ok: true, id: 'walk-9' })
+    fillAndCreate()
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/admin/walks/walk-9'))
+  })
+
+  it('a failed result shows its error', async () => {
+    walkActions.createWalkFull.mockResolvedValue({ ok: false, error: 'Недостаточно прав' })
+    fillAndCreate()
+    expect(await screen.findByText('Недостаточно прав')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('expedition edit form — save', () => {
+  const expedition = {
+    id: 'exp-1',
+    title: 'Байкал',
+    description: 'Неделя на Байкале',
+    startsAt: '2030-06-01',
+    endsAt: '2030-06-02',
+    coverPhotoUrl: 'https://example.com/baikal.jpg',
+    coverPhotoCredit: null,
+    galleryItems: [],
+    checklistItems: [],
+    durationDays: 2,
+    aboutTitle: null,
+    aboutText: null,
+    difficulty: null,
+    includedItems: [],
+    excludedItems: [],
+    ticketTypes: [{ key: 't1', name: 'Стандартный', priceRub: '1000', capacity: '10', description: '' }],
+    totalSpots: 10,
+    spotsLeft: 10,
+    status: 'DRAFT',
+    guideIds: ['1'],
+    days: [],
+  } as unknown as ExpeditionProps['expedition']
+
+  it('a failed result shows its error and stays on the page', async () => {
+    expeditionActions.updateExpedition.mockResolvedValue({ ok: false, error: 'Галерея: не более 3 изображений.' })
+    render(<ExpeditionEditForm expedition={expedition} guides={GUIDES as ExpeditionProps['guides']} />)
+    editTitle()
+    click('Сохранить')
+    expect(await screen.findByText('Галерея: не более 3 изображений.')).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+})

@@ -171,3 +171,18 @@ describe('/admin/orders — «Требуют проверки» list (resolve-pa
     expect(screen.queryByRole('heading', { level: 2, name: 'Требуют проверки' })).toBeNull()
   })
 })
+
+describe('/admin/orders — what the page lists (orders page hint)', () => {
+  const HINT = /Здесь — поиск заказа и заказы с проблемой оплаты/
+
+  it('explains that all purchases of an event are on the event page, «Покупки» tab', async () => {
+    await renderPage()
+    const hint = screen.getByText(HINT)
+    expect(hint).toHaveTextContent('Все покупки события — на его странице, во вкладке «Покупки».')
+  })
+
+  it('shows the hint while searching too', async () => {
+    await renderPage('BW-12')
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+  })
+})

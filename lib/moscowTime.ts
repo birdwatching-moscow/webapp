@@ -18,6 +18,26 @@ export const formatMoscowTime = (d: Date): string => timeFormatter.format(d)
 export const formatMoscowLongDate = (d: Date): string =>
   `${weekdayFormatter.format(d)}, ${dayMonthFormatter.format(d)} ${yearFormatter.format(d).replace(/\D/g, '')}`
 
+/** Moscow has been on UTC+3 all year round since 2014. */
+const MOSCOW_UTC_OFFSET = '+03:00'
+const DATETIME_LOCAL_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+
+const datetimeLocalFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: MOSCOW_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
+/** A stored instant as an `<input type="datetime-local">` value in Moscow time: «2026-12-20T09:00». */
+export const toMoscowDatetimeLocal = (d: Date): string => {
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    datetimeLocalFormatter.formatToParts(d).find(p => p.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`
+}
+
+/** Reads an `<input type="datetime-local">` value as Moscow time, whatever the server time zone. */
+export const parseMoscowDatetimeLocal = (value: string): Date =>
+  DATETIME_LOCAL_PATTERN.test(value) ? new Date(`${value}:00${MOSCOW_UTC_OFFSET}`) : new Date(NaN)
+
 /** Whole Moscow calendar days from `from` to `to` (e.g. 13 Dec 23:00 → 14 Dec 08:00 = 1). */
 export const moscowDayDiff = (from: Date, to: Date): number => {
   const day = (d: Date) => Date.parse(`${isoDayFormatter.format(d)}T00:00:00Z`)

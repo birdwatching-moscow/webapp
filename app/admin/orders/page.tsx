@@ -46,6 +46,10 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
   return (
     <div className={s.page}>
       <h1 className={s.title}>Покупки</h1>
+      <p className={`${s.muted} ${styles.pageHint}`}>
+        Здесь — поиск заказа и заказы с проблемой оплаты.
+        Все покупки события — на его странице, во вкладке «Покупки».
+      </p>
 
       <form action={ROUTES.admin.orders} method="get" className={styles.searchForm}>
         <label htmlFor="order-query" className={s.filterLabel}>Номер заказа или код BW-XXXX</label>

@@ -19,6 +19,7 @@ import { ImageUpload } from '@/components/admin/ImageUpload'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
 import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
+import { UNEXPECTED_ERROR } from '@/lib/constants'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
 
 type DayRow = { clientId: string; dayNumber: number; title: string; description: string; photoUrl: string; photoCredit: string }
@@ -160,6 +161,10 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     if (!includedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Включено в стоимость»')
     if (!excludedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Не входит в стоимость»')
     if (days.length === 0)                                     errors.push('Хотя бы один день программы')
+    // Every day's fields are marked required once the expedition is published.
+    if (days.some(d => !d.title.trim()))                       errors.push('Название каждого дня программы')
+    if (days.some(d => !d.description.trim()))                 errors.push('Описание каждого дня программы')
+    if (days.some(d => !d.photoUrl.trim()))                    errors.push('Фото каждого дня программы')
     if (days.some(d => d.photoUrl.trim() && !d.photoCredit.trim())) errors.push('Подпись к фото для всех фотографий в программе')
     return errors
   }
@@ -242,11 +247,12 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     }
     startSave(async () => {
       try {
-        await updateExpedition(expedition.id, buildPayload())
+        const result = await updateExpedition(expedition.id, buildPayload())
+        if (!result.ok) { showError(result.error); return }
         setIsDirty(false)
         router.push(expeditionsListHref())
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка при сохранении')
+      } catch {
+        showError('Ошибка при сохранении')
       }
     })
   }
@@ -262,11 +268,12 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     }
     startPublish(async () => {
       try {
-        await publishExpedition(expedition.id)
+        const result = await publishExpedition(expedition.id)
+        if (!result.ok) { showError(`Экспедиция не опубликована: ${result.error}`); return }
         setPublishSuccess(true)
         router.refresh()
-      } catch (e) {
-        showError('Экспедиция не опубликована: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'))
+      } catch {
+        showError('Экспедиция не опубликована: неизвестная ошибка')
       }
     })
   }
@@ -276,11 +283,11 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     setShowDangerConfirm(null)
     startDanger(async () => {
       try {
-        if (action === 'cancel') await cancelExpedition(expedition.id)
-        else await deleteExpedition(expedition.id)
+        const result = action === 'cancel' ? await cancelExpedition(expedition.id) : await deleteExpedition(expedition.id)
+        if (!result.ok) { showError(result.error); return }
         router.push(ROUTES.admin.expeditions)
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch {
+        showError(UNEXPECTED_ERROR)
       }
     })
   }
@@ -386,10 +393,11 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     setError(null)
     startReactivate(async () => {
       try {
-        await reactivateExpedition(expedition.id)
+        const result = await reactivateExpedition(expedition.id)
+        if (!result.ok) { showError(result.error); return }
         router.refresh()
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch {
+        showError(UNEXPECTED_ERROR)
       }
     })
   }

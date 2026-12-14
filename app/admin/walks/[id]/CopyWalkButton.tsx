@@ -17,10 +17,11 @@ export function CopyWalkButton({ walkId, disabled, onError, onSuccess }: Props) 
   function handleCopy() {
     start(async () => {
       try {
-        await copyWalk(walkId)
+        const result = await copyWalk(walkId)
+        if (!result.ok) { onError(result.error); return }
         onSuccess()
-      } catch (e) {
-        onError(e instanceof Error ? e.message : 'Ошибка при копировании')
+      } catch {
+        onError('Ошибка при копировании')
       }
     })
   }

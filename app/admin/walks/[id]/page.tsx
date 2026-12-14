@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { SORT_ASC } from '@/lib/constants'
+import { toMoscowDatetimeLocal } from '@/lib/moscowTime'
 import { WalkEditForm } from './WalkEditForm'
 
 export default async function EditWalkPage({ params }: { params: Promise<{ id: string }> }) {
@@ -20,10 +21,6 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
 
   if (!walk) notFound()
 
-  function toDatetimeLocal(date: Date) {
-    return date.toISOString().slice(0, 16)
-  }
-
   return (
     <WalkEditForm
       walk={{
@@ -31,8 +28,8 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
         title:        walk.title,
         subtitle:     walk.subtitle,
         description:  walk.description,
-        startsAt:     toDatetimeLocal(walk.startsAt),
-        endsAt:       walk.endsAt ? toDatetimeLocal(walk.endsAt) : '',
+        startsAt:     toMoscowDatetimeLocal(walk.startsAt),
+        endsAt:       walk.endsAt ? toMoscowDatetimeLocal(walk.endsAt) : '',
         location:     walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
         coverPhotoCredit: walk.coverPhotoCredit ?? null,
