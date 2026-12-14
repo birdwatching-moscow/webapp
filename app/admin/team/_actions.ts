@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
+import { reorderRows, idsToOrder } from '@/lib/reorderRows'
 import { EventStatus } from '@/generated/prisma/client'
 
 async function requireAdmin() {
@@ -65,10 +66,8 @@ export async function saveTeamMemberForm(
 
 export async function reorderTeamMembers(orderedIds: number[]): Promise<void> {
   await requireAdmin()
-  await prisma.$transaction(
-    orderedIds.map((id, index) =>
-      prisma.teamMember.update({ where: { id }, data: { sortOrder: index + 1 } })
-    )
+  await reorderRows(idsToOrder(orderedIds), (id, order) =>
+    prisma.teamMember.update({ where: { id }, data: { sortOrder: order } }),
   )
 }
 

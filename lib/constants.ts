@@ -12,6 +12,10 @@ export const MAX_PROFILE_LINKS = 1
 export const MAX_EXPEDITION_DAYS = 30
 export const MAX_GUIDES_PER_EVENT = 5
 
+// FAQ items on /faq, edited in /admin/faq
+export const FAQ_QUESTION_MAX = 200
+export const FAQ_ANSWER_MAX = 2000
+
 // NOTE: applies to ADMIN/SUPERADMIN only — USER accounts are passwordless
 export const PASSWORD_MIN_LENGTH = 16
 export const BCRYPT_COST = 12

@@ -74,7 +74,7 @@ Component: `components/faq/FaqAnswer.tsx` (Server Component, one per file), used
 - Mobile-first CSS Modules; full-width buttons on mobile.
 
 ### H. Admin manual
-Update `lib/admin/manualContent.ts`: add a «FAQ» section (what ADMIN/SUPERADMIN can do — both roles; steps: add, edit, hide/show, reorder by dragging, delete; markdown syntax; limits 200 / 2000; «изменения видны на сайте сразу»), add a row to the permissions table if the table lists per-feature rows (source `app/api/admin/faq/route.ts`), and extend `__tests__/admin/manual-content.test.ts` drift guard accordingly (limits imported from the same constants).
+Update `lib/admin/manualContent.ts`: add a «FAQ» section (title equals the nav tab, as `manual-nav.test.tsx` requires; anchor `faq-page`, because `/admin/help` already uses `faq` for its own FAQ block; what ADMIN/SUPERADMIN can do — both roles; steps: add, edit, hide/show, reorder by dragging, delete; markdown syntax; limits 200 / 2000; «изменения видны на сайте сразу»), add a row to the permissions table if the table lists per-feature rows (source `app/api/admin/faq/route.ts`), and extend `__tests__/admin/manual-content.test.ts` drift guard accordingly (limits imported from the same constants).
 
 ## Success criteria
 
