@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/prisma'
+import { MOS_TZ } from '@/lib/constants'
 import { ROUTES } from '@/utils/routes'
 import { buildWalksWhere } from '@/lib/admin/walksWhere'
 import { AdminPagination } from '@/components/admin/AdminPagination'
@@ -11,6 +12,8 @@ import { WalksTable, type WalkRow } from './WalksTable'
 import styles from './walks.module.css'
 
 const PAGE_SIZE = 20
+const DATE_FORMAT = { day: 'numeric', month: 'short', year: 'numeric', timeZone: MOS_TZ } as const
+const TIME_FORMAT = { hour: '2-digit', minute: '2-digit', timeZone: MOS_TZ } as const
 
 const EMPTY_LABEL: Record<EventTab, string> = {
   active: 'Нет предстоящих прогулок',
@@ -59,9 +62,9 @@ export const WalksSection = async ({ params }: { params: RawParams }) => {
     return {
       id:            w.id,
       title:         w.title,
-      dateStr:       w.startsAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' }).replace(' г.', ''),
-      timeStr:       w.startsAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-      endsAtTimeStr: w.endsAt ? w.endsAt.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : null,
+      dateStr:       w.startsAt.toLocaleDateString('ru-RU', DATE_FORMAT).replace(' г.', ''),
+      timeStr:       w.startsAt.toLocaleTimeString('ru-RU', TIME_FORMAT),
+      endsAtTimeStr: w.endsAt ? w.endsAt.toLocaleTimeString('ru-RU', TIME_FORMAT) : null,
       guideName:     w.guide.name,
       ticketCount:   w._count.tickets,
       capacity:      w.capacity,
