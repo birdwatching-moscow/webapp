@@ -11,15 +11,17 @@ const { authMock, expeditionMock, expeditionDayMock, expeditionTicketTypeMock, r
 }))
 
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/prisma', () => {
+  const prisma = {
     expedition: expeditionMock,
     expeditionDay: expeditionDayMock,
     expeditionTicketType: expeditionTicketTypeMock,
     request: requestMock,
     user: userMock,
-  },
-}))
+  }
+  // The interactive transaction gets the same mocks as its tx client.
+  return { prisma: { ...prisma, $transaction: (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma) } }
+})
 
 import {
   createExpedition,
@@ -72,7 +74,7 @@ describe('createExpedition — gallery items', () => {
       ...VALID_EXPEDITION_INPUT,
       galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
-    await expect(createExpedition(input)).rejects.toThrow(/не более 3/)
+    await expect(createExpedition(input)).resolves.toEqual({ ok: false, error: expect.stringMatching(/не более 3/) })
   })
 })
 
@@ -82,14 +84,14 @@ describe('updateExpedition — gallery items', () => {
       ...VALID_EXPEDITION_INPUT,
       galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
     }
-    await expect(updateExpedition('exp-1', input)).rejects.toThrow(/не более 3/)
+    await expect(updateExpedition('exp-1', input)).resolves.toEqual({ ok: false, error: expect.stringMatching(/не более 3/) })
   })
 })
 
 describe('updateExpedition — seats left vs total', () => {
   it('rejects spotsLeft > totalSpots before touching the DB', async () => {
     await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: 12 }))
-      .rejects.toThrow('Мест осталось: не может быть больше, чем мест всего (11)')
+      .resolves.toEqual({ ok: false, error: 'Мест осталось: не может быть больше, чем мест всего (11)' })
     expect(expeditionDayMock.deleteMany).not.toHaveBeenCalled()
     expect(expeditionTicketTypeMock.deleteMany).not.toHaveBeenCalled()
     expect(expeditionMock.update).not.toHaveBeenCalled()
@@ -97,14 +99,14 @@ describe('updateExpedition — seats left vs total', () => {
 
   it('rejects a negative spotsLeft', async () => {
     await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: -1 }))
-      .rejects.toThrow('Мест осталось: не может быть меньше 0')
+      .resolves.toEqual({ ok: false, error: 'Мест осталось: не может быть меньше 0' })
     expect(expeditionMock.update).not.toHaveBeenCalled()
   })
 
   it('accepts spotsLeft equal to totalSpots', async () => {
     expeditionMock.update.mockResolvedValue({})
     await expect(updateExpedition('exp-1', { ...VALID_EXPEDITION_INPUT, totalSpots: 11, spotsLeft: 11 }))
-      .resolves.toBeUndefined()
+      .resolves.toEqual({ ok: true })
     expect(expeditionMock.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ totalSpots: 11, spotsLeft: 11 }) }),
     )
@@ -126,7 +128,7 @@ const PAST_EXPEDITION = { ...CANCELLED_EXPEDITION, startsAt: new Date(Date.now()
 describe('publishExpedition', () => {
   it('throws when expedition is already ACTIVE', async () => {
     expeditionMock.findFirst.mockResolvedValue(ACTIVE_EXPEDITION)
-    await expect(publishExpedition('exp-1')).rejects.toThrow('Экспедиция уже опубликована')
+    await expect(publishExpedition('exp-1')).resolves.toEqual({ ok: false, error: 'Экспедиция уже опубликована' })
   })
 
   it('calls expedition.update with ACTIVE when status is DRAFT', async () => {
@@ -142,7 +144,7 @@ describe('publishExpedition', () => {
 describe('cancelExpedition', () => {
   it('throws when expedition is not ACTIVE', async () => {
     expeditionMock.findFirst.mockResolvedValue(DRAFT_EXPEDITION)
-    await expect(cancelExpedition('exp-1')).rejects.toThrow()
+    await expect(cancelExpedition('exp-1')).resolves.toMatchObject({ ok: false })
   })
 
   it('calls expedition.update with CANCELLED when expedition is ACTIVE', async () => {
@@ -158,12 +160,12 @@ describe('cancelExpedition', () => {
 describe('reactivateExpedition', () => {
   it('throws when expedition is not CANCELLED', async () => {
     expeditionMock.findFirst.mockResolvedValue(DRAFT_EXPEDITION)
-    await expect(reactivateExpedition('exp-1')).rejects.toThrow('Экспедиция не отменена')
+    await expect(reactivateExpedition('exp-1')).resolves.toEqual({ ok: false, error: 'Экспедиция не отменена' })
   })
 
   it('throws when start time is in the past', async () => {
     expeditionMock.findFirst.mockResolvedValue(PAST_EXPEDITION)
-    await expect(reactivateExpedition('exp-1')).rejects.toThrow(/время экспедиции уже прошло/)
+    await expect(reactivateExpedition('exp-1')).resolves.toEqual({ ok: false, error: expect.stringMatching(/время экспедиции уже прошло/) })
   })
 
   it('sets status to ACTIVE when CANCELLED and start time is in the future', async () => {
@@ -179,7 +181,7 @@ describe('reactivateExpedition', () => {
 describe('deleteExpedition', () => {
   it('throws when linked requests exist', async () => {
     requestMock.count.mockResolvedValue(1)
-    await expect(deleteExpedition('exp-1')).rejects.toThrow('Нельзя удалить экспедицию с заявками.')
+    await expect(deleteExpedition('exp-1')).resolves.toEqual({ ok: false, error: 'Нельзя удалить экспедицию с заявками.' })
   })
 
   it('calls expedition.update with DELETED when no requests exist', async () => {
