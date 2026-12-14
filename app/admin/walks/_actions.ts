@@ -8,6 +8,11 @@ import { EventStatus, type OrderStatus } from '@/generated/prisma/client'
 import { purchaseState, type PurchaseState } from '@/lib/admin/purchaseState'
 import { SORT_ASC } from '@/lib/constants'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
+import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
+import { ActionError, runAction } from '@/lib/admin/actionResult'
+import type { ActionResult } from '@/types/actionResult'
+
+const WALK_NOT_FOUND = 'Прогулка не найдена'
 
 export type TicketTypeInput = {
   name: string
@@ -35,216 +40,228 @@ export type UpdateWalkFullData = {
   importantInfo?: string
 }
 
-export async function updateWalkFull(id: string, data: UpdateWalkFullData): Promise<void> {
-  const session = await requireAdmin()
-  const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
-  const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
-  await prisma.$transaction(async (tx) => {
-    // Same row lock as checkout: no purchase can land between this count and the new capacity
-    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${id} FOR UPDATE`
-    const soldTickets = await tx.ticket.count({ where: { walkId: id } })
-    const capacityError = capacityBelowSoldError(capacity, soldTickets)
-    if (capacityError) throw new Error(capacityError)
+export async function updateWalkFull(id: string, data: UpdateWalkFullData): Promise<ActionResult> {
+  return runAction(async () => {
+    const session = await requireAdmin()
+    const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
+    const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
+    await prisma.$transaction(async (tx) => {
+      // Same row lock as checkout: no purchase can land between this count and the new capacity
+      await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${id} FOR UPDATE`
+      const soldTickets = await tx.ticket.count({ where: { walkId: id } })
+      const capacityError = capacityBelowSoldError(capacity, soldTickets)
+      if (capacityError) throw new ActionError(capacityError)
 
-    await tx.walk.update({
-      where: { id },
-      data: {
-        title: data.title,
-        subtitle: data.subtitle ?? null,
-        description: data.description,
-        startsAt: new Date(data.startsAt),
-        endsAt: data.endsAt ? new Date(data.endsAt) : null,
-        location: data.location,
-        coverPhotoUrl: data.coverPhotoUrl,
-        coverPhotoCredit: data.coverPhotoCredit ?? null,
-        guide:  { connect: { id: data.guideId } },
-        priceKopecks,
-        capacity,
-        reminderDaysBefore: data.reminderDaysBefore ?? null,
-        ticketDateTime: data.ticketDateTime ?? null,
-        meetingPoint: data.meetingPoint ?? null,
-        directions: data.directions ?? null,
-        accompaniment: data.accompaniment ?? null,
-        importantInfo: data.importantInfo ?? null,
-        updatedBy: session.user.email ?? null,
-      },
-    })
-    await tx.ticketType.deleteMany({ where: { walkId: id } })
-    await tx.ticketType.createMany({
-      data: data.ticketTypes.map((t, i) => ({
-        walkId: id,
-        name: t.name,
-        priceKopecks: t.priceKopecks,
-        capacity: t.capacity,
-        description: t.description ?? null,
-        sortOrder: i,
-      })),
+      await tx.walk.update({
+        where: { id },
+        data: {
+          title: data.title,
+          subtitle: data.subtitle ?? null,
+          description: data.description,
+          startsAt: parseMoscowDatetimeLocal(data.startsAt),
+          endsAt: data.endsAt ? parseMoscowDatetimeLocal(data.endsAt) : null,
+          location: data.location,
+          coverPhotoUrl: data.coverPhotoUrl,
+          coverPhotoCredit: data.coverPhotoCredit ?? null,
+          guide:  { connect: { id: data.guideId } },
+          priceKopecks,
+          capacity,
+          reminderDaysBefore: data.reminderDaysBefore ?? null,
+          ticketDateTime: data.ticketDateTime ?? null,
+          meetingPoint: data.meetingPoint ?? null,
+          directions: data.directions ?? null,
+          accompaniment: data.accompaniment ?? null,
+          importantInfo: data.importantInfo ?? null,
+          updatedBy: session.user.email ?? null,
+        },
+      })
+      await tx.ticketType.deleteMany({ where: { walkId: id } })
+      await tx.ticketType.createMany({
+        data: data.ticketTypes.map((t, i) => ({
+          walkId: id,
+          name: t.name,
+          priceKopecks: t.priceKopecks,
+          capacity: t.capacity,
+          description: t.description ?? null,
+          sortOrder: i,
+        })),
+      })
     })
   })
 }
 
 async function requireAdmin() {
   const session = await auth()
-  if (!session || !isAdmin(session.user.role)) throw new Error('Недостаточно прав')
+  if (!session || !isAdmin(session.user.role)) throw new ActionError('Недостаточно прав')
   return session
 }
 
-export async function createWalkFull(data: UpdateWalkFullData): Promise<string> {
-  const session = await requireAdmin()
-  const slug = await ensureUniqueSlug(data.title, async (s) => {
-    const existing = await prisma.walk.findFirst({ where: { slug: s } })
-    return existing != null
-  })
-  const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
-  const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
-  const walk = await prisma.walk.create({
-    data: {
-      slug,
-      title: data.title,
-      subtitle: data.subtitle ?? null,
-      description: data.description,
-      startsAt: new Date(data.startsAt),
-      endsAt: data.endsAt ? new Date(data.endsAt) : null,
-      location: data.location,
-      coverPhotoUrl: data.coverPhotoUrl,
-      coverPhotoCredit: data.coverPhotoCredit ?? null,
-      priceKopecks,
-      capacity,
-      guideId: data.guideId,
-      reminderDaysBefore: data.reminderDaysBefore ?? null,
-      ticketDateTime: data.ticketDateTime ?? null,
-      meetingPoint: data.meetingPoint ?? null,
-      directions: data.directions ?? null,
-      accompaniment: data.accompaniment ?? null,
-      importantInfo: data.importantInfo ?? null,
-      createdBy: session.user.email ?? null,
-    },
-  })
-  if (data.ticketTypes.length > 0) {
-    await prisma.ticketType.createMany({
-      data: data.ticketTypes.map((t, i) => ({
-        walkId: walk.id,
-        name: t.name,
-        priceKopecks: t.priceKopecks,
-        capacity: t.capacity,
-        description: t.description ?? null,
-        sortOrder: i,
-      })),
+export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    const session = await requireAdmin()
+    const slug = await ensureUniqueSlug(data.title, async (s) => {
+      const existing = await prisma.walk.findFirst({ where: { slug: s } })
+      return existing != null
     })
-  }
-  return walk.id
-}
-
-export async function publishWalk(id: string): Promise<void> {
-  const session = await requireAdmin()
-  const walk = await prisma.walk.findFirst({ where: { id } })
-  if (!walk) throw new Error('Прогулка не найдена')
-  if (walk.status === EventStatus.ACTIVE) throw new Error('Прогулка уже опубликована')
-  let publishedBy = walk.publishedBy
-  if (!publishedBy) {
-    const userExists = await prisma.user.count({ where: { id: session.user.id } }) > 0
-    if (userExists) publishedBy = session.user.id
-  }
-  await prisma.walk.update({
-    where: { id },
-    data: {
-      status: EventStatus.ACTIVE,
-      publishedAt: walk.publishedAt ?? new Date(),
-      publishedBy,
-    },
-  })
-}
-
-export async function cancelWalk(id: string): Promise<void> {
-  await requireAdmin()
-  const walk = await prisma.walk.findFirst({ where: { id } })
-  if (!walk) throw new Error('Прогулка не найдена')
-  if (walk.status !== EventStatus.ACTIVE) throw new Error('Нельзя отменить: прогулка не активна')
-  await prisma.walk.update({ where: { id }, data: { status: EventStatus.CANCELLED } })
-}
-
-export async function reactivateWalk(id: string): Promise<void> {
-  await requireAdmin()
-  const walk = await prisma.walk.findFirst({ where: { id } })
-  if (!walk) throw new Error('Прогулка не найдена')
-  if (walk.status !== EventStatus.CANCELLED) throw new Error('Прогулка не отменена')
-  if (walk.startsAt <= new Date()) throw new Error('Нельзя вернуть в активные: время прогулки уже прошло')
-  await prisma.walk.update({ where: { id }, data: { status: EventStatus.ACTIVE } })
-}
-
-export async function deleteWalk(id: string): Promise<void> {
-  await requireAdmin()
-  const walk = await prisma.walk.findFirst({ where: { id } })
-  if (!walk) throw new Error('Прогулка не найдена')
-
-  const ticketCount = await prisma.ticket.count({ where: { walkId: id } })
-  if (ticketCount > 0) {
-    throw new Error('Нельзя удалить прогулку с проданными билетами.')
-  }
-
-  await prisma.walk.update({ where: { id }, data: { status: 'DELETED' } })
-}
-
-export async function copyWalk(id: string): Promise<string> {
-  await requireAdmin()
-  const walk = await prisma.walk.findFirst({
-    where: { id },
-    include: { ticketTypes: { orderBy: SORT_ASC } },
-  })
-  if (!walk) throw new Error('Прогулка не найдена')
-
-  const now = new Date()
-  const newStartsAt = new Date(walk.startsAt)
-  newStartsAt.setFullYear(now.getFullYear(), now.getMonth(), now.getDate() + 7)
-
-  let newEndsAt: Date | null = null
-  if (walk.endsAt) {
-    const duration = walk.endsAt.getTime() - walk.startsAt.getTime()
-    newEndsAt = new Date(newStartsAt.getTime() + duration)
-  }
-
-  const slug = await ensureUniqueSlug(walk.title, async (s) => {
-    const existing = await prisma.walk.findFirst({ where: { slug: s } })
-    return existing != null
-  })
-
-  const newWalk = await prisma.walk.create({
-    data: {
-      slug,
-      title: walk.title,
-      subtitle: walk.subtitle,
-      description: walk.description,
-      startsAt: newStartsAt,
-      endsAt: newEndsAt,
-      location: walk.location,
-      coverPhotoUrl: walk.coverPhotoUrl,
-      priceKopecks: walk.priceKopecks,
-      capacity: walk.capacity,
-      guideId: walk.guideId,
-      reminderDaysBefore: walk.reminderDaysBefore,
-      ticketDateTime: walk.ticketDateTime,
-      meetingPoint: walk.meetingPoint,
-      directions: walk.directions,
-      accompaniment: walk.accompaniment,
-      importantInfo: walk.importantInfo,
-      status: EventStatus.DRAFT,
-    },
-  })
-
-  if (walk.ticketTypes.length > 0) {
-    await prisma.ticketType.createMany({
-      data: walk.ticketTypes.map((t, i) => ({
-        walkId: newWalk.id,
-        name: t.name,
-        priceKopecks: t.priceKopecks,
-        capacity: t.capacity,
-        description: t.description ?? null,
-        sortOrder: i,
-      })),
+    const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
+    const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
+    const walk = await prisma.walk.create({
+      data: {
+        slug,
+        title: data.title,
+        subtitle: data.subtitle ?? null,
+        description: data.description,
+        startsAt: parseMoscowDatetimeLocal(data.startsAt),
+        endsAt: data.endsAt ? parseMoscowDatetimeLocal(data.endsAt) : null,
+        location: data.location,
+        coverPhotoUrl: data.coverPhotoUrl,
+        coverPhotoCredit: data.coverPhotoCredit ?? null,
+        priceKopecks,
+        capacity,
+        guideId: data.guideId,
+        reminderDaysBefore: data.reminderDaysBefore ?? null,
+        ticketDateTime: data.ticketDateTime ?? null,
+        meetingPoint: data.meetingPoint ?? null,
+        directions: data.directions ?? null,
+        accompaniment: data.accompaniment ?? null,
+        importantInfo: data.importantInfo ?? null,
+        createdBy: session.user.email ?? null,
+      },
     })
-  }
+    if (data.ticketTypes.length > 0) {
+      await prisma.ticketType.createMany({
+        data: data.ticketTypes.map((t, i) => ({
+          walkId: walk.id,
+          name: t.name,
+          priceKopecks: t.priceKopecks,
+          capacity: t.capacity,
+          description: t.description ?? null,
+          sortOrder: i,
+        })),
+      })
+    }
+    return { id: walk.id }
+  })
+}
 
-  return newWalk.id
+export async function publishWalk(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    const session = await requireAdmin()
+    const walk = await prisma.walk.findFirst({ where: { id } })
+    if (!walk) throw new ActionError(WALK_NOT_FOUND)
+    if (walk.status === EventStatus.ACTIVE) throw new ActionError('Прогулка уже опубликована')
+    let publishedBy = walk.publishedBy
+    if (!publishedBy) {
+      const userExists = await prisma.user.count({ where: { id: session.user.id } }) > 0
+      if (userExists) publishedBy = session.user.id
+    }
+    await prisma.walk.update({
+      where: { id },
+      data: {
+        status: EventStatus.ACTIVE,
+        publishedAt: walk.publishedAt ?? new Date(),
+        publishedBy,
+      },
+    })
+  })
+}
+
+export async function cancelWalk(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireAdmin()
+    const walk = await prisma.walk.findFirst({ where: { id } })
+    if (!walk) throw new ActionError(WALK_NOT_FOUND)
+    if (walk.status !== EventStatus.ACTIVE) throw new ActionError('Нельзя отменить: прогулка не активна')
+    await prisma.walk.update({ where: { id }, data: { status: EventStatus.CANCELLED } })
+  })
+}
+
+export async function reactivateWalk(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireAdmin()
+    const walk = await prisma.walk.findFirst({ where: { id } })
+    if (!walk) throw new ActionError(WALK_NOT_FOUND)
+    if (walk.status !== EventStatus.CANCELLED) throw new ActionError('Прогулка не отменена')
+    if (walk.startsAt <= new Date()) throw new ActionError('Нельзя вернуть в активные: время прогулки уже прошло')
+    await prisma.walk.update({ where: { id }, data: { status: EventStatus.ACTIVE } })
+  })
+}
+
+export async function deleteWalk(id: string): Promise<ActionResult> {
+  return runAction(async () => {
+    await requireAdmin()
+    const walk = await prisma.walk.findFirst({ where: { id } })
+    if (!walk) throw new ActionError(WALK_NOT_FOUND)
+
+    const ticketCount = await prisma.ticket.count({ where: { walkId: id } })
+    if (ticketCount > 0) throw new ActionError('Нельзя удалить прогулку с проданными билетами.')
+
+    await prisma.walk.update({ where: { id }, data: { status: 'DELETED' } })
+  })
+}
+
+export async function copyWalk(id: string): Promise<ActionResult<{ id: string }>> {
+  return runAction(async () => {
+    await requireAdmin()
+    const walk = await prisma.walk.findFirst({
+      where: { id },
+      include: { ticketTypes: { orderBy: SORT_ASC } },
+    })
+    if (!walk) throw new ActionError(WALK_NOT_FOUND)
+
+    const now = new Date()
+    const newStartsAt = new Date(walk.startsAt)
+    newStartsAt.setFullYear(now.getFullYear(), now.getMonth(), now.getDate() + 7)
+
+    let newEndsAt: Date | null = null
+    if (walk.endsAt) {
+      const duration = walk.endsAt.getTime() - walk.startsAt.getTime()
+      newEndsAt = new Date(newStartsAt.getTime() + duration)
+    }
+
+    const slug = await ensureUniqueSlug(walk.title, async (s) => {
+      const existing = await prisma.walk.findFirst({ where: { slug: s } })
+      return existing != null
+    })
+
+    const newWalk = await prisma.walk.create({
+      data: {
+        slug,
+        title: walk.title,
+        subtitle: walk.subtitle,
+        description: walk.description,
+        startsAt: newStartsAt,
+        endsAt: newEndsAt,
+        location: walk.location,
+        coverPhotoUrl: walk.coverPhotoUrl,
+        priceKopecks: walk.priceKopecks,
+        capacity: walk.capacity,
+        guideId: walk.guideId,
+        reminderDaysBefore: walk.reminderDaysBefore,
+        ticketDateTime: walk.ticketDateTime,
+        meetingPoint: walk.meetingPoint,
+        directions: walk.directions,
+        accompaniment: walk.accompaniment,
+        importantInfo: walk.importantInfo,
+        status: EventStatus.DRAFT,
+      },
+    })
+
+    if (walk.ticketTypes.length > 0) {
+      await prisma.ticketType.createMany({
+        data: walk.ticketTypes.map((t, i) => ({
+          walkId: newWalk.id,
+          name: t.name,
+          priceKopecks: t.priceKopecks,
+          capacity: t.capacity,
+          description: t.description ?? null,
+          sortOrder: i,
+        })),
+      })
+    }
+
+    return { id: newWalk.id }
+  })
 }
 
 export async function exportWalkParticipants(walkId: string, timeZone?: string): Promise<{ b64: string; filename: string }> {
@@ -254,7 +271,7 @@ export async function exportWalkParticipants(walkId: string, timeZone?: string):
     where: { id: walkId },
     select: { title: true, startsAt: true },
   })
-  if (!walk) throw new Error('Прогулка не найдена')
+  if (!walk) throw new Error(WALK_NOT_FOUND)
 
   const tickets = await prisma.ticket.findMany({
     where: { walkId },
@@ -367,7 +384,7 @@ export async function getWalkPurchases(walkId: string): Promise<{ capacity: numb
       orderBy: { order: { createdAt: 'desc' } },
     }),
   ])
-  if (!walk) throw new Error('Прогулка не найдена')
+  if (!walk) throw new Error(WALK_NOT_FOUND)
 
   const now = new Date()
   return {

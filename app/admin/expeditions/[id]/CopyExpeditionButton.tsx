@@ -17,10 +17,11 @@ export function CopyExpeditionButton({ expeditionId, disabled, onError, onSucces
   function handleCopy() {
     start(async () => {
       try {
-        await copyExpedition(expeditionId)
+        const result = await copyExpedition(expeditionId)
+        if (!result.ok) { onError(result.error); return }
         onSuccess()
-      } catch (e) {
-        onError(e instanceof Error ? e.message : 'Ошибка при копировании')
+      } catch {
+        onError('Ошибка при копировании')
       }
     })
   }

@@ -81,10 +81,11 @@ export function WalkNewForm({ guides }: Props) {
     if (startsAt && endsAt && endsAt <= startsAt) { setError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     startCreate(async () => {
       try {
-        const id = await createWalkFull(buildPayload())
-        router.push(`/admin/walks/${id}`)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Ошибка при создании')
+        const result = await createWalkFull(buildPayload())
+        if (!result.ok) { setError(result.error); return }
+        router.push(`/admin/walks/${result.id}`)
+      } catch {
+        setError('Ошибка при создании')
       }
     })
   }

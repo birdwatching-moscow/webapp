@@ -96,7 +96,7 @@ export function ExpeditionNewForm({ guides }: Props) {
     const spots = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
     startCreate(async () => {
       try {
-        const id = await createExpedition({
+        const result = await createExpedition({
           type: 'EXPEDITION',
           title: title.trim(),
           description: description.trim(),
@@ -123,9 +123,10 @@ export function ExpeditionNewForm({ guides }: Props) {
           guideIds,
           days: [],
         })
+        if (!result.ok) { setError(result.error); return }
         router.push(`${ROUTES.admin.expeditions}?tab=draft`)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Ошибка при создании')
+      } catch {
+        setError('Ошибка при создании')
       }
     })
   }

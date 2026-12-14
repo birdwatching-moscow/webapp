@@ -42,6 +42,9 @@ export const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
 
 export const MOS_TZ = 'Europe/Moscow'
 
+/** Shown when a server action fails unexpectedly: in production its own message is hidden. */
+export const UNEXPECTED_ERROR = 'Что-то пошло не так. Попробуйте ещё раз.'
+
 export const LOGIN_CODE_PROVIDER_ID = 'login-code'
 export const ADMIN_2FA_PROVIDER_ID = 'admin-2fa'
 
