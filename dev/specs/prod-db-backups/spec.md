@@ -10,7 +10,7 @@
 - Cron runs the script from the staging checkout as `deploy`, no sudo. `/bin/sh` on Ubuntu 26.04 is dash, which supports `set -o pipefail`.
 
 ## What to build
-1. Rewrite `scripts/ops/backup-prod-db.sh` (POSIX sh, shebang `#!/bin/sh`, `set -eu` + `set -o pipefail`).
+1. Rewrite `scripts/ops/backup-prod-db.sh` (POSIX sh, shebang `#!/bin/sh`, `set -eu`). Implementation note: the dash in Git Bash rejects `set -o pipefail` and the server's dash version is unverified, so each pipe stage records its own failure in a status file instead — same observable behaviour (SC8, SC9, SC21).
 2. `dev/runbooks/restore-db.md`: restore runbook (see Docs).
 3. Update `dev/infrastructure.md` (see Docs).
 4. New tests (see Test plan). No application code changes.
