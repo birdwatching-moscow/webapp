@@ -49,6 +49,8 @@ export const ROUTES = {
     orders:         '/admin/orders',
     help:           '/admin/help',
     alerts:         '/admin/alerts',
+    faq:            '/admin/faq',
+    faqNew:         '/admin/faq/new',
   },
 } as const
 
@@ -66,6 +68,9 @@ export const API_ROUTES = {
     walksExport:    '/api/admin/walks/export',
     requestsExport: '/api/admin/requests/export',
     usersExport:    '/api/admin/users/export',
+    faq:            '/api/admin/faq',
+    faqItem:        (id: number) => `/api/admin/faq/${id}`,
+    faqReorder:     '/api/admin/faq/reorder',
   },
 
   auth: {

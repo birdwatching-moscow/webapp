@@ -378,6 +378,18 @@ model RoleChangeLog {
   @@index([createdAt])
 }
 
+// Questions and answers on /faq, managed in /admin/faq. `answer` is limited markdown,
+// max FAQ_ANSWER_MAX chars (enforced by lib/validation/faq.ts). Sorted by order, then id.
+model Faq {
+  id        Int     @id @default(autoincrement())
+  question  String  @db.VarChar(200)
+  answer    String  @db.Text
+  order     Int
+  published Boolean @default(true)
+
+  @@index([order])
+}
+
 // Recipients of the site's own error-alert emails, editable by SUPERADMIN on /admin/alerts.
 // Empty table = fall back to ALERT_EMAIL from the environment. Addresses stored trimmed + lower-cased.
 model AlertRecipient {

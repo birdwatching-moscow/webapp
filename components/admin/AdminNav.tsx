@@ -14,6 +14,7 @@ const PRIMARY = [
 
 const SECONDARY = [
   { label: 'Команда',      href: ROUTES.admin.team },
+  { label: 'FAQ',          href: ROUTES.admin.faq },
   { label: 'Покупки',      href: ROUTES.admin.orders },
   { label: 'Пользователи', href: ROUTES.admin.users },
   { label: 'Инструкция',   href: ROUTES.admin.help },
