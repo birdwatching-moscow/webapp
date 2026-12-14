@@ -346,7 +346,7 @@ Each heartbeat expects a ping at least once per period; a missing ping = alert. 
 | `server-disk` | 1 h / 15 min | `scripts/ops/check-disk.sh` — pings only while every disk is below 80 % |
 | `server-pm2` | 1 h / 15 min | `scripts/ops/check-pm2.mjs` — pings only if no pm2 app is `errored` or restarted > 3 times since the last run (stopped apps are ignored; deploy restarts are not counted) |
 | `server-resources` | 10 min / 5 min | `scripts/ops/check-resources.mjs` every 5 min — pings only while available memory (`MemAvailable`) is ≥ 10 % and the 5-min load average is ≤ 2 × CPU count. So it alerts after ~15 min of trouble, not on a deploy build's short spike. Optional args: `[min-available-%] [max-load-per-cpu]` |
-| `db-backup-prod` | 1 day / 2 h | `scripts/ops/backup-prod-db.sh` (set up before real orders) |
+| `db-backup-prod` | 3 h / 1 h | `scripts/ops/backup-prod-db.sh` every 3 h — pings only after the dump and every required upload (Selectel; Yandex once a month) succeeded (set up before real orders) |
 
 The scripts live in the repo under `scripts/ops/`, so every staging deploy updates them on the server. The crontab runs them from the **staging** checkout (always present and current), as the `deploy` user — no sudo needed:
 
@@ -354,12 +354,67 @@ The scripts live in the repo under `scripts/ops/`, so every staging deploy updat
 5  * * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/check-disk.sh https://incidents.betterstack.com/api/v1/heartbeat/<server-disk-id> >> /home/deploy/ops-checks.log 2>&1
 10 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-pm2.mjs https://incidents.betterstack.com/api/v1/heartbeat/<server-pm2-id> >> /home/deploy/ops-checks.log 2>&1
 */5 * * * * node /home/deploy/staging/birdwatching_moscow/scripts/ops/check-resources.mjs https://incidents.betterstack.com/api/v1/heartbeat/<server-resources-id> >> /home/deploy/ops-checks.log 2>&1
-30 3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://incidents.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
+30 */3 * * * /home/deploy/staging/birdwatching_moscow/scripts/ops/backup-prod-db.sh https://incidents.betterstack.com/api/v1/heartbeat/<db-backup-prod-id> >> /home/deploy/backup-prod-db.log 2>&1
 ```
 - Cron's `PATH` is minimal: if `node` or `pm2` is not found, use full paths (`which node`, `which pm2`) and add `PATH=…` as the first crontab line.
 - Test each line by hand first (run the command without `>> …`); a healthy run prints nothing (disk, pm2) or `backup ok: …` (backup).
 - `check-pm2.mjs` keeps the previous restart counts in `~/.cache/check-pm2.json`; the first run only records them. Each deploy runs `check-pm2.mjs --deployed <app>` right after `pm2 restart` (in `deploy.yml`), which adds exactly 1 to that app's stored count — so several deploys in one hour no longer look like a crash loop, while crash and memory-limit restarts still count. Before this (2026-12-12), four staging deploys in one hour raised a false `server-pm2` incident.
-- Backups: dumps go to `~/backups/prod-YYYY-MM-DD.sql.gz`, 14 days kept. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). Copying dumps off the server (e.g. Yandex Object Storage) is recommended, and test a restore into a scratch database at least once.
+- Backups: every 3 h the script writes `~/backups/prod-YYYY-MM-DDTHH-MM-<12 random chars>.sql.gz.age` (UTC time, `pg_dump | gzip | age`, encrypted), keeps 2 days of them locally, and deletes leftover `.partial` files after 1 day and old unencrypted `prod-YYYY-MM-DD.sql.gz` after 14 days. `pg_dump` must be installed (`which pg_dump`; it comes with PostgreSQL on this server — otherwise `postgresql-client`, which needs sudo). The monthly Yandex copy is tracked in `~/backups/.yandex-last-month` (the last UTC month with a successful Yandex upload): every run uploads to Yandex until that file holds the current month, so a failed run on the 1st is retried 3 h later. On any failure the script prints `backup failed: …`, does not ping, and keeps the local file — upload it by hand or let the next run produce a new one.
+- **Off-site copy (since 2026-12-14):** the VPS is in Selectel **Moscow, ru-7a**, so if that data centre is lost, the local dumps are lost with it. Two off-site copies:
+  - **Every dump (every 3 h) → Selectel S3, St Petersburg pool `ru-3`, ice class**, kept 14 days. Ice exists only in `ru-3` and has no minimum storage time.
+  - **Once a month → Yandex Object Storage, ice class**, kept 12 months. A second provider, in case the whole Selectel account is lost. Yandex bills ice objects for at least 12 months, so a monthly copy kept a year costs nothing extra — but do **not** send the 3-hourly dumps there.
+
+  | Copy | How often | Kept | Deleted by |
+  |---|---|---|---|
+  | VPS `~/backups` | every 3 h | 2 days | the backup script |
+  | Selectel `ru-3`, glacier class | every 3 h | 14 days | bucket Auto-delete (336 h) |
+  | Yandex Object Storage, ice class | 1st of the month | 12 months | lifecycle rule; Object Lock blocks earlier deletion |
+
+  - All dumps are encrypted with `age` before upload (they contain personal data). Only the public key is on the server; the private key lives in the password manager with at least two people.
+  - Each bucket has its own upload-only key: the server can upload, but not delete, read or list backups.
+  - **Selectel has no versioning and no Object Lock** — on purpose. Object Lock cannot be turned off and needs versioning; with versioning, Auto-delete only moves objects to the old-versions list, and Selectel has no documented way to expire old versions, so they would pile up and be billed forever. Protection there is the upload-only key plus a random part in each file name (the key cannot list the bucket, so names cannot be guessed and overwritten).
+  - **Yandex has versioning + Object Lock (governance, 365 days)** — its lifecycle rules can expire old versions. Yandex bills ice objects for at least 12 months, so only the monthly copy goes there.
+
+#### Off-site backup setup (one-time, by hand)
+
+Selectel's panel labels below come from its English docs and may read slightly differently in Russian. "Ice" is called **glacier** at Selectel.
+
+1. **Selectel bucket.** my.selectel.ru → S3 → Buckets → Create bucket: pool **`ru-3`** (St Petersburg; glacier exists only there), name e.g. `bm-db-backups-spb`, type **private**, storage class **glacier** (cannot be changed later), addressing **virtual-hosted** (cannot be changed later), versioning and Object Lock **off**. Then bucket → Configuration → Limits → turn on **Auto-delete = 336 hours** (applies only to objects uploaded after it is on; deletion may lag by a few days).
+2. **Selectel upload-only user.** Access control → create a **service user** with role **`s3.bucket.user`** in the bucket's project (this role has no access until a bucket policy grants it). Issue an **S3 key** for it and save the Access Key ID + Secret Key to the password manager at once (the secret is shown once). Copy the service user's **UID** (IAM → Сервисные пользователи, in the user's row). Then bucket page → tab **Политика доступа** → **Создать политику доступа** → **Добавить правило**. The panel is a form, not a JSON editor: access = allow, users = «на пользователей из списка» → the service user, action set = **Произвольный** with `PutObject` and `AbortMultipartUpload` only (the panel has no `ListMultipartUploadParts`; do not pick `ListBucketMultipartUploads` — it is a bucket-level action and the save fails with «Тип ресурса не соответствует выбранным действиям»), resource `<bucket>/*` → **Сохранить**. If the form does not list service users, apply the same policy as JSON via the S3 API with an admin key. Equivalent JSON:
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "AWS": ["<SERVICE_USER_ID>"] },
+       "Action": ["s3:PutObject", "s3:AbortMultipartUpload"],
+       "Resource": ["arn:aws:s3:::bm-db-backups-spb/*"]
+     }]
+   }
+   ```
+   (`AWS` / `arn:aws` are the S3 protocol's spelling — no Amazon account is involved.) Endpoint `https://s3.ru-3.storage.selcloud.ru`, region `ru-3`.
+3. **Yandex bucket.** Object Storage → Create bucket: name e.g. `bm-db-backups-monthly` (unique across Yandex), public access «С авторизацией» for all three options, default storage class **Ледяное**. Then: Безопасность → Версионирование → on; Безопасность → Блокировки объектов → Включить блокировки → default lock for new versions: **Временная управляемая** (governance), **365 days**; Настройки → Жизненный цикл → one rule, empty prefix: expiration **366 days**, noncurrent version expiration **1 day**.
+4. **Yandex upload-only account.** Create a service account, grant it **`storage.uploader` on this bucket only** (bucket → access rights, not the whole folder): it can upload and overwrite, not delete; versioning keeps overwritten copies. Create a **static access key** and save it to the password manager. Endpoint `https://storage.yandexcloud.net`, region `ru-central1`.
+5. **Check the protection.** With each key, upload a test file, then confirm the key cannot delete, read or list it. On Yandex, also confirm the console refuses to delete the locked test file — neither provider documents whether Object Lock works with the ice class.
+6. **Encryption key — on your own computer, never on the server.** Download `age` from github.com/FiloSottile/age/releases, run `age-keygen -o bm-backup-key.txt` (prints `Public key: age1…`). Put the whole file contents into the password manager, share with at least one more person, delete the file. On the server install `age` (`sudo apt install age`, or the Linux binary into `~/bin`). Test: on the server `echo test | age -r age1… > t.age`, copy `t.age` to your computer, `age -d -i <key file> t.age` → prints `test`.
+7. **Server env.** Add to the **prod** `.env.production` (the backup script reads it; the app ignores these names), then update both people's local copies the same day:
+   ```
+   BACKUP_AGE_RECIPIENT=age1…
+   SELECTEL_BACKUP_ENDPOINT=https://s3.ru-3.storage.selcloud.ru
+   SELECTEL_BACKUP_REGION=ru-3
+   SELECTEL_BACKUP_BUCKET=bm-db-backups-spb
+   SELECTEL_BACKUP_ACCESS_KEY_ID=…
+   SELECTEL_BACKUP_SECRET_ACCESS_KEY=…
+   YANDEX_BACKUP_ENDPOINT=https://storage.yandexcloud.net
+   YANDEX_BACKUP_REGION=ru-central1
+   YANDEX_BACKUP_BUCKET=bm-db-backups-monthly
+   YANDEX_BACKUP_ACCESS_KEY_ID=…
+   YANDEX_BACKUP_SECRET_ACCESS_KEY=…
+   ```
+
+Server tools (done 2026-12-14): `age` v1.4.0 and current `rclone` live in `/home/deploy/bin` — the `apt` versions are too old (old `age` cannot use the post-quantum `age1pq1…` key that `age-keygen` 1.4 creates; old `rclone` does not know `provider=Selectel`, falls back to sending an ACL header and gets `403`). Call them by full path from cron. Upload-only keys need these `rclone` flags, otherwise it tries to check the bucket or the object and gets `403`: `--s3-no-check-bucket --s3-no-head --no-check-dest`. Use `provider=Selectel` for Selectel and `provider=Other` for Yandex.
+
+Restore: [`dev/runbooks/restore-db.md`](runbooks/restore-db.md). Do one restore drill before real orders and then every quarter. Yandex Cloud Backup was considered and rejected: a backup of an external server can only be restored to a Yandex BareMetal server, it is disk-level (not PostgreSQL-aware), and its agent can break on kernel updates.
 
 **pm2 apps and memory limit** — both apps are defined in `ecosystem.config.cjs` (repo root). Next runs directly under `node` with `max_memory_restart: 600M`: pm2 measures memory only for the process it started, so the old `pnpm start` / `bash -c "…"` start commands would have watched the wrapper and never restarted a leaking app. A restart above the limit counts toward `server-pm2` (> 3 restarts per hour → alert). Migrations are no longer run on app start; the deploy workflow runs `prisma migrate deploy` before `pm2 restart`. One-time switch per app (≈ 5 s downtime), from that app's own checkout:
 ```bash
@@ -451,6 +506,8 @@ AUTH_URL="https://birdwatching.moscow"
 - sitemap.xml base URL
 - ЮKassa return_url in payments
 
+**Copies of the secrets.** The server is not the only place `.env.production` (prod and staging) may exist: **at least two people on the team keep a current local copy** (e.g. in a password manager, never in the repo, chats or email). Without it, a lost server means re-issuing every key (ЮKassa, Postbox, S3, Auth, BetterStack) before the site can come back — and without the backup encryption key the off-site dumps cannot be decrypted. Whoever changes a value on the server updates both copies the same day.
+
 ---
 
 ## Production launch checklist
@@ -468,9 +525,9 @@ The server-side steps for production, collected from the sections above. Do them
    #   …/prod/birdwatching_moscow/node_modules/next/dist/bin/next, exec cwd …/prod/…, 629145600
    ss -ltn | grep 3001
    ```
-2. **`.env.production` in the prod folder:** `APP_URL`/`AUTH_URL` (above), `APP_ENV=production`, the `bm-production` `LOGTAIL_TOKEN` + `LOGTAIL_INGESTING_HOST`, `ALERT_EMAIL` (shared inbox), and a `CRON_SECRET` different from staging («Walk reminder cron → Production setup»). Then `pm2 restart birdwatching-prod --update-env`.
-3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest, expired token cleanup (port `3001`, `-prod` header file and logs), DB backup (§3 Heartbeats). Test the token cleanup once by hand first (`curl … http://127.0.0.1:3001/api/cron/cleanup-expired-tokens` with `.cron-walk-reminders-prod` → `200` and counts).
-4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod`; create `payment-reconcile-prod`, `open-issues-digest-prod` and `token-cleanup-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
+2. **`.env.production` in the prod folder:** `APP_URL`/`AUTH_URL` (above), `APP_ENV=production`, the `bm-production` `LOGTAIL_TOKEN` + `LOGTAIL_INGESTING_HOST`, `ALERT_EMAIL` (shared inbox), and a `CRON_SECRET` different from staging («Walk reminder cron → Production setup»). Then `pm2 restart birdwatching-prod --update-env`. Save the finished file locally with at least two team members («Copies of the secrets»).
+3. **Crontab lines for prod:** walk reminders («Production setup»), payment reconciliation, open issues digest, expired token cleanup (port `3001`, `-prod` header file and logs), DB backup every 3 h (`30 */3 * * *`, §3 Heartbeats; run it once by hand first → `backup ok: … uploaded: selectel, yandex`). Test the token cleanup once by hand first (`curl … http://127.0.0.1:3001/api/cron/cleanup-expired-tokens` with `.cron-walk-reminders-prod` → `200` and counts).
+4. **BetterStack:** resume the `prod-*` monitors, `walk-reminders-prod` and `db-backup-prod` (change it to period 3 h / grace 1 h first); create `payment-reconcile-prod`, `open-issues-digest-prod` and `token-cleanup-prod`; set up the log alerts (§4) on the `bm-production` source. `server-disk`, `server-pm2` and `server-resources` already cover the whole server — nothing to add for prod.
 
 ## Local development
 
