@@ -58,6 +58,7 @@ function toPaymentResult(data: YooKassaPaymentResponse): PaymentResult {
     id: data.id,
     status: data.status,
     amountKopecks: data.amount ? rublesStringToKopecks(data.amount.value) : undefined,
+    orderId: data.metadata?.orderId,
     confirmationUrl: data.confirmation?.confirmation_url,
     confirmationToken: data.confirmation?.confirmation_token,
   }

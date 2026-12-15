@@ -8,6 +8,7 @@ export interface YooKassaPaymentResponse {
   id: string
   status: YooKassaPaymentStatus
   amount?: { value: string; currency: string }
+  metadata?: Record<string, string>
   confirmation?: {
     confirmation_url?: string
     confirmation_token?: string
@@ -41,6 +42,8 @@ export interface PaymentResult {
   status: YooKassaPaymentStatus
   /** Provider amount; undefined when ЮKassa sent none (or the stub). */
   amountKopecks?: number
+  /** `metadata.orderId` set at checkout; undefined when ЮKassa sent none (or the stub). */
+  orderId?: string
   confirmationToken?: string
   confirmationUrl?: string
 }
