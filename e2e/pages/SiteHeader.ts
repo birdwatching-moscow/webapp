@@ -13,11 +13,12 @@ export class SiteHeader {
 
   constructor(page: Page) {
     this.root = page.getByRole('banner')
-    // Both navs are plain <nav>: the desktop one is always in the DOM, the overlay one only while open
-    this.desktopNav = this.root.getByRole('navigation').first()
+    // Both navs are plain <nav>: the desktop one is always in the DOM (hidden by CSS on a phone), the
+    // overlay one only while open. Selected by DOM order: getByRole would skip the hidden desktop nav.
+    this.desktopNav = this.root.locator('nav').first()
     this.openMenuButton = this.root.getByRole('button', { name: 'Открыть меню' })
     this.closeMenuButton = this.root.getByRole('button', { name: 'Закрыть меню' })
-    this.overlayNav = this.root.getByRole('navigation').nth(1)
+    this.overlayNav = this.root.locator('nav').nth(1)
   }
 
   /** Internal hrefs of a nav, in order (the DOM, regardless of what CSS shows). */
