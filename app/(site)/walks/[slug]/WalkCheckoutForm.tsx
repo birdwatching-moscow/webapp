@@ -122,7 +122,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
 
           {hasTypes ? (
             ticketTypes.map((type) => (
-              <div key={type.id} className={styles.row}>
+              <div key={type.id} className={styles.row} data-testid="ticket-row">
                 <span className={styles.mobileLabel}>Тип билета</span>
                 <span className={styles.rowName}>{type.name}</span>
                 {type.soldOut ? (
@@ -141,7 +141,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
               </div>
             ))
           ) : (
-            <div className={styles.row}>
+            <div className={styles.row} data-testid="ticket-row">
               <span className={styles.mobileLabel}>Тип билета</span>
               <span className={styles.rowName}>Стандартный</span>
               {isSoldOut ? (
@@ -164,7 +164,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
             <div className={`${styles.row} ${styles.totalRow}`}>
               <span className={styles.mobileLabel}>Итого</span>
               <span className={styles.rowName}>Итого</span>
-              <span className={styles.rowPrice}>{formatKopecksShort(totalKopecks)}</span>
+              <span className={styles.rowPrice} data-testid="ticket-total">{formatKopecksShort(totalKopecks)}</span>
               <span className={styles.totalQty}>
                 {totalQty > 0 ? pluralRu(totalQty, ['билет', 'билета', 'билетов']) : '—'}
               </span>

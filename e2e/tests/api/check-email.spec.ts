@@ -4,13 +4,14 @@ import {
   ErrorResponseSchema,
   RateLimitErrorSchema,
 } from '../../schemas/api.schemas'
+import { E2E_USER } from '../../fixtures/seedData'
 
 const ENDPOINT = '/api/auth/check-email'
 
 test.describe('POST /api/auth/check-email', () => {
   test('returns { registered: true } for existing email', async ({ request }) => {
     const res = await request.post(ENDPOINT, {
-      data: { email: process.env.E2E_USER_EMAIL },
+      data: { email: E2E_USER.email },
     })
 
     expect(res.status()).toBe(200)

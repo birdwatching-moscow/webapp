@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect } from '../../fixtures'
 
 test.describe('Profile page', () => {
   test('authenticated user can access profile', async ({ profilePage }) => {

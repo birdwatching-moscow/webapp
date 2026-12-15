@@ -284,7 +284,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
           <dl className={styles.details}>
             <div className={styles.detailRow}>
               <dt className={styles.detailLabel}>Итого</dt>
-              <dd className={styles.totalValue}>{formatKopecksShort(totalKopecks)}</dd>
+              <dd className={styles.totalValue} data-testid="checkout-modal-total">{formatKopecksShort(totalKopecks)}</dd>
             </div>
           </dl>
         </div>

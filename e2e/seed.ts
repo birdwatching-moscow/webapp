@@ -1,0 +1,161 @@
+import type { PrismaClient } from '@/generated/prisma/client'
+import { assertLocalDatabase } from '@/perf/scripts/lib/guards'
+import { connectLocalDb, isMain, loadLocalEnv, runMain } from '@/perf/scripts/lib/cli'
+import {
+  E2E_EXPEDITION,
+  E2E_GUIDE_NAME,
+  E2E_ORDERS,
+  E2E_STARTS_AT,
+  E2E_USERS,
+  E2E_WALKS,
+} from './fixtures/seedData'
+
+// The fixed world the E2E suite runs against (pnpm e2e:seed). Local DB only. Reset-based: it first deletes
+// everything it owns, plus anything a test run created for its users or walks, so every run starts the same.
+// Fixed dates (no "now"), so two runs write exactly the same rows.
+
+const SEEDED_AT = new Date('2026-01-01T00:00:00.000Z')
+const STARTS_AT = new Date(E2E_STARTS_AT)
+const WALK_HOURS = 3
+const EXPEDITION_DAYS = 3
+const EXPEDITION_SPOTS = 20
+const MS_PER_HOUR = 3_600_000
+const MS_PER_DAY = 86_400_000
+const GUIDE_SORT_ORDER = 9999
+const TICKETS_PER_ORDER = 1
+/** An image the app already serves, so next/image needs no remote host. */
+const COVER = '/images/parks/gbs.jpg'
+
+export type SeedEnv = { databaseUrl?: string }
+
+type SeedOptions = { prisma: PrismaClient; env: SeedEnv }
+
+const userIds = E2E_USERS.map((u) => u.id)
+const userEmails = E2E_USERS.map((u) => u.email)
+const walkIds = E2E_WALKS.map((w) => w.id)
+const walkSlugs = E2E_WALKS.map((w) => w.slug)
+
+/** Children before parents; nothing that is not E2E data is touched. */
+async function reset(prisma: PrismaClient): Promise<void> {
+  await prisma.ticket.deleteMany({ where: { OR: [{ userId: { in: userIds } }, { walkId: { in: walkIds } }] } })
+  await prisma.orderItem.deleteMany({
+    where: { OR: [{ order: { userId: { in: userIds } } }, { walkId: { in: walkIds } }] },
+  })
+  await prisma.order.deleteMany({ where: { userId: { in: userIds } } })
+
+  await prisma.ticketType.deleteMany({ where: { walkId: { in: walkIds } } })
+  await prisma.walk.deleteMany({ where: { OR: [{ id: { in: walkIds } }, { slug: { in: walkSlugs } }] } })
+
+  const expedition = { slug: E2E_EXPEDITION.slug }
+  await prisma.request.deleteMany({ where: { expedition } })
+  await prisma.expeditionDay.deleteMany({ where: { expedition } })
+  await prisma.expeditionTicketType.deleteMany({ where: { expedition } })
+  await prisma.expedition.deleteMany({ where: expedition })
+
+  await prisma.teamMember.deleteMany({ where: { name: E2E_GUIDE_NAME } })
+  await prisma.user.deleteMany({ where: { OR: [{ id: { in: userIds } }, { email: { in: userEmails } }] } })
+}
+
+export async function seed({ prisma, env }: SeedOptions): Promise<void> {
+  assertLocalDatabase(env.databaseUrl)
+
+  await reset(prisma)
+
+  const guide = await prisma.teamMember.create({
+    data: { name: E2E_GUIDE_NAME, photoUrl: COVER, profileLinks: [], sortOrder: GUIDE_SORT_ORDER },
+  })
+
+  for (const user of E2E_USERS) {
+    await prisma.user.create({
+      data: { id: user.id, email: user.email, name: user.name, role: 'USER', sessionVersion: 0 },
+    })
+  }
+
+  for (const walk of E2E_WALKS) {
+    await prisma.walk.create({
+      data: {
+        id: walk.id,
+        slug: walk.slug,
+        title: walk.title,
+        description: 'Тестовая прогулка для E2E-тестов.',
+        startsAt: STARTS_AT,
+        endsAt: new Date(STARTS_AT.getTime() + WALK_HOURS * MS_PER_HOUR),
+        location: 'Главный ботанический сад',
+        priceKopecks: walk.priceKopecks,
+        capacity: walk.capacity,
+        guideId: guide.id,
+        status: 'ACTIVE',
+        coverPhotoUrl: COVER,
+        publishedAt: SEEDED_AT,
+        ticketTypes: {
+          create: walk.ticketTypes.map((type, sortOrder) => ({
+            id: type.id,
+            name: type.name,
+            priceKopecks: type.priceKopecks,
+            capacity: walk.capacity,
+            sortOrder,
+          })),
+        },
+      },
+    })
+  }
+
+  for (const order of E2E_ORDERS) {
+    const walk = E2E_WALKS.find((w) => w.id === order.walkId)!
+    await prisma.order.create({
+      data: {
+        id: order.id,
+        userId: order.userId,
+        status: 'PAID',
+        totalKopecks: walk.priceKopecks * TICKETS_PER_ORDER,
+        yooKassaPaymentId: `stub_e2e_seed_${order.id}`,
+        expiresAt: SEEDED_AT,
+        paidAt: SEEDED_AT,
+        orderItems: {
+          create: [{
+            walkId: walk.id,
+            quantity: TICKETS_PER_ORDER,
+            unitPriceKopecks: walk.priceKopecks,
+            ticketTypeName: walk.ticketTypes[0].name,
+          }],
+        },
+      },
+    })
+    await prisma.ticket.create({
+      data: { id: order.ticketId, orderId: order.id, userId: order.userId, walkId: walk.id },
+    })
+  }
+
+  await prisma.expedition.create({
+    data: {
+      slug: E2E_EXPEDITION.slug,
+      title: E2E_EXPEDITION.title,
+      description: 'Тестовая экспедиция для E2E-тестов.',
+      startsAt: STARTS_AT,
+      endsAt: new Date(STARTS_AT.getTime() + EXPEDITION_DAYS * MS_PER_DAY),
+      totalSpots: EXPEDITION_SPOTS,
+      spotsLeft: EXPEDITION_SPOTS,
+      status: 'ACTIVE',
+      coverPhotoUrl: COVER,
+      durationDays: EXPEDITION_DAYS,
+      includedItems: [],
+      excludedItems: [],
+      publishedAt: SEEDED_AT,
+      guides: { connect: [{ id: guide.id }] },
+      days: { create: [{ dayNumber: 1, title: 'День 1', description: 'Наблюдения.' }] },
+    },
+  })
+}
+
+async function main(): Promise<void> {
+  loadLocalEnv()
+  const prisma = await connectLocalDb()
+  try {
+    await seed({ prisma, env: { databaseUrl: process.env.DATABASE_URL } })
+    console.log(`✔ E2E data seeded: ${E2E_USERS.length} users, ${E2E_WALKS.length} walks, ${E2E_ORDERS.length} paid orders`)
+  } finally {
+    await prisma.$disconnect()
+  }
+}
+
+if (isMain(import.meta.url)) runMain(main)

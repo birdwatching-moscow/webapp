@@ -13,6 +13,7 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "perf:seed": "tsx perf/scripts/seed.ts",
+    "e2e:seed": "tsx e2e/seed.ts",
     "perf:smoke": "node perf/scripts/run-k6.mjs browse smoke",
     "perf:browse": "node perf/scripts/run-k6.mjs browse load",
     "perf:checkout": "node perf/scripts/run-k6.mjs checkout-rush",

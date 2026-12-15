@@ -1,0 +1,142 @@
+import { describe, it, expect } from 'vitest'
+import { seed } from '@/e2e/seed'
+import {
+  BUY_WALK,
+  BUYER_ORDER,
+  E2E_EXPEDITION,
+  E2E_USER,
+  E2E_USER2,
+  FOREIGN_ORDER,
+  HOLD_WALK,
+  SOLD_OUT_WALK,
+} from '@/e2e/fixtures/seedData'
+import { recordingPrisma, type RecordedCall } from '../perf/helpers/recordingPrisma'
+
+// e2e-coverage SC19: the E2E seed writes only to a local DB, resets its own data and creates the fixed world.
+
+const LOCAL_ENV = { databaseUrl: 'postgresql://postgres:postgres@localhost:5432/e2e' }
+
+const run = async (env = LOCAL_ENV) => {
+  const { prisma, calls } = recordingPrisma()
+  await seed({ prisma: prisma as never, env })
+  return calls
+}
+
+const creates = (calls: RecordedCall[], model: string) =>
+  calls.filter(c => c.model === model && c.method === 'create').map(c => c.args.data as Record<string, unknown>)
+
+describe('E2E seed: guard', () => {
+  it.each([
+    ['a remote DB', 'postgresql://u:p@db.example.com:5432/app'],
+    ['a private-network DB', 'postgresql://u:p@10.0.0.5:5432/app'],
+    ['no DATABASE_URL', undefined],
+    ['a DATABASE_URL that is not a URL', 'not a url'],
+  ])('refuses %s before any DB call', async (_name, databaseUrl) => {
+    const { prisma, calls } = recordingPrisma()
+
+    await expect(seed({ prisma: prisma as never, env: { databaseUrl } })).rejects.toThrow()
+    expect(calls).toEqual([])
+  })
+
+  it('runs against 127.0.0.1', async () => {
+    const calls = await run({ databaseUrl: 'postgresql://u:p@127.0.0.1:5432/e2e' })
+    expect(creates(calls, 'user')).toHaveLength(2)
+  })
+})
+
+describe('E2E seed: reset', () => {
+  it('deletes before it creates anything', async () => {
+    const calls = await run()
+    const firstCreate = calls.findIndex(c => c.method === 'create')
+    const lastDelete = calls.map(c => c.method).lastIndexOf('deleteMany')
+
+    expect(lastDelete).toBeGreaterThan(-1)
+    expect(lastDelete).toBeLessThan(firstCreate)
+  })
+
+  it('deletes tickets, order items and orders before the walks and users they point to', async () => {
+    const calls = await run()
+    const deleted = calls.filter(c => c.method === 'deleteMany').map(c => c.model)
+    const at = (model: string) => deleted.indexOf(model)
+
+    for (const model of ['ticket', 'orderItem', 'order', 'ticketType', 'walk', 'user']) {
+      expect(deleted, model).toContain(model)
+    }
+    expect(at('ticket')).toBeLessThan(at('order'))
+    expect(at('orderItem')).toBeLessThan(at('order'))
+    expect(at('orderItem')).toBeLessThan(at('walk'))
+    expect(at('ticketType')).toBeLessThan(at('walk'))
+    expect(at('order')).toBeLessThan(at('user'))
+  })
+
+  it('removes the E2E users also by email (an earlier run may have left them under another id)', async () => {
+    const calls = await run()
+    const userDelete = calls.find(c => c.model === 'user' && c.method === 'deleteMany')
+
+    expect(JSON.stringify(userDelete?.args)).toContain(E2E_USER.email)
+    expect(JSON.stringify(userDelete?.args)).toContain(E2E_USER2.email)
+  })
+
+  it('gives the same calls on a second run', async () => {
+    expect(await run()).toEqual(await run())
+  })
+})
+
+describe('E2E seed: data', () => {
+  it('creates both users as plain USERs with sessionVersion 0', async () => {
+    const users = creates(await run(), 'user')
+
+    expect(users).toEqual([
+      expect.objectContaining({ id: E2E_USER.id, email: E2E_USER.email, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: E2E_USER2.id, email: E2E_USER2.email, role: 'USER', sessionVersion: 0 }),
+    ])
+  })
+
+  it('creates the three ACTIVE walks with their fixed ids, slugs, capacities and ticket types', async () => {
+    const walks = creates(await run(), 'walk')
+
+    for (const walk of [BUY_WALK, SOLD_OUT_WALK, HOLD_WALK]) {
+      const created = walks.find(w => w.id === walk.id)
+      expect(created, walk.slug).toMatchObject({
+        slug: walk.slug,
+        title: walk.title,
+        capacity: walk.capacity,
+        priceKopecks: walk.priceKopecks,
+        status: 'ACTIVE',
+      })
+      expect(JSON.stringify(created?.ticketTypes)).toContain(String(walk.ticketTypes[0].id))
+    }
+    expect(walks).toHaveLength(3)
+  })
+
+  it('creates the two paid orders, each with one ticket for its owner', async () => {
+    const calls = await run()
+    const orders = creates(calls, 'order')
+    const tickets = creates(calls, 'ticket')
+
+    for (const order of [BUYER_ORDER, FOREIGN_ORDER]) {
+      expect(orders.find(o => o.id === order.id), order.id).toMatchObject({ userId: order.userId, status: 'PAID' })
+      expect(tickets.find(t => t.id === order.ticketId), order.ticketId).toMatchObject({
+        orderId: order.id,
+        userId: order.userId,
+        walkId: order.walkId,
+      })
+    }
+    expect(tickets).toHaveLength(2)
+  })
+
+  it('fills the sold-out walk and leaves the hold walk empty', async () => {
+    const tickets = creates(await run(), 'ticket')
+
+    expect(tickets.filter(t => t.walkId === SOLD_OUT_WALK.id)).toHaveLength(SOLD_OUT_WALK.capacity)
+    expect(tickets.filter(t => t.walkId === HOLD_WALK.id)).toHaveLength(0)
+  })
+
+  it('creates one ACTIVE expedition', async () => {
+    const expeditions = creates(await run(), 'expedition')
+
+    expect(expeditions).toEqual([
+      expect.objectContaining({ slug: E2E_EXPEDITION.slug, title: E2E_EXPEDITION.title, status: 'ACTIVE' }),
+    ])
+  })
+})

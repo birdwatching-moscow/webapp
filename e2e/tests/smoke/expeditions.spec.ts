@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect } from '../../fixtures'
 
 test.describe('Expeditions page', () => {
   test('shows the page heading', async ({ expeditionsPage }) => {

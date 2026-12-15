@@ -13,5 +13,43 @@ export const RateLimitErrorSchema = z.object({
   retryAfterSeconds: z.number().optional(),
 })
 
+export const UnauthorizedResponseSchema = z.object({
+  error: z.literal('Unauthorized'),
+})
+
+export const NotFoundResponseSchema = z.object({
+  error: z.literal('Not found'),
+})
+
+/** lib/api/validate.ts: zod's flattened fieldErrors. */
+export const ValidationErrorResponseSchema = z.object({
+  error: z.literal('Validation failed'),
+  issues: z.record(z.string(), z.array(z.string())),
+})
+
+export const CheckoutSuccessResponseSchema = z.union([
+  z.object({ orderId: z.uuid(), confirmationUrl: z.url() }),
+  z.object({ orderId: z.uuid(), confirmationToken: z.string().min(1) }),
+])
+
+export const CheckoutErrorCodeResponseSchema = z.object({
+  code: z.enum(['CAPACITY_EXCEEDED', 'INVALID_TICKET_TYPE', 'PAYMENT_PROVIDER_UNAVAILABLE']),
+})
+
+export const OrderStatusResponseSchema = z.object({
+  status: z.enum(['PENDING', 'AWAITING_PAYMENT', 'PAID', 'FAILED', 'EXPIRED']),
+})
+
+/** The webhook's acknowledgement of a notification it accepted. */
+export const WebhookAckSchema = z.object({
+  ok: z.literal(true),
+})
+
 export type CheckEmailResponse = z.infer<typeof CheckEmailResponseSchema>
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>
+export type UnauthorizedResponse = z.infer<typeof UnauthorizedResponseSchema>
+export type NotFoundResponse = z.infer<typeof NotFoundResponseSchema>
+export type ValidationErrorResponse = z.infer<typeof ValidationErrorResponseSchema>
+export type CheckoutSuccessResponse = z.infer<typeof CheckoutSuccessResponseSchema>
+export type CheckoutErrorCodeResponse = z.infer<typeof CheckoutErrorCodeResponseSchema>
+export type OrderStatusResponse = z.infer<typeof OrderStatusResponseSchema>
