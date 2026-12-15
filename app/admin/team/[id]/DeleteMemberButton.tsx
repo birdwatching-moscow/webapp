@@ -22,10 +22,15 @@ export function DeleteMemberButton({ memberId, memberName }: Props) {
     setError(null)
     startDeleting(async () => {
       try {
-        await deleteTeamMember(memberId)
+        const result = await deleteTeamMember(memberId)
+        if (!result.ok) {
+          setError(result.error)
+          setOpen(false)
+          return
+        }
         router.push('/admin/team')
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Ошибка при удалении')
+      } catch {
+        setError('Ошибка при удалении')
         setOpen(false)
       }
     })
