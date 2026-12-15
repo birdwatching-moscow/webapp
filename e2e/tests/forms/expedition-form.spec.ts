@@ -22,7 +22,8 @@ test('the waiting list takes a request that the admin then sees', async ({ page,
   expect(res.status()).toBe(201)
   expect(RequestCreatedSchema.safeParse(await res.json()).success, 'Response does not match schema').toBe(true)
 
-  await expect(section.getByText(WAITLIST_SUCCESS)).toBeVisible()
+  // The success message replaces the whole form, heading included, so it is looked up on the page
+  await expect(page.getByText(WAITLIST_SUCCESS)).toBeVisible()
 
   await adminView.goto(`/admin/requests?q=${encodeURIComponent(email)}`)
   await expect(adminView.getByText(email, { exact: true }).first()).toBeVisible()
