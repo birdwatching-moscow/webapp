@@ -27,39 +27,108 @@ describe('ci.yml: lint, typecheck, tests and build on every PR', () => {
   })
 })
 
-describe('playwright.yml: E2E tests staging after the deploy, not during it', () => {
+describe('playwright.yml: post-deploy smoke of staging (e2e-coverage SC15)', () => {
   // Pushes used to start E2E together with Deploy, so E2E usually tested the previous version.
+  // On PRs it tested the deployed staging, not the PR: the PR suite is now the E2E job in ci.yml.
 
-  it('runs when Deploy completes for staging, no longer on the push itself', () => {
+  it('runs when Deploy completes for staging, and by hand; not on pushes or PRs', () => {
     const text = workflow('playwright.yml')
     expect(text).toMatch(/workflow_run:\n\s+workflows: \[Deploy\]\n\s+types: \[completed\]\n\s+branches: \[staging\]/)
+    expect(text).toMatch(/\n {2}workflow_dispatch:/)
     expect(text).not.toMatch(/\n {2}push:/)
-  })
-
-  it('still runs on PRs into staging', () => {
-    expect(workflow('playwright.yml')).toMatch(/pull_request:\n\s+branches: \[staging\]/)
+    expect(text).not.toMatch(/\n {2}pull_request:/)
   })
 
   it('after a deploy, runs only when the deploy succeeded', () => {
-    expect(job(workflow('playwright.yml'), 'test'))
+    expect(job(workflow('playwright.yml'), 'smoke'))
       .toContain("github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'")
   })
 
-  it('on PRs, is still skipped for dependabot[bot] (no secrets, and it tests the deployed staging, not the PR)', () => {
-    expect(job(workflow('playwright.yml'), 'test'))
-      .toContain("github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'")
+  it('checks out the deployed commit (workflow_run defaults to the latest commit of main)', () => {
+    expect(job(workflow('playwright.yml'), 'smoke'))
+      .toMatch(/uses: actions\/checkout@v4\n\s+with:\n\s+ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/)
   })
 
-  it.each(['test', 'merge-reports'])(
-    '%s checks out the deployed commit (workflow_run defaults to the latest commit of main)',
-    (name) => {
-      expect(job(workflow('playwright.yml'), name))
-        .toMatch(/uses: actions\/checkout@v4\n\s+with:\n\s+ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/)
-    },
-  )
+  it('runs only the read-only smoke project, in one job', () => {
+    const text = workflow('playwright.yml')
+    expect(job(text, 'smoke')).toContain('pnpm exec playwright test --project=smoke')
+    expect(text).not.toContain('--shard')
+    expect(text).not.toContain('merge-reports')
+  })
 
-  it('merge-reports does not run when E2E was skipped (there are no reports to merge)', () => {
-    expect(job(workflow('playwright.yml'), 'merge-reports'))
-      .toMatch(/\n {4}if: always\(\) && needs\.test\.result != 'skipped'\n/)
+  it('needs only the staging URL and basic-auth secrets', () => {
+    const secrets = [...workflow('playwright.yml').matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1])
+    expect(new Set(secrets)).toEqual(new Set(['STAGING_URL', 'STAGING_USER', 'STAGING_PASS']))
+  })
+
+  it('never runs two smoke runs at once', () => {
+    expect(workflow('playwright.yml')).toMatch(/\nconcurrency:\n\s+group: e2e-staging\n\s+cancel-in-progress: false\n/)
+  })
+})
+
+describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
+  const e2e = () => job(workflow('ci.yml'), 'e2e')
+
+  it('is named as the required check', () => {
+    expect(e2e()).toMatch(/\n {4}name: E2E \(local app\)\n/)
+  })
+
+  it('can also be started by hand, and is not added to staging pushes', () => {
+    const text = workflow('ci.yml')
+    expect(text).toMatch(/\n {2}workflow_dispatch:/)
+    expect(text).toMatch(/push:\n\s+branches: \[main\]\n/)
+  })
+
+  it('has no path filters (a required check must report on every PR)', () => {
+    expect(workflow('ci.yml')).not.toMatch(/\n\s+paths(-ignore)?:/)
+  })
+
+  it('has its own Postgres service', () => {
+    expect(e2e()).toMatch(/services:\n\s+postgres:\n\s+image: postgres:16-alpine/)
+  })
+
+  it('uses no repository secrets (Dependabot PRs get none)', () => {
+    expect(e2e()).not.toContain('secrets.')
+  })
+
+  it.each([
+    ['DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/e2e'],
+    ['YOOKASSA_MODE', 'stub'],
+    ['YOOKASSA_VERIFY_IP', "'false'"],
+    ['APP_URL', 'http://localhost:3000'],
+    ['AUTH_URL', 'http://localhost:3000'],
+    ['NEXT_PUBLIC_APP_URL', 'http://localhost:3000'],
+    ['BASE_URL', 'http://localhost:3000'],
+  ])('sets %s for the local app', (name, value) => {
+    expect(e2e()).toContain(`${name}: ${value}`)
+  })
+
+  it('sets a CI-only AUTH_SECRET', () => {
+    expect(e2e()).toMatch(/AUTH_SECRET: ci-only-[\w-]{24,}/)
+  })
+
+  it('migrates, seeds twice (proving the seed is idempotent), builds and runs the local projects, in that order', () => {
+    const text = e2e()
+    const steps = [
+      'pnpm exec prisma migrate deploy',
+      'pnpm e2e:seed',
+      'pnpm e2e:seed',
+      'pnpm build',
+      'pnpm exec playwright test --project=smoke --project=api --project=purchase',
+    ]
+    let from = 0
+    for (const step of steps) {
+      const at = text.indexOf(step, from)
+      expect(at, step).toBeGreaterThan(-1)
+      from = at + step.length
+    }
+  })
+
+  it('builds through the pnpm script, never next build directly (CSP nonces)', () => {
+    expect(e2e()).not.toContain('next build')
+  })
+
+  it('uploads the report when it fails', () => {
+    expect(e2e()).toMatch(/if: failure\(\)\n\s+uses: actions\/upload-artifact@v4/)
   })
 })

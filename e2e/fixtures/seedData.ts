@@ -1,0 +1,67 @@
+// Fixed ids, slugs and prices shared by e2e/seed.ts and the specs. No Prisma import: specs load this file.
+// Every id is a valid v4 UUID (checkout validates walkId with z.string().uuid()).
+
+const uuid = (n: number) => `e2e00000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+export const E2E_USER = { id: uuid(1), email: 'e2e-buyer@example.test', name: 'E2E Buyer' } as const
+export const E2E_USER2 = { id: uuid(2), email: 'e2e-other@example.test', name: 'E2E Other' } as const
+export const E2E_USERS = [E2E_USER, E2E_USER2] as const
+
+export const E2E_GUIDE_NAME = 'E2E Guide'
+
+/** Far in the future, so the walks never turn into past walks. */
+export const E2E_STARTS_AT = '2099-12-31T07:00:00.000Z'
+
+export const ADULT_TICKET = 'Взрослый'
+export const CHILD_TICKET = 'Детский'
+
+/** Room for every purchase the suite (and its retries) ever makes. */
+const LARGE_CAPACITY = 100_000
+
+export const BUY_WALK = {
+  id: uuid(101),
+  slug: 'e2e-buy-walk',
+  title: '[E2E] Buy walk',
+  capacity: LARGE_CAPACITY,
+  priceKopecks: 150_000,
+  ticketTypes: [
+    // priceKopecks null: inherits the walk price (1500 ₽)
+    { id: 900_001, name: ADULT_TICKET, priceKopecks: null },
+    { id: 900_002, name: CHILD_TICKET, priceKopecks: 50_000 },
+  ],
+} as const
+
+/** Capacity 1, filled by E2E_USER2's ticket. */
+export const SOLD_OUT_WALK = {
+  id: uuid(102),
+  slug: 'e2e-sold-out-walk',
+  title: '[E2E] Sold-out walk',
+  capacity: 1,
+  priceKopecks: 150_000,
+  ticketTypes: [{ id: 900_003, name: ADULT_TICKET, priceKopecks: null }],
+} as const
+
+/** Capacity 1, never paid for: the decline and capacity-error tests hold its one seat. */
+export const HOLD_WALK = {
+  id: uuid(103),
+  slug: 'e2e-hold-walk',
+  title: '[E2E] Hold walk',
+  capacity: 1,
+  priceKopecks: 150_000,
+  ticketTypes: [{ id: 900_004, name: ADULT_TICKET, priceKopecks: null }],
+} as const
+
+export const E2E_WALKS = [BUY_WALK, SOLD_OUT_WALK, HOLD_WALK] as const
+
+/** E2E_USER's own paid order on the buy walk: the ticket-page owner test and the profile card use it. */
+export const BUYER_ORDER = { id: uuid(201), userId: E2E_USER.id, walkId: BUY_WALK.id, ticketId: uuid(301) } as const
+
+/** E2E_USER2's paid order on the sold-out walk: the "someone else's order/ticket" tests use it. */
+export const FOREIGN_ORDER = { id: uuid(202), userId: E2E_USER2.id, walkId: SOLD_OUT_WALK.id, ticketId: uuid(302) } as const
+
+export const E2E_ORDERS = [BUYER_ORDER, FOREIGN_ORDER] as const
+
+/** No order or ticket ever has this id. */
+export const MISSING_ID = uuid(999)
+
+export const E2E_EXPEDITION = { slug: 'e2e-expedition', title: '[E2E] Expedition' } as const
