@@ -68,8 +68,12 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     await use(context)
   },
 
-  guestView: async ({ browser, baseURL, httpCredentials }, use) => {
-    const context = await browser.newContext({ baseURL, httpCredentials })
+  // A visitor: no session, but the project's cookie choice and (with isolateIp) the test's own IP
+  guestView: async ({ browser, baseURL, httpCredentials, extraHTTPHeaders, cookieConsent }, use) => {
+    const context = await browser.newContext({ baseURL, httpCredentials, extraHTTPHeaders })
+    if (cookieConsent === 'accepted') {
+      await context.addInitScript((key) => localStorage.setItem(key, 'accepted'), CookieBanner.STORAGE_KEY)
+    }
     await use(await context.newPage())
     await context.close()
   },

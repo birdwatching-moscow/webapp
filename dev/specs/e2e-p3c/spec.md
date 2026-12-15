@@ -139,3 +139,12 @@ None of this was run; items marked "verify" are the red phase's first job.
 3. `guestView` gets the cookie-consent init script and the `isolateIp` header; the P3 specs that use it are rerun.
 4. **Finding 1 (hero «Записаться» → missing `#payment`) is fixed in the app in this PR**, test first; Finding 2 (dead «Хотите записаться…» branch) stays a finding.
 5. Programme days dropped when the dates shrink: the app is left as is; SC5 asserts only the day count.
+
+## Implementation notes (2026-12-15)
+- **App fix (approved): a draft expedition could never be published.** `WalkSectionDateTime` (date-only mode) recomputes the duration on mount and calls `onDurationDays`; the expedition form's handler always called `markDirty()`, so every opened expedition was «unsaved» and Publish (`!isDirty`) stayed disabled. The handler now ignores an unchanged value. Unit test: `__tests__/admin/expedition-form-dirty.test.tsx` (committed red first); E2E: SC2.
+- **App fix (Decision 4): hero «Записаться»** now points to `#pricing` (where «Оставить заявку» is) or `#contact` (the waiting-list form) instead of the missing `#payment`. SC7 asserts the link's target exists on the page.
+- Finding 6 stands as written: `syncDaysToDates` keeps one day per calendar day (plus day 0) and drops the rest with their content.
+- The public price card shows a ticket type by its **description**, not its name; the public programme shows **one day at a time** (tabs).
+- Playwright's `dragTo` does not fire the day cards' HTML5 drag events: `AdminExpeditionForm.dragDay` dispatches them (the spec's fallback).
+- Admin form page objects wait for `networkidle` after `goto`: a field cleared before hydration was reset by React (one flaky run under full load).
+- `insertExpedition` gives 8 spots whether or not it has ticket types.
