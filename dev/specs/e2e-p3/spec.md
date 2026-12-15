@@ -159,3 +159,10 @@ None of this was run; items marked "verify" are the red phase's first job.
 - **Admin walk tabs** are «Активные», «Черновики», «Все» (no «Отменённые»): SC4 finds a cancelled walk on «Все» with `status=CANCELLED`.
 - **Team photo:** the photo URL field is `type="url"` inside a `<form>`, so the browser rejects a relative path; the test uses `https://placeholder.example.com/…` (allowed in `next.config.ts` for test data).
 - `P3_BUYER` is part of `E2E_USERS`, so the seed creates and deletes it with the other users.
+
+## Implementation notes (P3b, 2026-12-15)
+- **SC8 uses P3's own paid order** (`P3_SOLD_ORDER`) for the search checks, not the shared `BUYER_ORDER`: the isolation guard forbids admin-edit specs from importing it.
+- **Restores are per file, not in the `p3` fixture.** Locally the spec files run in parallel; a fixture that restored every P3 row before each test unblocked `users-block`'s user halfway through its test. Each file now restores only the rows it owns in `beforeEach` (`restoreUser`, `restoreIssueOrder`, `restoreP3SoldWalk`); the fixture only tags and cleans up.
+- **`refusals` has its own target user** (`P3_USER_REFUSAL`), so it never races `users-roles` for `P3_USER_ROLE`.
+- **Walks inserted by tests use the seeded «E2E Guide»**, so `P3_GUIDE` guides only the sold walk and the team spec's «на 1» count is stable under parallel runs.
+- `mintSessionCookie` (`e2e/support/sessionCookie.ts`) now builds every test session, including `auth.setup.ts`'s four saved states (`SUPERADMIN_STATE` is new).

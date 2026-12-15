@@ -2,10 +2,14 @@ import { test, expect } from '../../fixtures'
 import { AdminWalkForm } from '../../pages/AdminWalkForm'
 import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { P3_SOLD_WALK } from '../../fixtures/seedData'
-import { insertWalk, walkById } from '../../support/adminDb'
+import { insertWalk, restoreP3SoldWalk, walkById } from '../../support/adminDb'
 
 // e2e-p3 SC3: editing an ACTIVE walk changes the public page; required fields and sold tickets are
 // enforced; leaving with unsaved changes asks first.
+
+test.beforeEach(async ({ db }) => {
+  await restoreP3SoldWalk(db, P3_SOLD_WALK)
+})
 
 test('edits show on the public page under the same address', async ({ page, p3, db, guestView }) => {
   const oldTitle = p3.name('Edit')

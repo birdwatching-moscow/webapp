@@ -13,6 +13,7 @@ import {
   E2E_WALKS,
   P3_BUYER,
   P3_GUIDE,
+  P3_ISSUE_ORDER,
   P3_MARKER,
   P3_SOLD_ORDER,
   P3_SOLD_WALK,
@@ -59,6 +60,9 @@ async function reset(prisma: PrismaClient): Promise<void> {
   await prisma.adminLoginChallenge.deleteMany({ where: testEmails })
   await prisma.request.deleteMany({ where: testEmails })
   await prisma.passwordResetToken.deleteMany({ where: { userId: { in: userIds } } })
+  await prisma.roleChangeLog.deleteMany({
+    where: { OR: [{ targetUserId: { in: userIds } }, { changedByUserId: { in: userIds } }] },
+  })
 
   await prisma.ticket.deleteMany({ where: { OR: [{ userId: { in: userIds } }, { walkId: { in: walkIds } }, p3Walk] } })
   await prisma.orderItem.deleteMany({
@@ -104,6 +108,7 @@ export async function seed({ prisma, env }: SeedOptions): Promise<void> {
         name: user.name,
         role: user.role,
         sessionVersion: 0,
+        blockedAt: null,
         passwordHash: admin ? bcrypt.hashSync(user.password, TEST_BCRYPT_SALT) : null,
         passwordResetRequired: admin ? user.passwordResetRequired : false,
       },
@@ -246,6 +251,22 @@ async function seedP3(prisma: PrismaClient): Promise<void> {
   })
   await prisma.ticket.create({
     data: { id: P3_SOLD_ORDER.ticketId, orderId: P3_SOLD_ORDER.id, userId: P3_BUYER.id, walkId: P3_SOLD_WALK.id },
+  })
+  // Paid, but its ticket was never issued: the walk was full (the oversold case the admin resolves)
+  await prisma.order.create({
+    data: {
+      id: P3_ISSUE_ORDER.id,
+      userId: P3_ISSUE_ORDER.userId,
+      status: 'PAID',
+      totalKopecks: P3_SOLD_WALK.priceKopecks,
+      yooKassaPaymentId: `stub_e2e_seed_${P3_ISSUE_ORDER.id}`,
+      expiresAt: SEEDED_AT,
+      paidAt: SEEDED_AT,
+      paymentIssue: P3_ISSUE_ORDER.paymentIssue,
+      orderItems: {
+        create: [{ walkId: P3_SOLD_WALK.id, quantity: 1, unitPriceKopecks: P3_SOLD_WALK.priceKopecks, ticketTypeName: P3_SOLD_WALK.ticketTypes[0].name }],
+      },
+    },
   })
 }
 

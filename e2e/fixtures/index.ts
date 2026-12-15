@@ -15,8 +15,7 @@ import { connectTestDb, type TestDb } from '../support/db'
 import { ADMIN_STATE } from '../support/authStates'
 import { watchPage, type PageHealth } from '../support/pageHealth'
 import { CookieBanner } from '../pages/CookieBanner'
-import { cleanupTag, p3Name, p3Tag, restoreP3SoldWalk } from '../support/adminDb'
-import { P3_SOLD_WALK } from './seedData'
+import { cleanupTag, p3Name, p3Tag } from '../support/adminDb'
 
 let p3Counter = 0
 
@@ -40,8 +39,8 @@ type Fixtures = {
   /** A visitor's window (no session), next to the admin's own page. */
   guestView: Page
   /**
-   * admin-edit: this attempt's tag and a namer for the rows it creates. Before the test the P3
-   * seeded rows are put back as seeded; after it (also after a failure) its own rows are deleted.
+   * admin-edit: this attempt's tag and a namer for the rows it creates; after the test (also after a
+   * failure) its own rows are deleted. Seeded P3 rows are restored by the spec file that owns them.
    */
   p3: { tag: string; name(label: string): string }
 }
@@ -77,7 +76,6 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
   p3: async ({ db }, use, testInfo) => {
     const tag = p3Tag(testInfo, ++p3Counter)
-    await restoreP3SoldWalk(db, P3_SOLD_WALK)
     try {
       await use({ tag, name: (label: string) => p3Name(tag, label) })
     } finally {

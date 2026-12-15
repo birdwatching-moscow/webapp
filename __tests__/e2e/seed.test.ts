@@ -16,6 +16,12 @@ import {
   E2E_USER2,
   E2E_USERS,
   P3_BUYER,
+  E2E_SUPERADMIN,
+  P3_ISSUE_ORDER,
+  P3_STALE_SUPERADMIN,
+  P3_USER_BLOCK,
+  P3_USER_ROLE,
+  P3_USER_REFUSAL,
   P3_GUIDE,
   P3_MARKER,
   P3_SOLD_ORDER,
@@ -122,6 +128,15 @@ describe('E2E seed: reset', () => {
     expect(calls.indexOf(marked!)).toBeLessThan(firstCreate)
   })
 
+  it('deletes role-change log rows of the seeded users before the users', async () => {
+    const calls = await run()
+    const logs = calls.findIndex(c => c.model === 'roleChangeLog' && c.method === 'deleteMany')
+    const users = calls.findIndex(c => c.model === 'user' && c.method === 'deleteMany')
+
+    expect(logs).toBeGreaterThan(-1)
+    expect(logs).toBeLessThan(users)
+  })
+
   it("deletes the seeded users' password reset tokens before the users", async () => {
     const calls = await run()
     const tokens = calls.findIndex(c => c.model === 'passwordResetToken' && c.method === 'deleteMany')
@@ -147,13 +162,18 @@ describe('E2E seed: data', () => {
       expect.objectContaining({ id: E2E_ADMIN.id, email: E2E_ADMIN.email, role: 'ADMIN', sessionVersion: 0 }),
       expect.objectContaining({ id: E2E_ADMIN_RESET.id, email: E2E_ADMIN_RESET.email, role: 'ADMIN', sessionVersion: 0 }),
       expect.objectContaining({ id: P3_BUYER.id, email: P3_BUYER.email, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: E2E_SUPERADMIN.id, email: E2E_SUPERADMIN.email, role: 'SUPERADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P3_STALE_SUPERADMIN.id, role: 'SUPERADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P3_USER_BLOCK.id, role: 'USER', sessionVersion: 0, blockedAt: null }),
+      expect.objectContaining({ id: P3_USER_ROLE.id, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: P3_USER_REFUSAL.id, role: 'USER', sessionVersion: 0 }),
     ])
   })
 
   it('gives the admins a bcrypt hash of the test password, and only the reset admin passwordResetRequired', async () => {
     const users = creates(await run(), 'user')
 
-    for (const admin of [E2E_ADMIN, E2E_ADMIN_RESET]) {
+    for (const admin of [E2E_ADMIN, E2E_ADMIN_RESET, E2E_SUPERADMIN]) {
       const created = users.find(u => u.id === admin.id)!
       expect(bcrypt.compareSync(admin.password, created.passwordHash as string), admin.email).toBe(true)
       expect(created.passwordResetRequired, admin.email).toBe(admin.passwordResetRequired)
@@ -221,6 +241,14 @@ describe('E2E seed: data', () => {
     expect(creates(calls, 'user')).toContainEqual(expect.objectContaining({ id: P3_BUYER.id, email: P3_BUYER.email, role: 'USER' }))
     expect(creates(calls, 'order').find(o => o.id === P3_SOLD_ORDER.id)).toMatchObject({ userId: P3_BUYER.id, status: 'PAID' })
     expect(creates(calls, 'ticket').filter(t => t.walkId === P3_SOLD_WALK.id)).toHaveLength(1)
+  })
+
+  // e2e-p3b SC8: the order the resolve flow works on
+  it('creates the P3 order with an open payment issue', async () => {
+    const order = creates(await run(), 'order').find(o => o.id === P3_ISSUE_ORDER.id)
+
+    expect(order).toMatchObject({ userId: P3_ISSUE_ORDER.userId, status: 'PAID', paymentIssue: P3_ISSUE_ORDER.paymentIssue })
+    expect(order?.paymentIssueResolvedAt ?? null).toBeNull()
   })
 
   it('starts the P3 walk after every other seeded walk', async () => {
