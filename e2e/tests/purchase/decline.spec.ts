@@ -86,5 +86,5 @@ test('a walk that filled up meanwhile closes the modal and says so', async ({ pa
 
   await expect(checkoutModal.dialog).toBeHidden()
   await expect(walkPage.capacityError).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`/walks/${HOLD_WALK.slug}$`))
+  await expect(page).toHaveURL((url) => url.pathname === `/walks/${HOLD_WALK.slug}`)
 })

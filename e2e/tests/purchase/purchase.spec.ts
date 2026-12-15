@@ -29,15 +29,21 @@ test('buys tickets of two types and pays on the stub page', async ({
   await expect(checkoutModal.dialog).toContainText(`${ADULT_TICKET} — 2, ${CHILD_TICKET} — 1`)
   await expect(checkoutModal.total).toHaveText(TOTAL)
 
-  const checkoutResponse = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === '/api/checkout' && res.request().method() === 'POST',
-  )
+  // The browser leaves for the stub page right after the response, taking its body along:
+  // capture it on the way through instead of reading it afterwards.
+  let checkoutStatus = 0
+  let checkoutBody: unknown
+  await page.route('**/api/checkout', async (route) => {
+    const res = await route.fetch()
+    checkoutStatus = res.status()
+    checkoutBody = await res.json()
+    await route.fulfill({ response: res })
+  })
   await checkoutModal.payButton.click()
-  const res = await checkoutResponse
-  expect(res.status()).toBe(200)
-  const checkout = CheckoutSuccessResponseSchema.parse(await res.json())
 
   const payment = await stubPaymentPage.waitForRedirect()
+  expect(checkoutStatus).toBe(200)
+  const checkout = CheckoutSuccessResponseSchema.parse(checkoutBody)
   expect(payment.orderId).toBe(checkout.orderId)
   expect(payment.amount).toBe('3500.00')
 
