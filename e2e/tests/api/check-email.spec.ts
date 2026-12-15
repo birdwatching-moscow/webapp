@@ -7,6 +7,7 @@ import {
 import { E2E_USER } from '../../fixtures/seedData'
 
 const ENDPOINT = '/api/auth/check-email'
+const CHECK_EMAIL_LIMIT = 10
 
 test.describe('POST /api/auth/check-email', () => {
   test('returns { registered: true } for existing email', async ({ request }) => {
@@ -53,26 +54,18 @@ test.describe('POST /api/auth/check-email', () => {
     expect(result.success, 'Error response does not match schema').toBe(true)
   })
 
-  test('response shape is valid on 429 rate limit', async ({ request }) => {
-    // Fire enough requests to trigger rate limiting
-    let rateLimitRes: Awaited<ReturnType<typeof request.post>> | null = null
-    for (let i = 0; i < 20; i++) {
-      const res = await request.post(ENDPOINT, {
-        data: { email: `probe${i}@example.com` },
-      })
-      if (res.status() === 429) {
-        rateLimitRes = res
-        break
-      }
+  // e2e-p1 SC24: the test has its own IP (isolateIp), so the budget is exactly the limit
+  test('allows 10 checks a minute from one address, then answers 429', async ({ request }) => {
+    for (let i = 0; i < CHECK_EMAIL_LIMIT; i++) {
+      const res = await request.post(ENDPOINT, { data: { email: `probe${i}@example.test` } })
+      expect(res.status(), `request ${i + 1}`).toBe(200)
     }
 
-    if (!rateLimitRes) {
-      test.skip(true, 'Rate limit not triggered in this run')
-      return
-    }
+    const limited = await request.post(ENDPOINT, { data: { email: 'probe-limited@example.test' } })
 
-    const result = RateLimitErrorSchema.safeParse(await rateLimitRes.json())
+    expect(limited.status()).toBe(429)
+    const result = RateLimitErrorSchema.safeParse(await limited.json())
     expect(result.success, 'Rate limit response does not match schema').toBe(true)
-    expect(rateLimitRes.headers()['retry-after']).toBeDefined()
+    expect(Number(limited.headers()['retry-after'])).toBeGreaterThan(0)
   })
 })

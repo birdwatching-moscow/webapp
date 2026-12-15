@@ -3,9 +3,40 @@
 
 const uuid = (n: number) => `e2e00000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-export const E2E_USER = { id: uuid(1), email: 'e2e-buyer@example.test', name: 'E2E Buyer' } as const
-export const E2E_USER2 = { id: uuid(2), email: 'e2e-other@example.test', name: 'E2E Other' } as const
-export const E2E_USERS = [E2E_USER, E2E_USER2] as const
+/** Every email the suite creates or seeds ends with this; the seed's reset relies on it. */
+export const E2E_TEST_EMAIL_DOMAIN = '@example.test'
+
+export const E2E_USER = { id: uuid(1), email: 'e2e-buyer@example.test', name: 'E2E Buyer', role: 'USER' } as const
+export const E2E_USER2 = { id: uuid(2), email: 'e2e-other@example.test', name: 'E2E Other', role: 'USER' } as const
+/** Logged in through the real code flow by exactly one test (one code request per email per test). */
+export const E2E_LOGIN_USER = { id: uuid(3), email: 'e2e-login@example.test', name: 'E2E Login', role: 'USER' } as const
+
+/** Test-only admin password (latin, PASSWORD_MIN_LENGTH+); the seed stores only its bcrypt hash. */
+const E2E_ADMIN_PASSWORD = 'E2e-Admin-Password-0123456789'
+
+export const E2E_ADMIN = {
+  id: uuid(4),
+  email: 'e2e-admin@example.test',
+  name: 'E2E Admin',
+  role: 'ADMIN',
+  password: E2E_ADMIN_PASSWORD,
+  passwordResetRequired: false,
+} as const
+
+/** An admin whose password must be reset: logging in with the right password still fails. */
+export const E2E_ADMIN_RESET = {
+  id: uuid(5),
+  email: 'e2e-admin-reset@example.test',
+  name: 'E2E Admin Reset',
+  role: 'ADMIN',
+  password: E2E_ADMIN_PASSWORD,
+  passwordResetRequired: true,
+} as const
+
+export const E2E_USERS = [E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET] as const
+
+/** The code the login tests plant in place of the emailed one. */
+export const E2E_LOGIN_CODE = '1234'
 
 export const E2E_GUIDE_NAME = 'E2E Guide'
 
@@ -64,4 +95,4 @@ export const E2E_ORDERS = [BUYER_ORDER, FOREIGN_ORDER] as const
 /** No order or ticket ever has this id. */
 export const MISSING_ID = uuid(999)
 
-export const E2E_EXPEDITION = { slug: 'e2e-expedition', title: '[E2E] Expedition' } as const
+export const E2E_EXPEDITION = { id: uuid(401), slug: 'e2e-expedition', title: '[E2E] Expedition' } as const
