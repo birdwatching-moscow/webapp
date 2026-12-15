@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   BUYER_ORDER,
   E2E_ADMIN,
+  E2E_BIRDID,
   E2E_ADMIN_RESET,
   E2E_EXPEDITION,
   E2E_LOGIN_CODE,
@@ -47,5 +48,11 @@ describe('E2E seed data', () => {
   it('plants a code of the shape the app generates', () => {
     expect(E2E_LOGIN_CODE).toHaveLength(LOGIN_CODE_LENGTH)
     for (const char of E2E_LOGIN_CODE) expect(LOGIN_CODE_ALPHABET).toContain(char)
+  })
+
+  // e2e-p2 SC13: the app reads the BirdID page from its fixed singleton id (lib/birdid.ts)
+  it('seeds BirdID under the singleton id the app reads', () => {
+    expect(E2E_BIRDID.id).toBe('singleton')
+    expect(E2E_BIRDID.title.trim()).not.toBe('')
   })
 })

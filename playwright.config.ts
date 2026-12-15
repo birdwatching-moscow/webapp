@@ -16,7 +16,7 @@ const PURCHASE_TEST_TIMEOUT_MS = 60_000
 /** postCheckout may wait out the 60 s checkout rate-limit window once. */
 const API_TEST_TIMEOUT_MS = 90_000
 
-export default defineConfig<{ isolateIp: boolean }>({
+export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'unset' }>({
   testDir: './e2e/tests',
   fullyParallel: true,
   forbidOnly: CI,
@@ -93,6 +93,21 @@ export default defineConfig<{ isolateIp: boolean }>({
       name: 'forms',
       testMatch: /tests\/forms\/.+\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
+    {
+      // Pages that need seeded data (detail pages, BirdID); local only. Cookie banner pre-accepted.
+      name: 'pages',
+      testMatch: /tests\/pages\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], cookieConsent: 'accepted' },
+      dependencies: ['setup'],
+    },
+    {
+      // A 360 px phone: the narrowest common Android width. The banner is pre-accepted (on a phone it
+      // covers the lower screen). Nothing here submits a form, so no isolateIp.
+      name: 'mobile',
+      testMatch: /tests\/mobile\/.+\.spec\.ts$/,
+      use: { ...devices['Galaxy S8'], cookieConsent: 'accepted' },
       dependencies: ['setup'],
     },
     {

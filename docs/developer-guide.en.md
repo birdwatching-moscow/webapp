@@ -233,18 +233,24 @@ Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring
 
 **Unit and integration — Vitest + Testing Library.** Files in `__tests__/`, folders mirror the source (`__tests__/lib/…`, `__tests__/api/…`). Run `pnpm test:run`. Some tests read config and docs on purpose (workflows, `ecosystem.config.cjs`, `dependabot.yml`, the backup docs) — when you change those files, a failing test is expected; update it deliberately, in the same PR.
 
-**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, helpers in `e2e/support/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/`. Specs: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md), [`dev/specs/e2e-p1/spec.md`](../dev/specs/e2e-p1/spec.md). Projects:
+**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, helpers in `e2e/support/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/`. Specs: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md), [`dev/specs/e2e-p1/spec.md`](../dev/specs/e2e-p1/spec.md), [`dev/specs/e2e-p2/spec.md`](../dev/specs/e2e-p2/spec.md). Projects:
 
 | Project | Folder | What | Runs against |
 |---|---|---|---|
-| `smoke` | `e2e/tests/smoke/` | read-only: key pages, the login page, the guest redirect from `/profile`, the stub payment page and webhook are wired; no login, no database | the local app, and staging after each deploy |
+| `smoke` | `e2e/tests/smoke/` | read-only: every static public page (200, its heading, no browser errors), header and footer links, the cookie banner, the login page, the guest redirect from `/profile`, the stub payment page and webhook; no login, no database | the local app, and staging after each deploy |
 | `api` | `e2e/tests/api/` | checkout, orders, check-email, login-code and request APIs, with their rate limits (no browser) | the local app only |
 | `purchase` | `e2e/tests/purchase/` | buying a ticket, declined payment, sold-out walk, ticket page, profile | the local app only |
 | `auth` | `e2e/tests/auth/` | login and registration screens, a full code login, the admin code + password login, redirects for guests, users and hostile `returnUrl`s | the local app only |
 | `admin` | `e2e/tests/admin/` | read-only pass over the main admin pages as an ADMIN | the local app only |
+| `pages` | `e2e/tests/pages/` | pages that need seeded data (walk, sold-out walk, expedition, BirdID), with no browser errors | the local app only |
+| `mobile` | `e2e/tests/mobile/` | a 360 px phone (Galaxy S8): the header menu, no horizontal scroll, the checkout form and the contact modal fit the screen; nothing is submitted | the local app only |
 | `forms` | `e2e/tests/forms/` | the private-request and certificate forms and the expedition waiting list: validation, a stored request that the admin then sees, server error, contact limit | the local app only |
 
 Every project except `smoke` needs the data from `e2e/seed.ts` (`pnpm e2e:seed`): three users (`e2e-buyer@`, `e2e-other@`, `e2e-login@example.test`), two admins (`e2e-admin@`, and `e2e-admin-reset@example.test`, whose password must be reset; the test password is in `seedData.ts`, the seed stores only its bcrypt hash), a walk to buy (2 ticket types), a sold-out walk, a walk with one seat for the decline tests, two paid orders and an expedition; fixed ids in `e2e/fixtures/seedData.ts`. The seed refuses any database that is not on `localhost`, and deletes its own data before writing it again. `e2e/tests/auth.setup.ts` signs in two users and the admin by writing a session cookie signed with `AUTH_SECRET`, so the app and Playwright need the same value.
+
+**No browser errors.** The page-health fixture (`health`, `e2e/support/pageHealth.ts`) answers requests to other origins locally and never sends them, but only for an exact allowlist: the Google Fonts stylesheet and the two podcast iframes. Anything else is blocked and reported. With third parties out of the way, every console error or uncaught exception counts; no message is filtered. A page that loads something new from another origin fails until it is added to the allowlist (and the CSP) on purpose. `e2e/support/publicPages.ts` lists which pages are covered, and a Vitest guard fails when a new page under `app/(site)` is in none of its lists.
+
+**Cookie banner.** The choice lives in `localStorage['cookie-consent']`. The `cookieConsent` option (`'accepted'` or `'unset'`, the default) pre-accepts it; only `pages` and `mobile` do, because on a phone the banner covers the lower screen.
 
 Two techniques keep the login tests honest without a backdoor in the app:
 - **Planted code.** Mail is not delivered in tests, so after the UI has asked for a code, `plantLoginCode` (`e2e/support/db.ts`) replaces the stored hash with the hash of a known code (`E2E_LOGIN_CODE`, the app's own `hashLoginCode`), and the test types it. Everything after that (CSRF token, sign-in, cookie, redirect) is production code. The helper talks to the local database only, through `pg` (Playwright cannot load the generated Prisma client).
@@ -269,7 +275,7 @@ pnpm exec playwright show-report                         # HTML report of the la
 `BASE_URL` points at a free port on purpose: outside CI Playwright reuses a server already answering on that port, and a `pnpm dev` on :3000 runs on your dev database. Against staging only the smoke project runs: `BASE_URL=https://<staging> STAGING_USER=… STAGING_PASS=… pnpm exec playwright test --project=smoke`.
 
 In CI:
-- **`E2E (local app)`** in `.github/workflows/ci.yml` runs on every PR into `staging` and `main` (also Dependabot's) and by hand: a Postgres service container, migrations, the seed (twice), `pnpm build`, then the `smoke`, `api`, `purchase`, `auth`, `admin` and `forms` projects; about 5 minutes. It uses no repository secrets (every value is a CI-only dummy). It is a **required status check** on `staging` and `main` (Settings → Rules / Branches → Require status checks). On failure the HTML report is uploaded as the run artifact `e2e-report`.
+- **`E2E (local app)`** in `.github/workflows/ci.yml` runs on every PR into `staging` and `main` (also Dependabot's) and by hand: a Postgres service container, migrations, the seed (twice), `pnpm build`, then the `smoke`, `api`, `purchase`, `auth`, `admin`, `forms`, `pages` and `mobile` projects; about 6 minutes. It uses no repository secrets (every value is a CI-only dummy). It is a **required status check** on `staging` and `main` (Settings → Rules / Branches → Require status checks). On failure the HTML report is uploaded as the run artifact `e2e-report`.
 - **`.github/workflows/playwright.yml`** runs the `smoke` project against staging after every successful staging deploy, and by hand. Secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`. It is a `workflow_run` workflow, so changes to it take effect only once they are on `main`.
 - Retries: 1 in CI. A red E2E is triaged by the author of the PR.
 

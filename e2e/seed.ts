@@ -3,6 +3,7 @@ import type { PrismaClient } from '@/generated/prisma/client'
 import { assertLocalDatabase } from '@/perf/scripts/lib/guards'
 import { connectLocalDb, isMain, loadLocalEnv, runMain } from '@/perf/scripts/lib/cli'
 import {
+  E2E_BIRDID,
   E2E_EXPEDITION,
   E2E_GUIDE_NAME,
   E2E_ORDERS,
@@ -65,6 +66,9 @@ async function reset(prisma: PrismaClient): Promise<void> {
   await prisma.expeditionDay.deleteMany({ where: { expedition } })
   await prisma.expeditionTicketType.deleteMany({ where: { expedition } })
   await prisma.expedition.deleteMany({ where: { OR: [expedition, { id: E2E_EXPEDITION.id }] } })
+
+  await prisma.birdIdTicketType.deleteMany({ where: { birdIdId: E2E_BIRDID.id } })
+  await prisma.birdId.deleteMany({ where: { id: E2E_BIRDID.id } })
 
   await prisma.teamMember.deleteMany({ where: { name: E2E_GUIDE_NAME } })
 
@@ -169,6 +173,14 @@ export async function seed({ prisma, env }: SeedOptions): Promise<void> {
       guides: { connect: [{ id: guide.id }] },
       days: { create: [{ dayNumber: 1, title: 'День 1', description: 'Наблюдения.' }] },
     },
+  })
+
+  await seedBirdId(prisma)
+}
+
+async function seedBirdId(prisma: PrismaClient): Promise<void> {
+  await prisma.birdId.create({
+    data: { id: E2E_BIRDID.id, title: E2E_BIRDID.title, registrationOpen: false, includedInPrice: [], notIncluded: [] },
   })
 }
 

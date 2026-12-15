@@ -7,6 +7,7 @@ import {
   BUY_WALK,
   BUYER_ORDER,
   E2E_ADMIN,
+  E2E_BIRDID,
   E2E_ADMIN_RESET,
   E2E_EXPEDITION,
   E2E_LOGIN_USER,
@@ -98,6 +99,14 @@ describe('E2E seed: reset', () => {
     },
   )
 
+  it('deletes the BirdID singleton before creating anything', async () => {
+    const calls = await run()
+    const at = calls.findIndex(c => c.model === 'birdId' && c.method === 'deleteMany')
+
+    expect(at).toBeGreaterThan(-1)
+    expect(at).toBeLessThan(calls.findIndex(c => c.method === 'create'))
+  })
+
   it("deletes the seeded users' password reset tokens before the users", async () => {
     const calls = await run()
     const tokens = calls.findIndex(c => c.model === 'passwordResetToken' && c.method === 'deleteMany')
@@ -176,6 +185,13 @@ describe('E2E seed: data', () => {
 
     expect(tickets.filter(t => t.walkId === SOLD_OUT_WALK.id)).toHaveLength(SOLD_OUT_WALK.capacity)
     expect(tickets.filter(t => t.walkId === HOLD_WALK.id)).toHaveLength(0)
+  })
+
+  // e2e-p2 SC13: /birdid has no heading without its singleton row
+  it('creates the BirdID singleton', async () => {
+    const birdIds = creates(await run(), 'birdId')
+
+    expect(birdIds).toEqual([expect.objectContaining({ id: E2E_BIRDID.id, title: E2E_BIRDID.title })])
   })
 
   it('creates one ACTIVE expedition', async () => {
