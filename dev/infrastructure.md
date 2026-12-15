@@ -108,9 +108,10 @@ YOOKASSA_VAT_CODE=           # required in live when receipts are enabled (54-FZ
 
 ⚠️ **Receipts are not settled yet.** The code sends 54-FZ receipts («Чеки от ЮKassa»: `payment_subject: service`, `payment_mode: full_payment`). «Чеки от ЮKassa» is only for companies and ИП, while the merchant currently pays the self-employed tax (НПД), and ЮKassa stopped its self-employed receipt service on 29.12.2025. Confirm with ЮKassa which receipt setup the shop will use before switching to `live`; `YOOKASSA_RECEIPT_ENABLED` / `YOOKASSA_VAT_CODE` follow from that decision.
 
-⚠️ **Webhook IP allowlist is incomplete** (`lib/payments/yookassa/allowlist.ts`): it lists single addresses instead of ЮKassa's ranges (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.154.128/25`, `2a02:5180::/32`, plus `77.75.156.11`, `77.75.156.35`). A notification from an address outside the list is rejected; the order is then settled by the reconciliation cron 10–20 min later. Fix before `live`.
-
-⚠️ **Webhook does not confirm the payment status.** ЮKassa does not sign notifications; its docs recommend the IP check **and** reading the payment's current status (`GET /v3/payments/{id}`) before acting on it. The webhook currently trusts the notification body after the IP check. Add the status check before `live`.
+**How the webhook checks a notification.** ЮKassa does not sign notifications, so the webhook (`app/api/payments/yookassa/webhook/route.ts`, spec `dev/specs/yookassa-webhook-verification/spec.md`) does what ЮKassa's docs recommend:
+1. **Sender IP** must be in ЮKassa's ranges (`lib/payments/yookassa/allowlist.ts`, IPv4 and IPv6, from <https://yookassa.ru/developers/using-api/webhooks>). Re-check that page before going live and when the «ЮKassa IP allowlist stale» alert fires. `YOOKASSA_VERIFY_IP=false` turns the check off (local dev only).
+2. **In `live` mode the payment is re-read from the API** (`GET /v3/payments/{id}`), and its status, amount and `metadata.orderId` are used — never the notification body. API `pending` → nothing is settled (the reconciliation cron does it later). Unknown payment (404) → `400` and warn `webhook for unknown payment`. API unreachable / 5xx / 429 / our credentials rejected → `500` (ЮKassa retries for 24 h) and the usual `webhook processing failed for payment <id>` alert. API «succeeded» without an amount → `200` and one error alert `webhook payment has no amount: payment <id>`. Event and API status differ → warn `webhook status differs from API`.
+3. **In `stub` mode** (local, staging) the body is trusted: the stub API always answers `pending`.
 
 Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
 

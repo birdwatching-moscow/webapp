@@ -164,14 +164,12 @@ Rate limits are in-memory per process (`lib/rateLimit.ts`, no Redis): sign-in st
 
 1. **Checkout** (`app/api/checkout/route.ts`, signed-in users only). In one transaction: lock the `Walk` row (`SELECT … FOR UPDATE`), count sold tickets plus seats held by unexpired unpaid orders, refuse with `409` if there is no room, create an `Order` in `PENDING` with `expiresAt = now + 15 min` (`PAYMENT_HOLD_MINUTES`).
 2. **Payment** is created in ЮKassa with `idempotenceKey = order.id`; the order becomes `AWAITING_PAYMENT`. The browser gets a `confirmationToken` for the widget. If ЮKassa fails, the hold is released (`FAILED`).
-3. **Result.** The webhook (`app/api/payments/yookassa/webhook/route.ts`, IP allowlist check) and the reconciliation cron both call one state machine: `lib/payments/applyPaymentResult.ts`. It is idempotent: it locks the order, does nothing if it is already `PAID`, checks the amount, sets `PAID`, creates one `Ticket` per seat, and sends the `order-paid` email after the commit.
+3. **Result.** The webhook (`app/api/payments/yookassa/webhook/route.ts`: the sender IP must be in ЮKassa's ranges, and in `live` mode the payment is re-read from the ЮKassa API instead of trusting the notification body) and the reconciliation cron both call one state machine: `lib/payments/applyPaymentResult.ts`. It is idempotent: it locks the order, does nothing if it is already `PAID`, checks the amount, sets `PAID`, creates one `Ticket` per seat, and sends the `order-paid` email after the commit.
 4. **Problems are flagged, not refused.** An amount mismatch or an oversold walk (payment arrived after the hold expired) sets `Order.paymentIssue`, logs an error (alert email) and shows the order under "Требуют проверки" on `/admin/orders`. An admin resolves it there with a comment.
 
 Order statuses: `PENDING` → `AWAITING_PAYMENT` → `PAID` / `FAILED` / `EXPIRED`. Expiry is computed on read (`expiresAt`), there is no expiry job.
 
 ЮKassa modes (`lib/env.ts`): `YOOKASSA_MODE=stub` (default; no outgoing requests) or `live` (requires `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`; startup fails without them). Receipts (54-FZ) are sent when `YOOKASSA_RECEIPT_ENABLED=true`. **Before going live, confirm the receipt setup with ЮKassa** — the right setup depends on the merchant's legal status (company / ИП / self-employed).
-
-Before going live, two webhook issues must be fixed (see `dev/infrastructure.md` «YooKassa»): the IP allowlist lists single addresses instead of ЮKassa's ranges, and the handler should confirm the payment status with `GET /v3/payments/{id}` (ЮKassa does not sign notifications).
 
 Tickets have no PDF: each ticket is a page `/tickets/<id>`, visible to its owner, built from the walk's "Информация в билете" fields.
 
