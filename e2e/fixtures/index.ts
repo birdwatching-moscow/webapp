@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/rules-of-hooks */
-import { test as base, expect } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
 import { LoginPage } from '../pages/LoginPage'
 import { ExpeditionsPage } from '../pages/ExpeditionsPage'
 import { ProfilePage } from '../pages/ProfilePage'
@@ -12,6 +12,7 @@ import { RegisterPage } from '../pages/RegisterPage'
 import { AdminPage } from '../pages/AdminPage'
 import { uniqueIp } from '../support/isolation'
 import { connectTestDb, type TestDb } from '../support/db'
+import { ADMIN_STATE } from '../support/authStates'
 
 let ipCounter = 0
 
@@ -26,6 +27,8 @@ type Fixtures = {
   ticketPage: TicketPage
   registerPage: RegisterPage
   adminPage: AdminPage
+  /** A second browser window signed in as the seeded admin, next to the test's own (guest) page. */
+  adminView: Page
 }
 
 type Options = {
@@ -98,6 +101,13 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
   adminPage: async ({ page }, use) => {
     await use(new AdminPage(page))
+  },
+
+  adminView: async ({ browser, baseURL, httpCredentials }, use) => {
+    // browser.newContext() would lose the project's baseURL and basic auth: pass them on
+    const context = await browser.newContext({ storageState: ADMIN_STATE, baseURL, httpCredentials })
+    await use(await context.newPage())
+    await context.close()
   },
 })
 
