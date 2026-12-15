@@ -21,6 +21,7 @@ import {
   P3_STALE_SUPERADMIN,
   P3_USER_BLOCK,
   P3_USER_ROLE,
+  P3_USER_REFUSAL,
   P3_GUIDE,
   P3_MARKER,
   P3_SOLD_ORDER,
@@ -165,6 +166,7 @@ describe('E2E seed: data', () => {
       expect.objectContaining({ id: P3_STALE_SUPERADMIN.id, role: 'SUPERADMIN', sessionVersion: 0 }),
       expect.objectContaining({ id: P3_USER_BLOCK.id, role: 'USER', sessionVersion: 0, blockedAt: null }),
       expect.objectContaining({ id: P3_USER_ROLE.id, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: P3_USER_REFUSAL.id, role: 'USER', sessionVersion: 0 }),
     ])
   })
 

@@ -1,7 +1,7 @@
 import { test, expect } from '../../fixtures'
-import { P3_STALE_SUPERADMIN, P3_USER_ROLE } from '../../fixtures/seedData'
+import { P3_STALE_SUPERADMIN, P3_USER_REFUSAL } from '../../fixtures/seedData'
 import { GUEST_STATE, USER_STATE } from '../../support/authStates'
-import { roleChanges, setUserRole, userState } from '../../support/adminDb'
+import { restoreUser, roleChanges, setUserRole, userState } from '../../support/adminDb'
 import { mintSessionCookie } from '../../support/sessionCookie'
 
 // e2e-p3 SC12: the server refuses what the UI would not offer. A refused server action ends in an
@@ -10,14 +10,19 @@ import { mintSessionCookie } from '../../support/sessionCookie'
 const FAQ_API = '/api/admin/faq'
 const UPLOAD_API = '/api/admin/upload?folder=walks'
 
+test.beforeEach(async ({ db }) => {
+  await restoreUser(db, P3_USER_REFUSAL)
+  await restoreUser(db, P3_STALE_SUPERADMIN)
+})
+
 test('a SUPERADMIN demoted mid-session cannot change a role from the page still open', async ({ browser, baseURL, db }) => {
   const context = await browser.newContext({ baseURL })
   await context.addCookies([
     await mintSessionCookie({ user: P3_STALE_SUPERADMIN, sessionVersion: 0, baseURL: baseURL!, secret: process.env.AUTH_SECRET! }),
   ])
   const page = await context.newPage()
-  await page.goto(`/admin/users?q=${encodeURIComponent('e2e-p3-role')}`)
-  const select = page.getByRole('row').filter({ hasText: P3_USER_ROLE.email }).locator('select[name="newRole"]')
+  await page.goto(`/admin/users?q=${encodeURIComponent('e2e-p3-refusal')}`)
+  const select = page.getByRole('row').filter({ hasText: P3_USER_REFUSAL.email }).locator('select[name="newRole"]')
   await expect(select).toBeVisible()
 
   await setUserRole(db, P3_STALE_SUPERADMIN.id, 'ADMIN')
@@ -27,8 +32,8 @@ test('a SUPERADMIN demoted mid-session cannot change a role from the page still 
   await page.getByRole('dialog', { name: 'Изменить роль?' }).getByRole('button', { name: 'Изменить', exact: true }).click()
   await action
 
-  expect((await userState(db, P3_USER_ROLE.id)).role).toBe('USER')
-  expect(await roleChanges(db, P3_USER_ROLE.id)).toEqual([])
+  expect((await userState(db, P3_USER_REFUSAL.id)).role).toBe('USER')
+  expect(await roleChanges(db, P3_USER_REFUSAL.id)).toEqual([])
   await context.close()
 })
 

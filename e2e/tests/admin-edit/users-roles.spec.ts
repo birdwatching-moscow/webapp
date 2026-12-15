@@ -2,11 +2,15 @@ import { test, expect } from '../../fixtures'
 import type { Page } from '@playwright/test'
 import { E2E_SUPERADMIN, P3_USER_ROLE } from '../../fixtures/seedData'
 import { SUPERADMIN_STATE } from '../../support/authStates'
-import { roleChanges, userState } from '../../support/adminDb'
+import { restoreUser, roleChanges, userState } from '../../support/adminDb'
 
 // e2e-p3 SC11: a SUPERADMIN changes a role, confirmed in a modal; each change is logged once.
 
 test.use({ storageState: SUPERADMIN_STATE })
+
+test.beforeEach(async ({ db }) => {
+  await restoreUser(db, P3_USER_ROLE)
+})
 
 const row = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email })
 

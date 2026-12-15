@@ -10,26 +10,28 @@ test('the status of a question request is changed and kept', async ({ page, p3, 
   await page.goto(`/admin/requests?q=${encodeURIComponent(email)}`)
 
   const trigger = page.getByRole('row').filter({ hasText: email }).locator('button[aria-haspopup="true"]')
-  await expect(trigger).toHaveText('Новая')
+  // The badge ends with a ▾ dropdown arrow
+  await expect(trigger).toHaveText(/^Новая/)
   await trigger.click()
 
+  // The options are menu items in a popover (role=menu)
   for (const label of ['Открыта', 'В работе', 'Закрыта']) {
-    await expect(page.getByRole('button', { name: label, exact: true }), label).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: label, exact: true }), label).toBeVisible()
   }
-  await expect(page.getByRole('button', { name: 'Лист ожидания', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'Лист ожидания', exact: true })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'В работе', exact: true }).click()
-  await expect(trigger).toHaveText('В работе')
+  await page.getByRole('menuitem', { name: 'В работе', exact: true }).click()
+  await expect(trigger).toHaveText(/^В работе/)
   await expect.poll(() => requestStatus(db, id)).toBe('IN_PROGRESS')
 
   await page.reload()
-  await expect(trigger).toHaveText('В работе')
+  await expect(trigger).toHaveText(/^В работе/)
 
   // Picking the status it already has sends nothing
   let posts = 0
   page.on('request', (req) => { if (req.method() === 'POST') posts++ })
   await trigger.click()
-  await page.getByRole('button', { name: 'В работе', exact: true }).last().click()
-  await expect(trigger).toHaveText('В работе')
+  await page.getByRole('menuitem', { name: 'В работе', exact: true }).click()
+  await expect(trigger).toHaveText(/^В работе/)
   expect(posts).toBe(0)
 })

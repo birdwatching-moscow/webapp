@@ -2,11 +2,15 @@ import { test, expect } from '../../fixtures'
 import type { Page } from '@playwright/test'
 import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { E2E_ADMIN, P3_USER_BLOCK } from '../../fixtures/seedData'
-import { userState } from '../../support/adminDb'
+import { restoreUser, userState } from '../../support/adminDb'
 import { mintSessionCookie } from '../../support/sessionCookie'
 
 // e2e-p3 SC10: an ADMIN blocks a user; the user's open session ends at once and stays ended after
 // unblocking (the session version moved on). What an ADMIN may not do is not offered.
+
+test.beforeEach(async ({ db }) => {
+  await restoreUser(db, P3_USER_BLOCK)
+})
 
 const row = (page: Page, email: string) => page.getByRole('row').filter({ hasText: email })
 
