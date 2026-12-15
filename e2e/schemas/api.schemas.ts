@@ -45,6 +45,32 @@ export const WebhookAckSchema = z.object({
   ok: z.literal(true),
 })
 
+/** POST /api/auth/request-login-code: same answer for known and unknown emails, apart from `registered`. */
+export const RequestLoginCodeResponseSchema = z.object({
+  ok: z.literal(true),
+  csrfToken: z.string().min(1),
+  registered: z.boolean(),
+})
+
+export const RegisterResponseSchema = z.object({
+  ok: z.literal(true),
+  csrfToken: z.string().min(1),
+})
+
+/** Per-email limit on code requests (3 a minute). */
+export const CodeRateLimitedSchema = z.object({
+  error: z.literal('code_rate_limited'),
+  retryAfterSeconds: z.number().positive(),
+})
+
+export const InvalidCsrfSchema = z.object({
+  error: z.literal('invalid_csrf'),
+})
+
+export const VerifyLoginCodeSessionSchema = z.object({
+  next: z.literal('session'),
+})
+
 export type CheckEmailResponse = z.infer<typeof CheckEmailResponseSchema>
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>
 export type UnauthorizedResponse = z.infer<typeof UnauthorizedResponseSchema>
@@ -53,3 +79,6 @@ export type ValidationErrorResponse = z.infer<typeof ValidationErrorResponseSche
 export type CheckoutSuccessResponse = z.infer<typeof CheckoutSuccessResponseSchema>
 export type CheckoutErrorCodeResponse = z.infer<typeof CheckoutErrorCodeResponseSchema>
 export type OrderStatusResponse = z.infer<typeof OrderStatusResponseSchema>
+export type RequestLoginCodeResponse = z.infer<typeof RequestLoginCodeResponseSchema>
+export type RegisterResponse = z.infer<typeof RegisterResponseSchema>
+export type CodeRateLimited = z.infer<typeof CodeRateLimitedSchema>

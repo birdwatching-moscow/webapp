@@ -1,11 +1,19 @@
+// @vitest-environment node
+// bcryptjs hashes with Node's crypto here, as in the seed script.
 import { describe, it, expect } from 'vitest'
+import bcrypt from 'bcryptjs'
 import { seed } from '@/e2e/seed'
 import {
   BUY_WALK,
   BUYER_ORDER,
+  E2E_ADMIN,
+  E2E_ADMIN_RESET,
   E2E_EXPEDITION,
+  E2E_LOGIN_USER,
+  E2E_TEST_EMAIL_DOMAIN,
   E2E_USER,
   E2E_USER2,
+  E2E_USERS,
   FOREIGN_ORDER,
   HOLD_WALK,
   SOLD_OUT_WALK,
@@ -40,7 +48,7 @@ describe('E2E seed: guard', () => {
 
   it('runs against 127.0.0.1', async () => {
     const calls = await run({ databaseUrl: 'postgresql://u:p@127.0.0.1:5432/e2e' })
-    expect(creates(calls, 'user')).toHaveLength(2)
+    expect(creates(calls, 'user')).toHaveLength(E2E_USERS.length)
   })
 })
 
@@ -73,8 +81,30 @@ describe('E2E seed: reset', () => {
     const calls = await run()
     const userDelete = calls.find(c => c.model === 'user' && c.method === 'deleteMany')
 
-    expect(JSON.stringify(userDelete?.args)).toContain(E2E_USER.email)
-    expect(JSON.stringify(userDelete?.args)).toContain(E2E_USER2.email)
+    for (const user of E2E_USERS) expect(JSON.stringify(userDelete?.args)).toContain(user.email)
+  })
+
+  // e2e-p1 SC25: login tests leave codes, admin challenges and requests for @example.test emails behind
+  it.each(['loginCode', 'adminLoginChallenge', 'request'])(
+    'deletes %s rows of test emails before creating anything',
+    async (model) => {
+      const calls = await run()
+      const at = calls.findIndex(c => c.model === model && c.method === 'deleteMany')
+      const firstCreate = calls.findIndex(c => c.method === 'create')
+
+      expect(at, model).toBeGreaterThan(-1)
+      expect(at).toBeLessThan(firstCreate)
+      expect(JSON.stringify(calls[at].args)).toContain(E2E_TEST_EMAIL_DOMAIN)
+    },
+  )
+
+  it("deletes the seeded users' password reset tokens before the users", async () => {
+    const calls = await run()
+    const tokens = calls.findIndex(c => c.model === 'passwordResetToken' && c.method === 'deleteMany')
+    const users = calls.findIndex(c => c.model === 'user' && c.method === 'deleteMany')
+
+    expect(tokens).toBeGreaterThan(-1)
+    expect(tokens).toBeLessThan(users)
   })
 
   it('gives the same calls on a second run', async () => {
@@ -83,13 +113,29 @@ describe('E2E seed: reset', () => {
 })
 
 describe('E2E seed: data', () => {
-  it('creates both users as plain USERs with sessionVersion 0', async () => {
+  it('creates the three USERs and two ADMINs with sessionVersion 0', async () => {
     const users = creates(await run(), 'user')
 
     expect(users).toEqual([
       expect.objectContaining({ id: E2E_USER.id, email: E2E_USER.email, role: 'USER', sessionVersion: 0 }),
       expect.objectContaining({ id: E2E_USER2.id, email: E2E_USER2.email, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: E2E_LOGIN_USER.id, email: E2E_LOGIN_USER.email, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: E2E_ADMIN.id, email: E2E_ADMIN.email, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: E2E_ADMIN_RESET.id, email: E2E_ADMIN_RESET.email, role: 'ADMIN', sessionVersion: 0 }),
     ])
+  })
+
+  it('gives the admins a bcrypt hash of the test password, and only the reset admin passwordResetRequired', async () => {
+    const users = creates(await run(), 'user')
+
+    for (const admin of [E2E_ADMIN, E2E_ADMIN_RESET]) {
+      const created = users.find(u => u.id === admin.id)!
+      expect(bcrypt.compareSync(admin.password, created.passwordHash as string), admin.email).toBe(true)
+      expect(created.passwordResetRequired, admin.email).toBe(admin.passwordResetRequired)
+    }
+    for (const user of [E2E_USER, E2E_USER2, E2E_LOGIN_USER]) {
+      expect(users.find(u => u.id === user.id)?.passwordHash ?? null, user.email).toBeNull()
+    }
   })
 
   it('creates the three ACTIVE walks with their fixed ids, slugs, capacities and ticket types', async () => {
@@ -136,7 +182,7 @@ describe('E2E seed: data', () => {
     const expeditions = creates(await run(), 'expedition')
 
     expect(expeditions).toEqual([
-      expect.objectContaining({ slug: E2E_EXPEDITION.slug, title: E2E_EXPEDITION.title, status: 'ACTIVE' }),
+      expect.objectContaining({ id: E2E_EXPEDITION.id, slug: E2E_EXPEDITION.slug, title: E2E_EXPEDITION.title, status: 'ACTIVE' }),
     ])
   })
 })

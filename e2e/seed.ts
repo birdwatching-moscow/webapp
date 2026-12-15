@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs'
 import type { PrismaClient } from '@/generated/prisma/client'
 import { assertLocalDatabase } from '@/perf/scripts/lib/guards'
 import { connectLocalDb, isMain, loadLocalEnv, runMain } from '@/perf/scripts/lib/cli'
@@ -6,6 +7,7 @@ import {
   E2E_GUIDE_NAME,
   E2E_ORDERS,
   E2E_STARTS_AT,
+  E2E_TEST_EMAIL_DOMAIN,
   E2E_USERS,
   E2E_WALKS,
 } from './fixtures/seedData'
@@ -23,6 +25,11 @@ const MS_PER_HOUR = 3_600_000
 const MS_PER_DAY = 86_400_000
 const GUIDE_SORT_ORDER = 9999
 const TICKETS_PER_ORDER = 1
+/**
+ * Fixed bcrypt salt (cost 4: test-only, fast): two runs write identical admin rows, and no hash is
+ * committed. Real admin passwords are hashed by the app with its own cost and a random salt.
+ */
+const TEST_BCRYPT_SALT = '$2b$04$e2eSeedFixedSaltForTst.'
 /** An image the app already serves, so next/image needs no remote host. */
 const COVER = '/images/parks/gbs.jpg'
 
@@ -30,6 +37,7 @@ export type SeedEnv = { databaseUrl?: string }
 
 type SeedOptions = { prisma: PrismaClient; env: SeedEnv }
 
+const testEmails = { email: { endsWith: E2E_TEST_EMAIL_DOMAIN } }
 const userIds = E2E_USERS.map((u) => u.id)
 const userEmails = E2E_USERS.map((u) => u.email)
 const walkIds = E2E_WALKS.map((w) => w.id)
@@ -37,6 +45,12 @@ const walkSlugs = E2E_WALKS.map((w) => w.slug)
 
 /** Children before parents; nothing that is not E2E data is touched. */
 async function reset(prisma: PrismaClient): Promise<void> {
+  // Left behind by the login and form tests (every email a test uses is under the test domain)
+  await prisma.loginCode.deleteMany({ where: testEmails })
+  await prisma.adminLoginChallenge.deleteMany({ where: testEmails })
+  await prisma.request.deleteMany({ where: testEmails })
+  await prisma.passwordResetToken.deleteMany({ where: { userId: { in: userIds } } })
+
   await prisma.ticket.deleteMany({ where: { OR: [{ userId: { in: userIds } }, { walkId: { in: walkIds } }] } })
   await prisma.orderItem.deleteMany({
     where: { OR: [{ order: { userId: { in: userIds } } }, { walkId: { in: walkIds } }] },
@@ -50,9 +64,10 @@ async function reset(prisma: PrismaClient): Promise<void> {
   await prisma.request.deleteMany({ where: { expedition } })
   await prisma.expeditionDay.deleteMany({ where: { expedition } })
   await prisma.expeditionTicketType.deleteMany({ where: { expedition } })
-  await prisma.expedition.deleteMany({ where: expedition })
+  await prisma.expedition.deleteMany({ where: { OR: [expedition, { id: E2E_EXPEDITION.id }] } })
 
   await prisma.teamMember.deleteMany({ where: { name: E2E_GUIDE_NAME } })
+
   await prisma.user.deleteMany({ where: { OR: [{ id: { in: userIds } }, { email: { in: userEmails } }] } })
 }
 
@@ -66,8 +81,17 @@ export async function seed({ prisma, env }: SeedOptions): Promise<void> {
   })
 
   for (const user of E2E_USERS) {
+    const admin = 'password' in user
     await prisma.user.create({
-      data: { id: user.id, email: user.email, name: user.name, role: 'USER', sessionVersion: 0 },
+      data: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        sessionVersion: 0,
+        passwordHash: admin ? bcrypt.hashSync(user.password, TEST_BCRYPT_SALT) : null,
+        passwordResetRequired: admin ? user.passwordResetRequired : false,
+      },
     })
   }
 
@@ -128,6 +152,7 @@ export async function seed({ prisma, env }: SeedOptions): Promise<void> {
 
   await prisma.expedition.create({
     data: {
+      id: E2E_EXPEDITION.id,
       slug: E2E_EXPEDITION.slug,
       title: E2E_EXPEDITION.title,
       description: 'Тестовая экспедиция для E2E-тестов.',

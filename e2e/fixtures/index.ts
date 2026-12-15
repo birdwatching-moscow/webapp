@@ -8,6 +8,12 @@ import { CheckoutModal } from '../pages/CheckoutModal'
 import { StubPaymentPage } from '../pages/StubPaymentPage'
 import { CheckoutReturnPage } from '../pages/CheckoutReturnPage'
 import { TicketPage } from '../pages/TicketPage'
+import { RegisterPage } from '../pages/RegisterPage'
+import { AdminPage } from '../pages/AdminPage'
+import { uniqueIp } from '../support/isolation'
+import { connectTestDb, type TestDb } from '../support/db'
+
+let ipCounter = 0
 
 type Fixtures = {
   loginPage: LoginPage
@@ -18,9 +24,42 @@ type Fixtures = {
   stubPaymentPage: StubPaymentPage
   checkoutReturnPage: CheckoutReturnPage
   ticketPage: TicketPage
+  registerPage: RegisterPage
+  adminPage: AdminPage
 }
 
-export const test = base.extend<Fixtures>({
+type Options = {
+  /** Give this test its own X-Real-IP, so per-IP rate limits never carry over between tests (local target only). */
+  isolateIp: boolean
+}
+
+type WorkerFixtures = {
+  /** Local test database (refuses anything but localhost). */
+  db: TestDb
+}
+
+export const test = base.extend<Fixtures & Options, WorkerFixtures>({
+  isolateIp: [false, { option: true }],
+
+  // The app reads X-Real-IP first (lib/clientIp.ts); in production nginx always overwrites it.
+  extraHTTPHeaders: async ({ extraHTTPHeaders, isolateIp }, use, testInfo) => {
+    if (!isolateIp) {
+      await use(extraHTTPHeaders)
+      return
+    }
+    const ip = uniqueIp(testInfo.workerIndex, ipCounter++)
+    await use({ ...extraHTTPHeaders, 'x-real-ip': ip })
+  },
+
+  db: [
+    async ({}, use) => {
+      const db = await connectTestDb()
+      await use(db)
+      await db.$disconnect()
+    },
+    { scope: 'worker' },
+  ],
+
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page))
   },
@@ -51,6 +90,14 @@ export const test = base.extend<Fixtures>({
 
   ticketPage: async ({ page }, use) => {
     await use(new TicketPage(page))
+  },
+
+  registerPage: async ({ page }, use) => {
+    await use(new RegisterPage(page))
+  },
+
+  adminPage: async ({ page }, use) => {
+    await use(new AdminPage(page))
   },
 })
 

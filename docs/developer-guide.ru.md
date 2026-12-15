@@ -233,15 +233,21 @@ Cron-маршруты требуют `Authorization: Bearer $CRON_SECRET` и в�
 
 **Unit и интеграционные — Vitest + Testing Library.** Файлы в `__tests__/`, папки повторяют исходники (`__tests__/lib/…`, `__tests__/api/…`). Запуск: `pnpm test:run`. Некоторые тесты специально читают конфиги и документы (workflow, `ecosystem.config.cjs`, `dependabot.yml`, документы по бэкапам) — при изменении этих файлов падающий тест ожидаем; обновляйте его осознанно, в том же PR.
 
-**E2E — Playwright**, в `e2e/`: page objects в `e2e/pages/`, фикстуры в `e2e/fixtures/`, помощники в `e2e/support/`, Zod-схемы ответов API в `e2e/schemas/`, тесты в `e2e/tests/`. Спека: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md). Проекты:
+**E2E — Playwright**, в `e2e/`: page objects в `e2e/pages/`, фикстуры в `e2e/fixtures/`, помощники в `e2e/support/`, Zod-схемы ответов API в `e2e/schemas/`, тесты в `e2e/tests/`. Спеки: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md), [`dev/specs/e2e-p1/spec.md`](../dev/specs/e2e-p1/spec.md). Проекты:
 
 | Проект | Папка | Что | Против чего |
 |---|---|---|---|
-| `smoke` | `e2e/tests/smoke/` | только чтение: основные страницы, тестовая страница оплаты и webhook настроены; без входа | локальное приложение, и staging после каждого деплоя |
-| `api` | `e2e/tests/api/` | API checkout, заказов и check-email (без браузера) | только локальное приложение |
+| `smoke` | `e2e/tests/smoke/` | только чтение: основные страницы, страница входа, перенаправление гостя с `/profile`, тестовая страница оплаты и webhook настроены; без входа и без базы | локальное приложение, и staging после каждого деплоя |
+| `api` | `e2e/tests/api/` | API checkout, заказов, check-email и кодов входа, с их лимитами (без браузера) | только локальное приложение |
 | `purchase` | `e2e/tests/purchase/` | покупка билета, отклонённая оплата, распроданная прогулка, страница билета, профиль | только локальное приложение |
+| `auth` | `e2e/tests/auth/` | экраны входа и регистрации, полный вход по коду, вход администратора по коду и паролю, перенаправления для гостей, пользователей и опасных `returnUrl` | только локальное приложение |
+| `admin` | `e2e/tests/admin/` | просмотр основных страниц админки под ADMIN, только чтение | только локальное приложение |
 
-Проектам `api` и `purchase` нужны данные из `e2e/seed.ts` (`pnpm e2e:seed`): два пользователя (`e2e-buyer@example.test`, `e2e-other@example.test`), прогулка для покупки (2 типа билетов), распроданная прогулка, прогулка с одним местом для тестов отказа, два оплаченных заказа и экспедиция; фиксированные id — в `e2e/fixtures/seedData.ts`. Сид отказывается работать с любой базой не на `localhost` и перед записью удаляет свои данные. `e2e/tests/auth.setup.ts` входит за обоих пользователей, записывая cookie сессии, подписанную `AUTH_SECRET`, поэтому у приложения и Playwright должно быть одно значение. Оплата идёт в `YOOKASSA_MODE=stub` с `YOOKASSA_VERIFY_IP=false`; Playwright задаёт оба, а также `APP_URL`, приложению, которое запускает.
+Всем проектам, кроме `smoke`, нужны данные из `e2e/seed.ts` (`pnpm e2e:seed`): три пользователя (`e2e-buyer@`, `e2e-other@`, `e2e-login@example.test`), два администратора (`e2e-admin@` и `e2e-admin-reset@example.test`, которому нужно сбросить пароль; тестовый пароль — в `seedData.ts`, сид хранит только его bcrypt-хеш), прогулка для покупки (2 типа билетов), распроданная прогулка, прогулка с одним местом для тестов отказа, два оплаченных заказа и экспедиция; фиксированные id — в `e2e/fixtures/seedData.ts`. Сид отказывается работать с любой базой не на `localhost` и перед записью удаляет свои данные. `e2e/tests/auth.setup.ts` входит за двух пользователей и администратора, записывая cookie сессии, подписанную `AUTH_SECRET`, поэтому у приложения и Playwright должно быть одно значение.
+
+Два приёма позволяют честно тестировать вход без лазейки в приложении:
+- **Подставленный код.** Письма в тестах не доставляются, поэтому после того как интерфейс запросил код, `plantLoginCode` (`e2e/support/db.ts`) заменяет сохранённый хеш на хеш известного кода (`E2E_LOGIN_CODE`, через `hashLoginCode` самого приложения), и тест вводит его. Всё дальше (CSRF-токен, вход, cookie, перенаправление) — код production. Помощник работает только с локальной базой, через `pg` (Playwright не может загрузить сгенерированный клиент Prisma).
+- **Свой IP у каждого теста.** Лимиты считаются по IP (`X-Real-IP`, который в production всегда перезаписывает nginx) и по email, в памяти приложения на весь запуск. В проектах `api` и `auth` каждый тест отправляет свой `X-Real-IP` (`isolateIp`, из `198.18.0.0/15`) и использует новые email (`uniqueEmail`) или email из сида, для которого код больше не запрашивает ни один тест. Правило: один запрос кода на email на тест. Оплата идёт в `YOOKASSA_MODE=stub` с `YOOKASSA_VERIFY_IP=false`; Playwright задаёт оба, а также `APP_URL`, приложению, которое запускает.
 
 Локальный запуск (используйте отдельную базу, чтобы тестовые данные не смешивались с данными разработки; в Git Bash Prisma CLI нужен `DATABASE_URL` в окружении):
 
@@ -262,7 +268,7 @@ pnpm exec playwright show-report                         # HTML-отчёт по�
 `BASE_URL` намеренно указывает на свободный порт: вне CI Playwright использует сервер, который уже отвечает на этом порту, а `pnpm dev` на :3000 работает с базой разработки. Против staging запускается только smoke: `BASE_URL=https://<staging> STAGING_USER=… STAGING_PASS=… pnpm exec playwright test --project=smoke`.
 
 В CI:
-- **`E2E (local app)`** в `.github/workflows/ci.yml` запускается на каждом PR в `staging` и `main` (в том числе от Dependabot) и вручную: контейнер Postgres, миграции, сид (дважды), `pnpm build`, затем проекты `smoke`, `api` и `purchase`; около 10 минут. Секреты репозитория не нужны (все значения — заглушки только для CI). Это **обязательная проверка** для `staging` и `main` (Settings → Rules / Branches → Require status checks). При падении HTML-отчёт загружается как артефакт запуска `e2e-report`.
+- **`E2E (local app)`** в `.github/workflows/ci.yml` запускается на каждом PR в `staging` и `main` (в том числе от Dependabot) и вручную: контейнер Postgres, миграции, сид (дважды), `pnpm build`, затем проекты `smoke`, `api`, `purchase`, `auth` и `admin`; около 5 минут. Секреты репозитория не нужны (все значения — заглушки только для CI). Это **обязательная проверка** для `staging` и `main` (Settings → Rules / Branches → Require status checks). При падении HTML-отчёт загружается как артефакт запуска `e2e-report`.
 - **`.github/workflows/playwright.yml`** запускает проект `smoke` против staging после каждого успешного деплоя staging и вручную. Секреты: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`. Это workflow с `workflow_run`, поэтому изменения в нём действуют только после попадания в `main`.
 - Повторы: 1 в CI. Красный E2E разбирает автор PR.
 
