@@ -85,6 +85,13 @@ async function reset(prisma: PrismaClient): Promise<void> {
   await prisma.birdIdTicketType.deleteMany({ where: { birdIdId: E2E_BIRDID.id } })
   await prisma.birdId.deleteMany({ where: { id: E2E_BIRDID.id } })
 
+  // e2e-p3c: expeditions made by admin-edit tests (and their children), before the team members that guide them
+  const p3Expedition = { expedition: { title: { startsWith: P3_MARKER } } }
+  await prisma.request.deleteMany({ where: p3Expedition })
+  await prisma.expeditionDay.deleteMany({ where: p3Expedition })
+  await prisma.expeditionTicketType.deleteMany({ where: p3Expedition })
+  await prisma.expedition.deleteMany({ where: { title: { startsWith: P3_MARKER } } })
+
   await prisma.teamMember.deleteMany({ where: { OR: [{ name: E2E_GUIDE_NAME }, { name: { startsWith: P3_MARKER } }] } })
 
   await prisma.user.deleteMany({ where: { OR: [{ id: { in: userIds } }, { email: { in: userEmails } }] } })

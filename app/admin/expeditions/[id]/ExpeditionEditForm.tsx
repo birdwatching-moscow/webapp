@@ -510,7 +510,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             onStartsAt={v => { setStartsAt(v); setDays(prev => syncDaysToDates(prev, v, endsAt)); markDirty() }}
             onEndsAt={v => { setEndsAt(v); setDays(prev => syncDaysToDates(prev, startsAt, v)); markDirty() }}
             durationDays={durationDays}
-            onDurationDays={v => { setDurationDays(v); markDirty() }}
+            // The date section recomputes the duration on mount: only a real change is unsaved work
+            onDurationDays={v => { if (v === durationDays) return; setDurationDays(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
             requireStartsAt

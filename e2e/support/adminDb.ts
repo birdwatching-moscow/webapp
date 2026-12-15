@@ -47,6 +47,12 @@ export function p3Name(tag: string, label: string): string {
 export async function cleanupTag(db: Queryable, tag: string): Promise<void> {
   if (!tag) throw new Error('cleanupTag needs a tag: an empty one would match every marked row')
   const like = [`%${tag}%`]
+  // e2e-p3c: expeditions and their children first
+  const tagged = 'SELECT id FROM "Expedition" WHERE title LIKE $1'
+  await db.query(`DELETE FROM "Request" WHERE "expeditionId" IN (${tagged})`, like)
+  await db.query(`DELETE FROM "ExpeditionDay" WHERE "expeditionId" IN (${tagged})`, like)
+  await db.query(`DELETE FROM "ExpeditionTicketType" WHERE "expeditionId" IN (${tagged})`, like)
+  await db.query('DELETE FROM "Expedition" WHERE title LIKE $1', like)
   await db.query('DELETE FROM "TicketType" WHERE "walkId" IN (SELECT id FROM "Walk" WHERE title LIKE $1)', like)
   await db.query('DELETE FROM "Walk" WHERE title LIKE $1', like)
   await db.query('DELETE FROM "Faq" WHERE question LIKE $1', like)
@@ -199,11 +205,14 @@ export async function issueState(db: Queryable, orderId: string): Promise<{
 }
 
 /** A contact request as the form would store it (status NEW). */
-export async function insertRequest(db: Queryable, { type, name, email }: { type: string; name: string; email: string }): Promise<string> {
+export async function insertRequest(
+  db: Queryable,
+  { type, name, email, expeditionId = null, status = 'NEW' }: { type: string; name: string; email: string; expeditionId?: string | null; status?: string },
+): Promise<string> {
   const id = randomUUID()
   await db.query(
-    'INSERT INTO "Request" (id, type, name, email, message) VALUES ($1, $2::"RequestType", $3, $4, $5)',
-    [id, type, name, email, 'Вопрос из E2E-теста.'],
+    'INSERT INTO "Request" (id, type, name, email, message, "expeditionId", status) VALUES ($1, $2::"RequestType", $3, $4, $5, $6, $7::"RequestStatus")',
+    [id, type, name, email, 'Вопрос из E2E-теста.', expeditionId, status],
   )
   return id
 }
@@ -211,4 +220,155 @@ export async function insertRequest(db: Queryable, { type, name, email }: { type
 export async function requestStatus(db: Queryable, id: string): Promise<string> {
   const { rows } = await db.query<{ status: string }>('SELECT status FROM "Request" WHERE id = $1', [id])
   return rows[0]?.status ?? 'missing'
+}
+
+// ─── e2e-p3c: expeditions ────────────────────────────────────────────────────────────────────
+
+const MS_PER_DAY = 86_400_000
+const EXPEDITION_START = '2099-12-20' // before the seeded [E2E] Expedition, which keeps its place in the admin list
+const EXPEDITION_END = '2099-12-22'
+const EXPEDITION_PRICE_KOPECKS = 9_000_000
+const EXPEDITION_SPOTS = 8
+const EXPEDITION_DIFFICULTY = 4
+const TEAM_SORT_ORDER = 9999
+
+/** The text a complete inserted expedition carries, for asserting the public page. */
+export const EXPEDITION_CONTENT = {
+  description: 'Описание E2E-экспедиции.',
+  aboutTitle: 'О поездке E2E',
+  aboutText: 'Текст о поездке E2E.',
+  galleryInfo: 'Вид птицы E2E',
+  checklistTitle: 'Что взять с собой E2E',
+  ticketDescription: 'Проживание и питание E2E',
+  included: 'Трансфер по маршруту E2E',
+  excluded: 'Авиаперелёт E2E',
+  dayTitle: (n: number) => `Наблюдения, день ${n} E2E`,
+} as const
+
+type OmittableField = 'excludedItems' | 'includedItems' | 'aboutTitle' | 'aboutText' | 'checklistItems' | 'galleryItems'
+
+type InsertExpedition = {
+  title: string
+  status: WalkStatus
+  /** true: everything publishing needs (3 days, a guide, a ticket type…); false: only what «Создать черновик» needs. */
+  complete: boolean
+  startsAt?: string
+  endsAt?: string
+  spots?: { total: number; left: number }
+  withTickets?: boolean
+  /** Publish-required fields to leave empty (complete only). */
+  omit?: OmittableField[]
+}
+
+/** Inserts an expedition guided by the seeded «E2E Guide» (never P3_GUIDE), with one day per calendar day. */
+export async function insertExpedition(
+  db: Queryable,
+  { title, status, complete, startsAt = EXPEDITION_START, endsAt = EXPEDITION_END, spots, withTickets = complete, omit = [] }: InsertExpedition,
+) {
+  const id = randomUUID()
+  const slug = `e2e-p3-${id.slice(0, 8)}`
+  const start = new Date(startsAt)
+  const end = new Date(endsAt)
+  const days = Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1
+  const keep = (field: OmittableField) => complete && !omit.includes(field)
+  const total = spots?.total ?? (complete ? EXPEDITION_SPOTS : 0)
+  const left = spots?.left ?? total
+
+  await db.query(
+    `INSERT INTO "Expedition" (id, slug, title, description, "startsAt", "endsAt", "totalSpots", "spotsLeft", status,
+       "coverPhotoUrl", "coverPhotoCredit", "galleryItems", "checklistItems", "durationDays", "aboutTitle", "aboutText",
+       difficulty, "includedItems", "excludedItems", "publishedAt", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::"EventStatus", $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, now())`,
+    [
+      id, slug, title,
+      complete ? EXPEDITION_CONTENT.description : '',
+      start, end, total, left, status,
+      complete ? COVER : '',
+      complete ? 'Фото: E2E' : null,
+      JSON.stringify(keep('galleryItems') ? [{ url: COVER, info: EXPEDITION_CONTENT.galleryInfo }] : []),
+      JSON.stringify(keep('checklistItems') ? [{ title: EXPEDITION_CONTENT.checklistTitle, text: 'Бинокль и тёплая куртка.' }] : []),
+      days,
+      keep('aboutTitle') ? EXPEDITION_CONTENT.aboutTitle : null,
+      keep('aboutText') ? EXPEDITION_CONTENT.aboutText : null,
+      complete ? EXPEDITION_DIFFICULTY : null,
+      keep('includedItems') ? [EXPEDITION_CONTENT.included] : [],
+      keep('excludedItems') ? [EXPEDITION_CONTENT.excluded] : [],
+      status === 'DRAFT' ? null : new Date(),
+    ],
+  )
+  await db.query(
+    'INSERT INTO "_ExpeditionToTeamMember" ("A", "B") VALUES ($1, (SELECT id FROM "TeamMember" WHERE name = $2 LIMIT 1))',
+    [id, E2E_GUIDE_NAME],
+  )
+  if (withTickets) {
+    await db.query(
+      'INSERT INTO "ExpeditionTicketType" ("expeditionId", name, "priceKopecks", capacity, "sortOrder", description) VALUES ($1, $2, $3, $4, 0, $5)',
+      [id, 'Стандартный', EXPEDITION_PRICE_KOPECKS, total, EXPEDITION_CONTENT.ticketDescription],
+    )
+  }
+  if (complete) {
+    for (let n = 1; n <= days; n++) {
+      await db.query(
+        'INSERT INTO "ExpeditionDay" (id, "expeditionId", "dayNumber", title, description, "photoUrl", "photoCredit") VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [randomUUID(), id, n, EXPEDITION_CONTENT.dayTitle(n), `Программа дня ${n}.`, COVER, 'Фото: E2E'],
+      )
+    }
+  }
+  return { id, slug }
+}
+
+export type ExpeditionRow = {
+  id: string
+  slug: string
+  title: string
+  description: string
+  status: WalkStatus
+  totalSpots: number
+  spotsLeft: number
+  durationDays: number | null
+  createdBy: string | null
+  publishedAt: Date | null
+  publishedBy: string | null
+}
+
+const EXPEDITION_COLUMNS =
+  'id, slug, title, description, status, "totalSpots", "spotsLeft", "durationDays", "createdBy", "publishedAt", "publishedBy"'
+
+export async function expeditionById(db: Queryable, id: string): Promise<ExpeditionRow | null> {
+  const { rows } = await db.query<ExpeditionRow>(`SELECT ${EXPEDITION_COLUMNS} FROM "Expedition" WHERE id = $1`, [id])
+  return rows[0] ?? null
+}
+
+export async function expeditionByTitle(db: Queryable, title: string): Promise<ExpeditionRow | null> {
+  const { rows } = await db.query<ExpeditionRow>(`SELECT ${EXPEDITION_COLUMNS} FROM "Expedition" WHERE title = $1`, [title])
+  return rows[0] ?? null
+}
+
+export async function expeditionChildren(db: Queryable, id: string): Promise<{
+  days: { dayNumber: number; title: string }[]
+  ticketTypes: { name: string; priceKopecks: number | null; description: string | null }[]
+  guides: string[]
+}> {
+  const days = await db.query<{ dayNumber: number; title: string }>(
+    'SELECT "dayNumber", title FROM "ExpeditionDay" WHERE "expeditionId" = $1 ORDER BY "dayNumber"', [id])
+  const ticketTypes = await db.query<{ name: string; priceKopecks: number | null; description: string | null }>(
+    'SELECT name, "priceKopecks", description FROM "ExpeditionTicketType" WHERE "expeditionId" = $1 ORDER BY "sortOrder", id', [id])
+  const guides = await db.query<{ name: string }>(
+    'SELECT t.name FROM "_ExpeditionToTeamMember" g JOIN "TeamMember" t ON t.id = g."B" WHERE g."A" = $1 ORDER BY t.name', [id])
+  return { days: days.rows, ticketTypes: ticketTypes.rows, guides: guides.rows.map((g) => g.name) }
+}
+
+/** A team member a test can tick as a guide; tagged by its name, so cleanupTag removes it. */
+export async function insertTeamMember(db: Queryable, name: string): Promise<number> {
+  const { rows } = await db.query<{ id: number }>(
+    'INSERT INTO "TeamMember" (name, "photoUrl", "profileLinks", "sortOrder") VALUES ($1, $2, $3, $4) RETURNING id',
+    [name, COVER, [], TEAM_SORT_ORDER],
+  )
+  return rows[0].id
+}
+
+export async function requestByEmail(db: Queryable, email: string): Promise<{ type: string; status: string; expeditionId: string | null } | null> {
+  const { rows } = await db.query<{ type: string; status: string; expeditionId: string | null }>(
+    'SELECT type, status, "expeditionId" FROM "Request" WHERE email = $1', [email])
+  return rows[0] ?? null
 }

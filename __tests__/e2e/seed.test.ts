@@ -118,6 +118,19 @@ describe('E2E seed: reset', () => {
     expect(at).toBeLessThan(calls.findIndex(c => c.method === 'create'))
   })
 
+  // e2e-p3c SC11: expeditions made by admin-edit tests, children first, before the team members
+  it.each(['request', 'expeditionDay', 'expeditionTicketType', 'expedition'])(
+    'deletes %s rows of P3-marked expeditions before the team members',
+    async (model) => {
+      const calls = await run()
+      const at = calls.findIndex(c => c.model === model && c.method === 'deleteMany' && JSON.stringify(c.args).includes(P3_MARKER))
+      const teamMembers = calls.findIndex(c => c.model === 'teamMember' && c.method === 'deleteMany')
+
+      expect(at, model).toBeGreaterThan(-1)
+      expect(at).toBeLessThan(teamMembers)
+    },
+  )
+
   it.each(['walk', 'faq', 'teamMember'])('deletes every %s carrying the P3 marker before creating anything', async (model) => {
     const calls = await run()
     const deletes = calls.filter(c => c.model === model && c.method === 'deleteMany')
