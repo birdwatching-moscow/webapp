@@ -21,6 +21,7 @@ export type TestDb = {
     }): Promise<LoginCodeRow[]>
   }
   user: { count(args: { where: { email: string } }): Promise<number> }
+  request: { count(args: { where: { email: string } }): Promise<number> }
   $disconnect(): Promise<void>
 }
 
@@ -52,6 +53,10 @@ export async function connectTestDb(): Promise<TestDb> {
       count: async ({ where }) =>
         Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM "User" WHERE email = $1', [where.email])).rows[0].n),
     },
+    request: {
+      count: async ({ where }) =>
+        Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM "Request" WHERE email = $1', [where.email])).rows[0].n),
+    },
     $disconnect: () => pool.end(),
   }
 }
@@ -78,6 +83,11 @@ export async function activeLoginCodes(db: TestDb, email: string): Promise<Login
     where: { email, usedAt: null, expiresAt: { gt: new Date() } },
     select: { codeHash: true },
   })
+}
+
+/** Contact-form requests stored for the email. */
+export async function requestCount(db: TestDb, email: string): Promise<number> {
+  return db.request.count({ where: { email } })
 }
 
 export async function userExists(db: TestDb, email: string): Promise<boolean> {

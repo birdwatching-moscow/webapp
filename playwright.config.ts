@@ -88,6 +88,14 @@ export default defineConfig<{ isolateIp: boolean }>({
       dependencies: ['setup'],
     },
     {
+      // Contact and waiting-list forms. Guest with its own IP per test (the contact limit is 3 per 10 minutes
+      // per IP); the `adminView` fixture opens a second, admin window to check the stored request.
+      name: 'forms',
+      testMatch: /tests\/forms\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
+    {
       // Read-only pass over the admin pages
       name: 'admin',
       testMatch: /tests\/admin\/.+\.spec\.ts$/,
