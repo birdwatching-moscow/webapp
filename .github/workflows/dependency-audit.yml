@@ -1,0 +1,58 @@
+name: Dependency audit
+
+# Daily check of what is deployed to production: scheduled runs use the default branch (main).
+# CI audits only pull requests, so a vulnerability published after a merge would go unnoticed.
+# Respects pnpm.overrides and pnpm.auditConfig.ignoreGhsas from package.json.
+on:
+  schedule:
+    - cron: '0 6 * * *' # 09:00 Moscow time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    name: pnpm audit (production)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v4
+
+      # pnpm audit reads the lockfile, so no install is needed
+      - name: Audit dependencies
+        id: audit
+        run: |
+          set -o pipefail
+          pnpm audit --prod --audit-level=high 2>&1 | tee audit.txt
+
+      # The failed run emails only one person; an issue reaches everyone watching the repo
+      - name: Open or update an issue
+        if: failure() && steps.audit.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Vulnerable production dependencies'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "\`pnpm audit --prod --audit-level=high\` on \`main\` failed: $RUN_URL"
+            echo
+            echo "Fix on a branch from \`staging\` (bump the package, or add a \`pnpm.overrides\` entry for a transitive dependency), then update \`main\`."
+            echo
+            echo '```'
+            tail -c 60000 audit.txt
+            echo '```'
+          } > body.md
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi
