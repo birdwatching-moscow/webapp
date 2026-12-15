@@ -53,15 +53,23 @@ const SHELL = findShell()
 const toSh = (p: string): string =>
   process.platform === 'win32' ? p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`) : p
 
+/**
+ * Shell lines that append one call record to $STUB_LOG. The record is built first and appended
+ * with a single write: pg_dump and age run at the same time in the script's pipeline, and
+ * line-by-line appends from both used to interleave (CI flake: args landed in the wrong call).
+ */
+const logCall = (name: string, extra = '') => `rec=$(printf 'CALL ${name}\\n'; for a; do printf 'ARG %s\\n' "$a"; done${extra}; printf 'END')
+printf '%s\\n' "$rec" >> "$STUB_LOG"`
+
 const STUBS: Record<string, string> = {
   pg_dump: `#!/bin/sh
-{ printf 'CALL pg_dump\\n'; for a; do printf 'ARG %s\\n' "$a"; done; printf 'END\\n'; } >> "$STUB_LOG"
+${logCall('pg_dump')}
 printf '%s' "$STUB_PG_OUTPUT"
 [ -n "\${STUB_PG_FAIL:-}" ] && exit 1
 exit 0
 `,
   age: `#!/bin/sh
-{ printf 'CALL age\\n'; for a; do printf 'ARG %s\\n' "$a"; done; printf 'END\\n'; } >> "$STUB_LOG"
+${logCall('age')}
 [ -n "\${STUB_AGE_FAIL:-}" ] && { cat > /dev/null; exit 1; }
 [ -n "\${STUB_AGE_EMPTY:-}" ] && { cat > /dev/null; exit 0; }
 if [ -n "\${STUB_AGE_PARTIAL:-}" ]; then printf 'AGESTUB\\npartial'; cat > /dev/null; exit 1; fi
@@ -69,8 +77,7 @@ printf 'AGESTUB\\n'
 cat
 `,
   rclone: `#!/bin/sh
-{ printf 'CALL rclone\\n'; for a; do printf 'ARG %s\\n' "$a"; done
-  env | grep '^RCLONE_CONFIG_' | sort | sed 's/^/ENV /'; printf 'END\\n'; } >> "$STUB_LOG"
+${logCall('rclone', "; env | grep '^RCLONE_CONFIG_' | sort | sed 's/^/ENV /'")}
 for a; do
   case "$a" in
     SELECTEL:*) [ "\${STUB_RCLONE_FAIL:-}" = SELECTEL ] && exit 1 ;;
@@ -80,7 +87,7 @@ done
 exit 0
 `,
   curl: `#!/bin/sh
-{ printf 'CALL curl\\n'; for a; do printf 'ARG %s\\n' "$a"; done; printf 'END\\n'; } >> "$STUB_LOG"
+${logCall('curl')}
 [ -n "\${STUB_CURL_FAIL:-}" ] && exit 22
 exit 0
 `,

@@ -1,0 +1,279 @@
+# Birdwatching Moscow — Developer Guide
+
+> Russian version: [developer-guide.ru.md](developer-guide.ru.md). The two files must stay identical in content — when you change one, change the other in the same PR.
+
+This is the entry point for developers. It explains how the project is built and where the detailed documents are. It does not repeat them: server setup, crontab lines, monitoring and backups are in [`dev/infrastructure.md`](../dev/infrastructure.md).
+
+---
+
+## 1. What the project is
+
+The website of Birdwatching Moscow (birdwatching.moscow): birdwatching walks in Moscow, expeditions, the BirdID course, private events, gift certificates, and an admin panel for the team.
+
+What a visitor can do:
+- browse walks and **buy tickets online** (ЮKassa payment widget);
+- browse expeditions, private events and the BirdID course and **send a request** (no online payment — the team answers by email);
+- sign in with a one-time email code and see their tickets in the profile.
+
+What the team can do in the admin panel (`/admin`):
+- create and publish walks, expeditions, BirdID, team members, FAQ;
+- work with requests, orders and payment issues;
+- manage users and roles (SUPERADMIN only) and the alert email recipients.
+
+---
+
+## 2. Tech stack
+
+| Area | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Database | PostgreSQL, Prisma 7 (`prisma-client` generator → `generated/prisma`, driver adapter `@prisma/adapter-pg`) |
+| Auth | Auth.js (NextAuth v5), Credentials providers, JWT sessions |
+| Payments | ЮKassa, embedded widget; `stub` mode for development |
+| Email | Yandex Cloud Postbox (SES-compatible API, `@aws-sdk/client-sesv2`) |
+| File storage | Yandex Object Storage (S3-compatible, `@aws-sdk/client-s3`) |
+| Validation | Zod |
+| Styles | Plain CSS / CSS Modules, mobile-first |
+| Tests | Vitest + Testing Library (unit/integration), Playwright (E2E), k6 (load) |
+| Logs and monitoring | BetterStack (logs, uptime, heartbeats), app's own alert emails |
+| Hosting | Selectel VPS, nginx, pm2 |
+| Package manager | pnpm |
+
+---
+
+## 3. Local setup
+
+Requirements: Node.js LTS, pnpm, Docker.
+
+```bash
+docker compose up -d          # PostgreSQL on localhost:5432
+pnpm install
+cp .env.example .env.local     # fill DATABASE_URL, AUTH_SECRET; the rest can stay empty
+set -a; source .env.local; set +a   # Prisma CLI: see the note below
+pnpm exec prisma generate
+pnpm exec prisma migrate dev
+pnpm exec prisma db seed       # test data: walks, expeditions, an admin user
+pnpm dev                       # http://localhost:3000
+```
+
+Local database: `localhost:5432`, database `birdwatching_moscow`, user `postgres`, password `devpassword` (see `docker-compose.yml`).
+
+Note: `prisma.config.ts` loads only `.env.production` (the file used on the servers). Locally there is no such file, so the Prisma CLI takes `DATABASE_URL` from the shell environment — hence the `source .env.local` line (Git Bash / macOS / Linux) in the same terminal. Next.js reads `.env.local` by itself. Do not run `pnpm build` with `NODE_ENV=development` set in the shell — the build fails.
+
+Without extra configuration:
+- **payments** run in `YOOKASSA_MODE=stub`: the checkout opens a fake payment page `/dev/yookassa/<paymentId>` where you choose "paid" or "declined". Set `YOOKASSA_VERIFY_IP=false` locally so the stub webhook is accepted;
+- **email** is not sent (`POSTBOX_KEY_ID` is empty): sends are skipped and logged.
+
+The seed creates an ADMIN user with a development password — see `prisma/seed.ts`.
+
+### Commands
+
+Always use the pnpm scripts: `pnpm dev` and `pnpm build` pass `--webpack`. Running `next dev` / `next build` directly uses Turbopack, which breaks CSP nonces ([vercel/next.js#96063](https://github.com/vercel/next.js/issues/96063)).
+
+```bash
+pnpm dev             # dev server
+pnpm build           # production build
+pnpm lint            # ESLint (incl. eslint-plugin-security)
+pnpm typecheck       # tsc --noEmit
+pnpm test            # Vitest, watch mode
+pnpm test:run        # Vitest, once (as in CI)
+pnpm test:coverage   # coverage report
+pnpm exec playwright test   # E2E (needs pnpm dev running)
+```
+
+---
+
+## 4. Repository structure
+
+```
+app/
+  (site)/            public site: home, walks, expeditions, birdid, private-*, certificates, faq, profile, checkout
+  (site)/(auth)/     login, register, admin password reset (hidden path)
+  admin/             admin panel: walks, expeditions, birdid, team, faq, requests, orders, users, alerts, help
+  api/               route handlers: auth, checkout, payments webhook, orders, requests, admin, cron, client-errors
+  tickets/[id]/      ticket page (owner only)
+components/          React components (one per file)
+lib/                 business logic: auth, payments, mail, jobs, admin, validation, rate limit, logging
+lib/api/             HTTP layer helpers (validation, rate-limit wrapper, cron auth, axios clients)
+hooks/               custom hooks
+types/               TypeScript types
+utils/               small shared helpers
+prisma/              schema.prisma, migrations, seed.ts
+generated/prisma/    generated Prisma client (do not edit)
+scripts/ops/         server scripts: disk/pm2/resources checks, DB backup, BetterStack setup
+__tests__/           Vitest tests
+e2e/                 Playwright tests (Page Object Model)
+perf/                k6 load tests
+dev/                 specs, feature tracking, infrastructure docs, runbooks
+docs/                this guide (English and Russian)
+```
+
+Conventions (full list in [`CLAUDE.md`](../CLAUDE.md)): no `any`; named exports; no magic numbers; Server Components by default, `'use client'` only when needed; Prisma queries `select` only the fields used; no inline styles; mobile-first CSS with `min-width` breakpoints; animate only `transform` and `opacity`.
+
+---
+
+## 5. Data model
+
+Schema: [`prisma/schema.prisma`](../prisma/schema.prisma). Main models:
+
+| Model | Purpose |
+|---|---|
+| `User` | Account. `role`: `USER` / `ADMIN` / `SUPERADMIN`. `passwordHash` is null for regular users (they sign in with email codes). Email uniqueness is a partial index `WHERE "deletedAt" IS NULL` (soft delete). `sessionVersion` invalidates JWTs after a password reset or block |
+| `Walk`, `TicketType` | Walk and its ticket types (price, capacity). Status `DRAFT` / `ACTIVE` / `PAST` / `CANCELLED` / `DELETED` |
+| `Expedition`, `ExpeditionDay`, `ExpeditionTicketType` | Expedition with a day-by-day programme. Not sold online |
+| `BirdId`, `BirdIdTicketType` | BirdID course (single record); registration via an external form (`formUrl`) |
+| `TeamMember` | Guides; linked to walks, expeditions, BirdID |
+| `Order`, `OrderItem`, `Ticket` | Purchase of walk tickets (see §7) |
+| `Request` | Requests from site forms: expedition, certificate, question, private walk/consultation/lecture |
+| `LoginCode`, `AdminLoginChallenge`, `PasswordResetToken` | One-time sign-in data; cleaned up daily by cron |
+| `RoleChangeLog` | History of role changes |
+| `AlertRecipient` | Who receives the site's error emails (edited on `/admin/alerts`) |
+
+Prices are stored in **kopecks** (`Int`). Dates are `timestamptz`; display and reminder timing use Europe/Moscow (`lib/moscowTime.ts`).
+
+Migrations: `pnpm exec prisma migrate dev --name <name>` locally; on the servers the deploy runs `prisma migrate deploy`. Some constraints are written in raw SQL inside migrations (e.g. the partial unique index on `User.email`) — check the migration folder before changing such fields.
+
+---
+
+## 6. Authentication and roles
+
+Auth.js v5 with three Credentials providers (`lib/auth.ts`), JWT sessions for 14 days (`SESSION_MAX_AGE_SECONDS`).
+
+- **Regular users** have no password. Sign-in: email → 4-digit code by email (valid 5 minutes, 5 attempts) → session. Registration works the same way with a name.
+- **ADMIN / SUPERADMIN**: email code, then a password (at least 16 characters). On the first sign-in, when `passwordHash` is null, the user sets a password (`/api/auth/set-initial-password`). The password reset pages live under a non-obvious path (`/api/auth/8qfzgof9uev06a/...`).
+- **Rights:** both admin roles manage content, requests and orders. Only SUPERADMIN manages users (roles, block, delete) and alert recipients. The last active SUPERADMIN cannot be demoted or blocked.
+- **Revoking sessions:** JWTs cannot be deleted, so each request compares the token's `sessionVersion` with the DB; a password reset or block increments it.
+- **Making someone an admin:** a SUPERADMIN changes the role on `/admin/users/<id>`. A user without a password then sets one on the next sign-in.
+
+`middleware.ts` (must keep `runtime: 'nodejs'`, must not be renamed to `proxy.ts`):
+- sets a per-request CSP with a nonce;
+- redirects anonymous users away from `/profile`, `/tickets`, `/admin`;
+- redirects non-admins away from `/admin`.
+
+Pages that need fresh CSP nonces (`/login`, the `(auth)` group) use `export const dynamic = 'force-dynamic'`.
+
+Rate limits are in-memory per process (`lib/rateLimit.ts`, no Redis): sign-in steps, sending codes, checkout, browser error reports, test alert email.
+
+---
+
+## 7. Purchase flow (walk tickets)
+
+```
+/walks/<slug> → POST /api/checkout → ЮKassa widget → webhook → tickets + email
+```
+
+1. **Checkout** (`app/api/checkout/route.ts`, signed-in users only). In one transaction: lock the `Walk` row (`SELECT … FOR UPDATE`), count sold tickets plus seats held by unexpired unpaid orders, refuse with `409` if there is no room, create an `Order` in `PENDING` with `expiresAt = now + 15 min` (`PAYMENT_HOLD_MINUTES`).
+2. **Payment** is created in ЮKassa with `idempotenceKey = order.id`; the order becomes `AWAITING_PAYMENT`. The browser gets a `confirmationToken` for the widget. If ЮKassa fails, the hold is released (`FAILED`).
+3. **Result.** The webhook (`app/api/payments/yookassa/webhook/route.ts`, IP allowlist check) and the reconciliation cron both call one state machine: `lib/payments/applyPaymentResult.ts`. It is idempotent: it locks the order, does nothing if it is already `PAID`, checks the amount, sets `PAID`, creates one `Ticket` per seat, and sends the `order-paid` email after the commit.
+4. **Problems are flagged, not refused.** An amount mismatch or an oversold walk (payment arrived after the hold expired) sets `Order.paymentIssue`, logs an error (alert email) and shows the order under "Требуют проверки" on `/admin/orders`. An admin resolves it there with a comment.
+
+Order statuses: `PENDING` → `AWAITING_PAYMENT` → `PAID` / `FAILED` / `EXPIRED`. Expiry is computed on read (`expiresAt`), there is no expiry job.
+
+ЮKassa modes (`lib/env.ts`): `YOOKASSA_MODE=stub` (default; no outgoing requests) or `live` (requires `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`; startup fails without them). Receipts (54-FZ) are sent when `YOOKASSA_RECEIPT_ENABLED=true`. **Before going live, confirm the receipt setup with ЮKassa** — the right setup depends on the merchant's legal status (company / ИП / self-employed).
+
+Before going live, two webhook issues must be fixed (see `dev/infrastructure.md` «YooKassa»): the IP allowlist lists single addresses instead of ЮKassa's ranges, and the handler should confirm the payment status with `GET /v3/payments/{id}` (ЮKassa does not sign notifications).
+
+Tickets have no PDF: each ticket is a page `/tickets/<id>`, visible to its owner, built from the walk's "Информация в билете" fields.
+
+---
+
+## 8. Emails
+
+All emails go through `lib/mail.ts` (`sendMail({ kind, to, data })`). Kinds: `welcome`, `login-code`, `password-reset`, `order-paid`, `walk-reminder`, `contact-request` (to the team), `contact-confirmation` (to the sender), `error-alert`, `alert-recipients-changed`, `alert-test`, `open-issues-digest`.
+
+Without `POSTBOX_KEY_ID` nothing is sent (logged once as `mail not configured`). A failed send is logged as `mail send failed`; that log does not trigger an alert email (it would go through the same broken mail).
+
+---
+
+## 9. Background jobs
+
+| Job | How it runs | What it does |
+|---|---|---|
+| Close finished events | inside the app, every 15 min (`instrumentation.ts`) | Moves ended walks/expeditions from `ACTIVE` to `PAST` |
+| Walk reminders | server crontab, hourly → `/api/cron/walk-reminders` | Sends the reminder N days before a walk |
+| Payment reconciliation | crontab, every 10 min → `/api/cron/reconcile-payments` | Asks ЮKassa about orders whose webhook never came |
+| Open issues digest | crontab, daily 09:00 MSK → `/api/cron/open-issues-digest` | Emails unresolved payment issues |
+| Expired token cleanup | crontab, daily → `/api/cron/cleanup-expired-tokens` | Deletes old sign-in codes and tokens |
+| Server checks, DB backup | crontab → `scripts/ops/*` | Disk, pm2, memory/CPU, encrypted DB dump every 3 h |
+
+Cron routes require `Authorization: Bearer $CRON_SECRET` and are called on `127.0.0.1` (not through nginx). Each crontab line pings a BetterStack heartbeat only on success. Exact lines and setup: [`dev/infrastructure.md`](../dev/infrastructure.md).
+
+---
+
+## 10. Logging, alerts, monitoring
+
+- Use `createAppLogger('<scope>')` (`lib/appLogger.ts`). Every **error**-level record is emailed to the alert recipients (`lib/alertSink.ts`, at most one email per message per 5 min) and, with `LOGTAIL_TOKEN` set, shipped to BetterStack.
+- BetterStack alerts match on the log `message` text — **do not change log messages casually**; the list of alert queries is in `dev/infrastructure.md` §4, and the admin-facing descriptions are in `lib/admin/alertsContent.ts` (covered by tests).
+- Never log emails, passwords, tokens or the field name `message` inside the context object.
+- Browser errors on login/checkout are reported to `/api/client-errors`.
+
+---
+
+## 11. Environments, branches, deployment
+
+| Environment | Branch | Server folder | pm2 app | Port |
+|---|---|---|---|---|
+| Local | any | — | — | 3000 |
+| Staging (behind basic auth) | `staging` | `/home/deploy/staging/birdwatching_moscow` | `birdwatching` | 3000 |
+| Production (birdwatching.moscow) | `main` | `/home/deploy/prod/birdwatching_moscow` | `birdwatching-prod` | 3001 |
+
+Both environments run on one Selectel VPS, each with its own database and its own `.env.production` (not in git; copies are kept by at least two people in the password manager).
+
+**Workflow:**
+1. Create a branch from `staging` (`kebab-case`, same name as the spec folder).
+2. Open a PR **into `staging`**. CI runs lint, typecheck, tests, build and `pnpm audit`.
+3. After the merge, GitHub Actions deploys staging (`.github/workflows/deploy.yml`): `git reset --hard`, `pnpm install`, `prisma migrate deploy`, build into a side folder, swap, `pm2 restart`. Playwright E2E runs against staging.
+4. Production is updated **manually** by merging `staging` into `main`; the same workflow deploys prod.
+
+Files read by GitHub from the default branch (`dependabot.yml`, `workflow_run` workflows) only take effect once they are on `main`.
+
+Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring the database: [`dev/runbooks/restore-db.md`](../dev/runbooks/restore-db.md).
+
+---
+
+## 12. Tests
+
+**Unit and integration — Vitest + Testing Library.** Files in `__tests__/`, folders mirror the source (`__tests__/lib/…`, `__tests__/api/…`). Run `pnpm test:run`. Some tests read config and docs on purpose (workflows, `ecosystem.config.cjs`, `dependabot.yml`, the backup docs) — when you change those files, a failing test is expected; update it deliberately, in the same PR.
+
+**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/` (`api/` needs no browser).
+
+```bash
+pnpm exec playwright install --with-deps chromium   # once
+pnpm exec playwright test                           # all, against http://localhost:3000 (pnpm dev running)
+pnpm exec playwright test --project=api             # API tests only
+pnpm exec playwright show-report                    # HTML report of the last run
+BASE_URL=https://<host> pnpm exec playwright test   # another server
+```
+
+In CI (`.github/workflows/playwright.yml`) E2E runs on PRs into `staging` and after every staging deploy, against the staging server, in 3 shards merged into one HTML report (run artifact). Repository secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+
+**Load — k6**, in `perf/`: read [`perf/README.md`](../perf/README.md) before running anything (safety rules: never production, heavy runs locally only). `.github/workflows/perf.yml` runs a small version on PRs. The older `/api/auth/check-email` test is started by hand: Actions → *k6 Load Test*.
+
+---
+
+## 13. How we work
+
+The process is in [`CLAUDE.md`](../CLAUDE.md). In short:
+- **Spec first:** non-trivial features get `dev/specs/<feature-name>/spec.md` with checkable success criteria, approved before coding.
+- **TDD:** write failing tests, commit them (`test: …`), then implement until green. Do not edit tests to make them pass.
+- Every spec success criterion maps to a test (§12); run `pnpm test:run` before finishing.
+- Commit messages: imperative, under 72 characters. Never commit `.env*` files.
+- Feature tracking: `dev/features/current-feature.md` and `features-history.md`.
+
+---
+
+## 14. Other documents
+
+| Document | Contents |
+|---|---|
+| [`README.md`](../README.md) | Short overview, quick start, commands, map of all documents |
+| [`CLAUDE.md`](../CLAUDE.md) | Working process, code style, architecture rules, Next.js quirks (also read by AI assistants) |
+| [`DEPLOY.md`](../DEPLOY.md) | Server layout, automatic and manual deploys, setting up a new server, nginx |
+| [`dev/infrastructure.md`](../dev/infrastructure.md) | Services, env variables, cron jobs, monitoring, backups, prod launch checklist |
+| [`dev/runbooks/restore-db.md`](../dev/runbooks/restore-db.md) | Restoring the database from a backup |
+| [`dev/features/`](../dev/features/) | Current feature and history of finished features |
+| [`dev/specs/`](../dev/specs/) | Feature specs |
+| [`perf/README.md`](../perf/README.md) | Load tests: safety rules, how to run, reading results |
+| [`design.md`](../design.md), [`figma.md`](../figma.md) | Design system rules; Figma file structure and component registry |
+| `/admin/help` | Admin manual for the team, in Russian (in the app, `lib/admin/manualContent.ts`): how the site works, each admin section, working with developers, FAQ with customer questions |
+| `AGENTS.md` | Generated by `next dev` for AI assistants — do not edit |

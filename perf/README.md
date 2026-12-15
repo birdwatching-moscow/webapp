@@ -1,6 +1,6 @@
 # Performance tests (k6)
 
-Spec: `dev/specs/performance-testing/spec.md`. k6 runs in Docker (`grafana/k6`, pinned in `scripts/run-k6.mjs`), so there is nothing to install apart from Docker Desktop.
+Spec: `dev/specs/performance-testing/spec.md`. k6 runs in Docker (`grafana/k6`, pinned in `perf/scripts/run-k6.mjs`), so there is nothing to install apart from Docker Desktop.
 
 ## Safety rules
 

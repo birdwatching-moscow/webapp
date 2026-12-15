@@ -1,6 +1,14 @@
 # Infrastructure
 
-Services required to run the project. Credentials (passwords, keys, server IP) are stored outside the repository — in the team password manager.
+Services required to run the project, and how they are configured on the server. Credentials (passwords, keys, server IP) are stored outside the repository — in the team password manager.
+
+How the project works: [`docs/developer-guide.en.md`](../docs/developer-guide.en.md). Server setup from scratch and deploys: [`DEPLOY.md`](../DEPLOY.md).
+
+**Contents**
+- Services: [Selectel VPS](#selectel-vps) · [PostgreSQL](#postgresql) · [Yandex Cloud Postbox](#yandex-cloud-postbox) · [YooKassa](#yookassa)
+- Cron jobs: [Walk reminders](#walk-reminder-cron) (also the cron secret setup for staging and production) · [Payment reconciliation](#payment-reconciliation-cron) · [Open issues digest](#open-issues-digest-cron) · [Expired token cleanup](#expired-token-cleanup-cron)
+- [Monitoring and alerts (BetterStack)](#monitoring-and-alerts-betterstack): uptime, SSL, heartbeats, server checks, DB backups, log alerts, email deliverability
+- [Production environment](#production-environment-envproduction) · [Production launch checklist](#production-launch-checklist)
 
 ---
 
@@ -10,7 +18,7 @@ Services required to run the project. Credentials (passwords, keys, server IP) a
 
 The project is deployed on a VPS, not a serverless platform. This means:
 - no function execution time limits
-- long-running background tasks are fine (e.g. certificate generation via Puppeteer)
+- long-running background tasks are fine (the app runs as a normal Node.js process under pm2)
 
 **Configured outside the repo:** IP address, SSH key, nginx config, systemd unit for the app process.
 
@@ -97,6 +105,12 @@ YOOKASSA_SECRET_KEY=         # required in live
 YOOKASSA_RECEIPT_ENABLED=true
 YOOKASSA_VAT_CODE=           # required in live when receipts are enabled (54-FZ)
 ```
+
+⚠️ **Receipts are not settled yet.** The code sends 54-FZ receipts («Чеки от ЮKassa»: `payment_subject: service`, `payment_mode: full_payment`). «Чеки от ЮKassa» is only for companies and ИП, while the merchant currently pays the self-employed tax (НПД), and ЮKassa stopped its self-employed receipt service on 29.12.2025. Confirm with ЮKassa which receipt setup the shop will use before switching to `live`; `YOOKASSA_RECEIPT_ENABLED` / `YOOKASSA_VAT_CODE` follow from that decision.
+
+⚠️ **Webhook IP allowlist is incomplete** (`lib/payments/yookassa/allowlist.ts`): it lists single addresses instead of ЮKassa's ranges (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.154.128/25`, `2a02:5180::/32`, plus `77.75.156.11`, `77.75.156.35`). A notification from an address outside the list is rejected; the order is then settled by the reconciliation cron 10–20 min later. Fix before `live`.
+
+⚠️ **Webhook does not confirm the payment status.** ЮKassa does not sign notifications; its docs recommend the IP check **and** reading the payment's current status (`GET /v3/payments/{id}`) before acting on it. The webhook currently trusts the notification body after the IP check. Add the status check before `live`.
 
 Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
 
@@ -531,11 +545,4 @@ The server-side steps for production, collected from the sections above. Do them
 
 ## Local development
 
-Only one service needs to be running:
-
-```bash
-docker compose up -d   # starts PostgreSQL
-pnpm dev
-```
-
-Email and payments work in stub/skip mode with no additional setup.
+See [`docs/developer-guide.en.md`](../docs/developer-guide.en.md) §3. Only PostgreSQL (Docker) is needed; email and payments run in skip/stub mode with no additional setup.
