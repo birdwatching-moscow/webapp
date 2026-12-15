@@ -6,6 +6,10 @@
 
 .title {
   margin: 0;
+  /* «профессиональное» is wider than a 360 px screen at the display size: hyphenate it where the
+     browser can, and break it anyway where it can't, so the heading never widens the page */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 
 .paragraphs {
