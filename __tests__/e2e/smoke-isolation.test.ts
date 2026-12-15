@@ -17,6 +17,6 @@ describe('smoke specs', () => {
 
   it.each(specs)('%s needs no database, login or seeded data', (name) => {
     const source = readFileSync(join(SMOKE_DIR, name), 'utf8')
-    for (const module of FORBIDDEN) expect(source, module).not.toContain(module)
+    for (const forbidden of FORBIDDEN) expect(source, forbidden).not.toContain(forbidden)
   })
 })
