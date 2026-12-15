@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { USER_STATE } from './e2e/support/authStates'
+import { ADMIN_STATE, USER_STATE } from './e2e/support/authStates'
 
 // Two targets (dev/specs/e2e-coverage/spec.md):
 // - local (BASE_URL on localhost, the default): the app built from this checkout on a DB seeded by
@@ -16,7 +16,7 @@ const PURCHASE_TEST_TIMEOUT_MS = 60_000
 /** postCheckout may wait out the 60 s checkout rate-limit window once. */
 const API_TEST_TIMEOUT_MS = 90_000
 
-export default defineConfig({
+export default defineConfig<{ isolateIp: boolean }>({
   testDir: './e2e/tests',
   fullyParallel: true,
   forbidOnly: CI,
@@ -67,7 +67,7 @@ export default defineConfig({
       name: 'api',
       testMatch: /api\/.+\.spec\.ts/,
       timeout: API_TEST_TIMEOUT_MS,
-      use: { storageState: USER_STATE },
+      use: { storageState: USER_STATE, isolateIp: IS_LOCAL },
       dependencies: ['setup'],
     },
     {
@@ -77,6 +77,21 @@ export default defineConfig({
       fullyParallel: false,
       timeout: PURCHASE_TEST_TIMEOUT_MS,
       use: { ...devices['Desktop Chrome'], storageState: USER_STATE },
+      dependencies: ['setup'],
+    },
+    {
+      // Login screens, the real code and admin logins, route protection. Guest unless a describe says
+      // otherwise; every test gets its own X-Real-IP, so the auth rate limits never carry over.
+      name: 'auth',
+      testMatch: /tests\/auth\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
+    {
+      // Read-only pass over the admin pages
+      name: 'admin',
+      testMatch: /tests\/admin\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], storageState: ADMIN_STATE },
       dependencies: ['setup'],
     },
   ],
