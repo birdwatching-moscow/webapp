@@ -71,6 +71,20 @@ export const VerifyLoginCodeSessionSchema = z.object({
   next: z.literal('session'),
 })
 
+/** POST /api/requests: the stored request. */
+export const RequestCreatedSchema = z.object({
+  id: z.uuid(),
+})
+
+/** POST /api/requests with the honeypot filled: looks like success, stores nothing. */
+export const HoneypotAckSchema = z.object({
+  id: z.literal('ok'),
+})
+
+export const ExpeditionNotFoundSchema = z.object({
+  error: z.literal('Expedition not found'),
+})
+
 export type CheckEmailResponse = z.infer<typeof CheckEmailResponseSchema>
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>
 export type UnauthorizedResponse = z.infer<typeof UnauthorizedResponseSchema>

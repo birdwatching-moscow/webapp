@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assertTestDatabase, plantLoginCode } from '@/e2e/support/db'
+import { assertTestDatabase, plantLoginCode, requestCount } from '@/e2e/support/db'
 import { hashLoginCode } from '@/lib/login-code'
 import { LOGIN_CODE_TTL_MS } from '@/lib/constants'
 import { recordingPrisma } from '../perf/helpers/recordingPrisma'
@@ -38,5 +38,15 @@ describe('assertTestDatabase', () => {
 
   it('accepts a local database', () => {
     expect(() => assertTestDatabase('postgresql://postgres:postgres@localhost:5432/e2e')).not.toThrow()
+  })
+})
+
+describe('requestCount', () => {
+  it('counts stored requests for the email', async () => {
+    const { prisma, calls } = recordingPrisma()
+
+    await requestCount(prisma as never, EMAIL)
+
+    expect(calls).toEqual([{ model: 'request', method: 'count', args: { where: { email: EMAIL } } }])
   })
 })

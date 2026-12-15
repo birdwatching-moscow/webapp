@@ -114,8 +114,8 @@ describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
       'pnpm e2e:seed',
       'pnpm e2e:seed',
       'pnpm build',
-      // e2e-p1 (P1a) adds auth and admin
-      'pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin\n',
+      // e2e-p1 adds auth and admin (P1a) and forms (P1b)
+      'pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin --project=forms\n',
     ]
     let from = 0
     for (const step of steps) {

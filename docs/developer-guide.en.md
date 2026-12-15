@@ -238,16 +238,17 @@ Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring
 | Project | Folder | What | Runs against |
 |---|---|---|---|
 | `smoke` | `e2e/tests/smoke/` | read-only: key pages, the login page, the guest redirect from `/profile`, the stub payment page and webhook are wired; no login, no database | the local app, and staging after each deploy |
-| `api` | `e2e/tests/api/` | checkout, orders, check-email and login-code APIs, with their rate limits (no browser) | the local app only |
+| `api` | `e2e/tests/api/` | checkout, orders, check-email, login-code and request APIs, with their rate limits (no browser) | the local app only |
 | `purchase` | `e2e/tests/purchase/` | buying a ticket, declined payment, sold-out walk, ticket page, profile | the local app only |
 | `auth` | `e2e/tests/auth/` | login and registration screens, a full code login, the admin code + password login, redirects for guests, users and hostile `returnUrl`s | the local app only |
 | `admin` | `e2e/tests/admin/` | read-only pass over the main admin pages as an ADMIN | the local app only |
+| `forms` | `e2e/tests/forms/` | the private-request and certificate forms and the expedition waiting list: validation, a stored request that the admin then sees, server error, contact limit | the local app only |
 
 Every project except `smoke` needs the data from `e2e/seed.ts` (`pnpm e2e:seed`): three users (`e2e-buyer@`, `e2e-other@`, `e2e-login@example.test`), two admins (`e2e-admin@`, and `e2e-admin-reset@example.test`, whose password must be reset; the test password is in `seedData.ts`, the seed stores only its bcrypt hash), a walk to buy (2 ticket types), a sold-out walk, a walk with one seat for the decline tests, two paid orders and an expedition; fixed ids in `e2e/fixtures/seedData.ts`. The seed refuses any database that is not on `localhost`, and deletes its own data before writing it again. `e2e/tests/auth.setup.ts` signs in two users and the admin by writing a session cookie signed with `AUTH_SECRET`, so the app and Playwright need the same value.
 
 Two techniques keep the login tests honest without a backdoor in the app:
 - **Planted code.** Mail is not delivered in tests, so after the UI has asked for a code, `plantLoginCode` (`e2e/support/db.ts`) replaces the stored hash with the hash of a known code (`E2E_LOGIN_CODE`, the app's own `hashLoginCode`), and the test types it. Everything after that (CSRF token, sign-in, cookie, redirect) is production code. The helper talks to the local database only, through `pg` (Playwright cannot load the generated Prisma client).
-- **Own IP per test.** The rate limits are per IP (`X-Real-IP`, which nginx always overwrites in production) and per email, in the app's memory for the whole run. In the `api` and `auth` projects every test sends its own `X-Real-IP` (`isolateIp`, from `198.18.0.0/15`) and uses fresh emails (`uniqueEmail`), or a seeded email no other test asks a code for. Rule: one code request per email per test. Payments run in `YOOKASSA_MODE=stub` with `YOOKASSA_VERIFY_IP=false`; Playwright sets both, plus `APP_URL`, for the app it starts.
+- **Own IP per test.** The rate limits are per IP (`X-Real-IP`, which nginx always overwrites in production) and per email, in the app's memory for the whole run. In the `api`, `auth` and `forms` projects every test sends its own `X-Real-IP` (`isolateIp`, from `198.18.0.0/15`) and uses fresh emails (`uniqueEmail`), or a seeded email no other test asks a code for. Rule: one code request per email per test. Payments run in `YOOKASSA_MODE=stub` with `YOOKASSA_VERIFY_IP=false`; Playwright sets both, plus `APP_URL`, for the app it starts.
 
 Local run (use a separate database, so test data never mixes with your dev data; in Git Bash the Prisma CLI needs `DATABASE_URL` in the environment):
 
@@ -268,7 +269,7 @@ pnpm exec playwright show-report                         # HTML report of the la
 `BASE_URL` points at a free port on purpose: outside CI Playwright reuses a server already answering on that port, and a `pnpm dev` on :3000 runs on your dev database. Against staging only the smoke project runs: `BASE_URL=https://<staging> STAGING_USER=… STAGING_PASS=… pnpm exec playwright test --project=smoke`.
 
 In CI:
-- **`E2E (local app)`** in `.github/workflows/ci.yml` runs on every PR into `staging` and `main` (also Dependabot's) and by hand: a Postgres service container, migrations, the seed (twice), `pnpm build`, then the `smoke`, `api`, `purchase`, `auth` and `admin` projects; about 5 minutes. It uses no repository secrets (every value is a CI-only dummy). It is a **required status check** on `staging` and `main` (Settings → Rules / Branches → Require status checks). On failure the HTML report is uploaded as the run artifact `e2e-report`.
+- **`E2E (local app)`** in `.github/workflows/ci.yml` runs on every PR into `staging` and `main` (also Dependabot's) and by hand: a Postgres service container, migrations, the seed (twice), `pnpm build`, then the `smoke`, `api`, `purchase`, `auth`, `admin` and `forms` projects; about 5 minutes. It uses no repository secrets (every value is a CI-only dummy). It is a **required status check** on `staging` and `main` (Settings → Rules / Branches → Require status checks). On failure the HTML report is uploaded as the run artifact `e2e-report`.
 - **`.github/workflows/playwright.yml`** runs the `smoke` project against staging after every successful staging deploy, and by hand. Secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`. It is a `workflow_run` workflow, so changes to it take effect only once they are on `main`.
 - Retries: 1 in CI. A red E2E is triaged by the author of the PR.
 
