@@ -5,6 +5,7 @@ import {
   E2E_ADMIN,
   E2E_BIRDID,
   E2E_ADMIN_RESET,
+  E2E_SUPERADMIN,
   E2E_EXPEDITION,
   E2E_LOGIN_CODE,
   E2E_TEST_EMAIL_DOMAIN,
@@ -39,7 +40,7 @@ describe('E2E seed data', () => {
   })
 
   it('gives the admins a password the app would accept', () => {
-    for (const admin of [E2E_ADMIN, E2E_ADMIN_RESET]) {
+    for (const admin of [E2E_ADMIN, E2E_ADMIN_RESET, E2E_SUPERADMIN]) {
       expect(admin.password.length).toBeGreaterThanOrEqual(PASSWORD_MIN_LENGTH)
       expect(latinOnlyError(admin.password)).toBe('')
     }

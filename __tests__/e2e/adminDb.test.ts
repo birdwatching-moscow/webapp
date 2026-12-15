@@ -70,6 +70,7 @@ describe('cleanupTag', () => {
     expect(at('TicketType')).toBeLessThan(at('Walk'))
     expect(at('Walk')).toBeLessThan(at('TeamMember'))
     expect(at('Faq')).toBeGreaterThan(-1)
+    expect(at('Request')).toBeGreaterThan(-1) // e2e-p3b: requests the tests insert
   })
 
   it('refuses an empty tag (it would match every marked row)', async () => {

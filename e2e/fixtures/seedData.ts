@@ -36,7 +36,27 @@ export const E2E_ADMIN_RESET = {
 /** e2e-p3: owns the paid order on the P3 sold walk; only the admin-edit project uses it. */
 export const P3_BUYER = { id: uuid(501), email: 'e2e-p3-buyer@example.test', name: 'E2E P3 Buyer', role: 'USER' } as const
 
-export const E2E_USERS = [E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET, P3_BUYER] as const
+/** e2e-p3b: a SUPERADMIN (session file SUPERADMIN_STATE), with the shared test password like E2E_ADMIN. */
+export const E2E_SUPERADMIN = {
+  id: uuid(502),
+  email: 'e2e-superadmin@example.test',
+  name: 'E2E Superadmin',
+  role: 'SUPERADMIN',
+  password: E2E_ADMIN_PASSWORD,
+  passwordResetRequired: false,
+} as const
+
+/** e2e-p3b: demoted to ADMIN in the database while its page is open (its session is minted in the test). */
+export const P3_STALE_SUPERADMIN = { id: uuid(503), email: 'e2e-p3-stale@example.test', name: 'E2E P3 Stale', role: 'SUPERADMIN' } as const
+/** e2e-p3b: blocked and unblocked by the ADMIN. */
+export const P3_USER_BLOCK = { id: uuid(504), email: 'e2e-p3-block@example.test', name: 'E2E P3 Block', role: 'USER' } as const
+/** e2e-p3b: its role is changed by the SUPERADMIN. */
+export const P3_USER_ROLE = { id: uuid(505), email: 'e2e-p3-role@example.test', name: 'E2E P3 Role', role: 'USER' } as const
+
+export const E2E_USERS = [
+  E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET,
+  P3_BUYER, E2E_SUPERADMIN, P3_STALE_SUPERADMIN, P3_USER_BLOCK, P3_USER_ROLE,
+] as const
 
 /** The code the login tests plant in place of the emailed one. */
 export const E2E_LOGIN_CODE = '1234'
@@ -125,3 +145,11 @@ export const P3_SOLD_WALK = {
 } as const
 
 export const P3_SOLD_ORDER = { id: uuid(611), userId: P3_BUYER.id, walkId: P3_SOLD_WALK.id, ticketId: uuid(621) } as const
+
+/** e2e-p3b: a PAID order with an open payment issue on the sold walk (no ticket: it is the oversold one). */
+export const P3_ISSUE_ORDER = {
+  id: uuid(612),
+  userId: P3_BUYER.id,
+  walkId: P3_SOLD_WALK.id,
+  paymentIssue: `Oversold: walk ${P3_SOLD_WALK.id} has 6 paid tickets for capacity 5`,
+} as const
