@@ -8,6 +8,7 @@ import {
   LOGIN_CODE_TTL_MS,
   PAYMENT_HOLD_MINUTES,
 } from '@/lib/constants'
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
 
 // The former docs/manager-guide.ru.md now lives in the admin manual (/admin/help).
 
@@ -116,6 +117,28 @@ describe('FAQ — answers for customers', () => {
     for (const name of ['LOGIN_CODE_LENGTH', 'LOGIN_CODE_TTL_MS', 'LOGIN_CODE_MAX_ATTEMPTS', 'PAYMENT_HOLD_MINUTES']) {
       expect(source).toContain(name)
     }
+  })
+})
+
+describe('manual matches the code (review 2026-12-15)', () => {
+  it('reminder: always sent, default taken from the code (no «if a reminder is set»)', () => {
+    const text = sectionText('site')
+    expect(text).not.toMatch(/если у прогулки выбрано/)
+    expect(text).toContain(`по умолчанию — за ${DEFAULT_REMINDER_DAYS}`)
+  })
+
+  it('walks: explains ticket types — name, price, seats, at least one', () => {
+    const text = sectionText('walks')
+    expect(text).toMatch(/тип\S* билетов/i)
+    expect(text).toMatch(/хотя бы один/)
+  })
+
+  it('walks: seats cannot go below the tickets already sold', () => {
+    expect(sectionText('walks')).toMatch(/меньше, чем уже продано/)
+  })
+
+  it('expeditions: the «Будем искать» gallery needs 1 to 3 photos', () => {
+    expect(sectionText('expeditions')).toMatch(/«Будем искать»[^"]*от 1 до 3/)
   })
 })
 
