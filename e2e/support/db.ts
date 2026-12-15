@@ -22,6 +22,8 @@ export type TestDb = {
   }
   user: { count(args: { where: { email: string } }): Promise<number> }
   request: { count(args: { where: { email: string } }): Promise<number> }
+  /** Raw SQL for the admin-edit helpers (e2e/support/adminDb.ts). */
+  query<R extends Record<string, unknown> = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: R[] }>
   $disconnect(): Promise<void>
 }
 
@@ -57,6 +59,8 @@ export async function connectTestDb(): Promise<TestDb> {
       count: async ({ where }) =>
         Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM "Request" WHERE email = $1', [where.email])).rows[0].n),
     },
+    query: async <R extends Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+      ({ rows: (await pool.query(sql, params)).rows as R[] }),
     $disconnect: () => pool.end(),
   }
 }

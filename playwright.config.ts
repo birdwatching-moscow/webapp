@@ -15,6 +15,8 @@ const SERVER_START_TIMEOUT_MS = 120_000
 const PURCHASE_TEST_TIMEOUT_MS = 60_000
 /** postCheckout may wait out the 60 s checkout rate-limit window once. */
 const API_TEST_TIMEOUT_MS = 90_000
+/** Admin forms are long to fill. */
+const ADMIN_EDIT_TEST_TIMEOUT_MS = 60_000
 
 export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'unset' }>({
   testDir: './e2e/tests',
@@ -115,6 +117,16 @@ export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'u
       name: 'admin',
       testMatch: /tests\/admin\/.+\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_STATE },
+      dependencies: ['setup'],
+    },
+    {
+      // e2e-p3: the admin's editing work, checked on the public site and in the DB. Writes data, so local
+      // only, one test at a time per file; every row it creates is tagged and deleted after the test.
+      name: 'admin-edit',
+      testMatch: /tests\/admin-edit\/.+\.spec\.ts$/,
+      fullyParallel: false,
+      timeout: ADMIN_EDIT_TEST_TIMEOUT_MS,
+      use: { ...devices['Desktop Chrome'], storageState: ADMIN_STATE, cookieConsent: 'accepted' },
       dependencies: ['setup'],
     },
   ],

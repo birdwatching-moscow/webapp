@@ -152,3 +152,10 @@ None of this was run; items marked "verify" are the red phase's first job.
 4. `/about` served stale after a team change: **fixed in the app in P3a** (the team actions revalidate `/about`), and SC7 asserts the change shows at once.
 5. The seeded SUPERADMIN gets the same test password hash as `E2E_ADMIN`.
 6. An ACTIVE walk whose date has passed keeps its public page for now (the scheduled job moves it to PAST); part of the tracked checkout date issue.
+
+## Implementation notes (P3a, 2026-12-15)
+- **`/about` is not stale:** SC7 passed without an app change (the root layout's `auth()` renders it per request), so Decision 4's fix was not made: no failing test, no change.
+- **Guide delete message (app fix, approved):** in a production build the refusal reached the admin as «Minified React error #441», because `deleteTeamMember` threw. It now returns an `ActionResult` (`types/actionResult.ts`) and `DeleteMemberButton` shows `error`. The unit tests in `__tests__/admin/team-actions.test.ts` were changed to the returned contract first.
+- **Admin walk tabs** are «Активные», «Черновики», «Все» (no «Отменённые»): SC4 finds a cancelled walk on «Все» with `status=CANCELLED`.
+- **Team photo:** the photo URL field is `type="url"` inside a `<form>`, so the browser rejects a relative path; the test uses `https://placeholder.example.com/…` (allowed in `next.config.ts` for test data).
+- `P3_BUYER` is part of `E2E_USERS`, so the seed creates and deletes it with the other users.
