@@ -41,16 +41,16 @@ Always use the pnpm scripts — `pnpm dev` and `pnpm build` add `--webpack`, whi
 | I want to… | Read |
 |---|---|
 | Understand how the project works | Developer guide: [English](docs/developer-guide.en.md) · [Русский](docs/developer-guide.ru.md) |
-| Explain the site to a non-technical person | [Руководство для менеджера](docs/manager-guide.ru.md) (Russian) |
+| Explain the site to a non-technical person | `/admin/help` in the app → «Как устроен сайт», «Работа с разработчиками» (Russian) |
 | Know the team's process and code rules | [`CLAUDE.md`](CLAUDE.md) |
 | Set up a server or deploy by hand | [`DEPLOY.md`](DEPLOY.md) |
 | Configure services, cron, monitoring, backups | [`dev/infrastructure.md`](dev/infrastructure.md) |
 | Restore the database | [`dev/runbooks/restore-db.md`](dev/runbooks/restore-db.md) |
-| See what's done and what's next | [`dev/roadmap.md`](dev/roadmap.md), [`dev/features/features-history.md`](dev/features/features-history.md) |
+| See what has been built | [`dev/features/features-history.md`](dev/features/features-history.md) |
 | Read a feature's spec | [`dev/specs/`](dev/specs/) |
 | Run load tests | [`perf/README.md`](perf/README.md) |
 | Follow the design system | [`design.md`](design.md), [`figma.md`](figma.md) |
-| Work in the admin panel | `/admin/help` in the app |
+| Work in the admin panel, answer customers | `/admin/help` in the app (instructions per section, FAQ with customer questions) |
 
 ## Branches
 

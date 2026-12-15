@@ -108,7 +108,9 @@ YOOKASSA_VAT_CODE=           # required in live when receipts are enabled (54-FZ
 
 ⚠️ **Receipts are not settled yet.** The code sends 54-FZ receipts («Чеки от ЮKassa»: `payment_subject: service`, `payment_mode: full_payment`). «Чеки от ЮKassa» is only for companies and ИП, while the merchant currently pays the self-employed tax (НПД), and ЮKassa stopped its self-employed receipt service on 29.12.2025. Confirm with ЮKassa which receipt setup the shop will use before switching to `live`; `YOOKASSA_RECEIPT_ENABLED` / `YOOKASSA_VAT_CODE` follow from that decision.
 
-⚠️ **Webhook IP allowlist is incomplete** (`lib/payments/yookassa/allowlist.ts`): it lists single addresses instead of ЮKassa's ranges (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.154.128/25`, `2a02:5180::/32`, plus `77.75.156.11`, `77.75.156.35`). A notification from an address outside the list is rejected; the order is then settled by the reconciliation cron 10–20 min later. Fix before `live` — see `dev/roadmap.md`.
+⚠️ **Webhook IP allowlist is incomplete** (`lib/payments/yookassa/allowlist.ts`): it lists single addresses instead of ЮKassa's ranges (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.154.128/25`, `2a02:5180::/32`, plus `77.75.156.11`, `77.75.156.35`). A notification from an address outside the list is rejected; the order is then settled by the reconciliation cron 10–20 min later. Fix before `live`.
+
+⚠️ **Webhook does not confirm the payment status.** ЮKassa does not sign notifications; its docs recommend the IP check **and** reading the payment's current status (`GET /v3/payments/{id}`) before acting on it. The webhook currently trusts the notification body after the IP check. Add the status check before `live`.
 
 Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
 
