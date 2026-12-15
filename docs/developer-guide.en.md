@@ -171,6 +171,8 @@ Order statuses: `PENDING` → `AWAITING_PAYMENT` → `PAID` / `FAILED` / `EXPIRE
 
 ЮKassa modes (`lib/env.ts`): `YOOKASSA_MODE=stub` (default; no outgoing requests) or `live` (requires `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`; startup fails without them). Receipts (54-FZ) are sent when `YOOKASSA_RECEIPT_ENABLED=true`. **Before going live, confirm the receipt setup with ЮKassa** — the right setup depends on the merchant's legal status (company / ИП / self-employed).
 
+Before going live, two webhook issues must be fixed (see `dev/roadmap.md`): the IP allowlist lists single addresses instead of ЮKassa's ranges, and the handler should confirm the payment status with `GET /v3/payments/{id}` (ЮKassa does not sign notifications).
+
 Tickets have no PDF: each ticket is a page `/tickets/<id>`, visible to its owner, built from the walk's "Информация в билете" fields.
 
 ---
@@ -229,30 +231,51 @@ Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring
 
 ---
 
-## 12. How we work
+## 12. Tests
+
+**Unit and integration — Vitest + Testing Library.** Files in `__tests__/`, folders mirror the source (`__tests__/lib/…`, `__tests__/api/…`). Run `pnpm test:run`. Some tests read config and docs on purpose (workflows, `ecosystem.config.cjs`, `dependabot.yml`, the backup docs) — when you change those files, a failing test is expected; update it deliberately, in the same PR.
+
+**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/` (`api/` needs no browser).
+
+```bash
+pnpm exec playwright install --with-deps chromium   # once
+pnpm exec playwright test                           # all, against http://localhost:3000 (pnpm dev running)
+pnpm exec playwright test --project=api             # API tests only
+pnpm exec playwright show-report                    # HTML report of the last run
+BASE_URL=https://<host> pnpm exec playwright test   # another server
+```
+
+In CI (`.github/workflows/playwright.yml`) E2E runs on PRs into `staging` and after every staging deploy, against the staging server, in 3 shards merged into one HTML report (run artifact). Repository secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+
+**Load — k6**, in `perf/`: read [`perf/README.md`](../perf/README.md) before running anything (safety rules: never production, heavy runs locally only). `.github/workflows/perf.yml` runs a small version on PRs. The older `/api/auth/check-email` test is started by hand: Actions → *k6 Load Test*.
+
+---
+
+## 13. How we work
 
 The process is in [`CLAUDE.md`](../CLAUDE.md). In short:
 - **Spec first:** non-trivial features get `dev/specs/<feature-name>/spec.md` with checkable success criteria, approved before coding.
 - **TDD:** write failing tests, commit them (`test: …`), then implement until green. Do not edit tests to make them pass.
-- Tests live in `__tests__/`; every spec success criterion maps to a test; run `pnpm test:run` before finishing.
+- Every spec success criterion maps to a test (§12); run `pnpm test:run` before finishing.
 - Commit messages: imperative, under 72 characters. Never commit `.env*` files.
 - Feature tracking: `dev/features/current-feature.md` and `features-history.md`.
 
 ---
 
-## 13. Other documents
+## 14. Other documents
 
 | Document | Contents |
 |---|---|
-| [`CLAUDE.md`](../CLAUDE.md) | Working process, code style, architecture rules, Next.js quirks |
-| [`dev/infrastructure.md`](../dev/infrastructure.md) | Server, services, env variables, cron, monitoring, backups, prod launch checklist |
-| [`DEPLOY.md`](../DEPLOY.md) | First server setup, nginx, manual deploy |
+| [`README.md`](../README.md) | Short overview, quick start, commands, map of all documents |
+| [`CLAUDE.md`](../CLAUDE.md) | Working process, code style, architecture rules, Next.js quirks (also read by AI assistants) |
+| [`DEPLOY.md`](../DEPLOY.md) | Server layout, automatic and manual deploys, setting up a new server, nginx |
+| [`dev/infrastructure.md`](../dev/infrastructure.md) | Services, env variables, cron jobs, monitoring, backups, prod launch checklist |
 | [`dev/runbooks/restore-db.md`](../dev/runbooks/restore-db.md) | Restoring the database from a backup |
-| [`dev/support-notes.md`](../dev/support-notes.md) | Notes for support (in Russian) |
-| [`dev/roadmap.md`](../dev/roadmap.md) | Roadmap |
+| [`dev/roadmap.md`](../dev/roadmap.md) | What is done and what is open |
+| [`dev/features/`](../dev/features/) | Current feature and history of finished features |
 | [`dev/specs/`](../dev/specs/) | Feature specs |
-| [`design.md`](../design.md), [`figma.md`](../figma.md) | Design system and Figma notes |
-| [`README.md`](../README.md) | Quick start, E2E and load tests |
-| [`perf/README.md`](../perf/README.md) | Performance tests |
+| [`perf/README.md`](../perf/README.md) | Load tests: safety rules, how to run, reading results |
+| [`design.md`](../design.md), [`figma.md`](../figma.md) | Design system rules; Figma file structure and component registry |
+| [`docs/manager-guide.ru.md`](manager-guide.ru.md) | Non-technical overview for the manager and support answers (in Russian) |
 | `/admin/help` | Admin manual for the team (in the app, `lib/admin/manualContent.ts`) |
-| [`docs/manager-guide.ru.md`](manager-guide.ru.md) | Non-technical overview for the manager (in Russian) |
+| `AGENTS.md` | Generated by `next dev` for AI assistants — do not edit |

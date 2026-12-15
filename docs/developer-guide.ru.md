@@ -171,6 +171,8 @@ Rate limit хранится в памяти процесса (`lib/rateLimit.ts`
 
 Режимы ЮKassa (`lib/env.ts`): `YOOKASSA_MODE=stub` (по умолчанию; без внешних запросов) или `live` (нужны `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`; без них приложение не запускается). Чеки (54-ФЗ) отправляются при `YOOKASSA_RECEIPT_ENABLED=true`. **Перед включением live уточните настройку чеков в ЮKassa** — правильная настройка зависит от юридического статуса продавца (компания / ИП / самозанятый).
 
+Перед включением live нужно исправить две проблемы webhook (см. `dev/roadmap.md`): список IP содержит отдельные адреса вместо диапазонов ЮKassa, а обработчик должен подтверждать статус платежа через `GET /v3/payments/{id}` (ЮKassa не подписывает уведомления).
+
 PDF у билетов нет: каждый билет — страница `/tickets/<id>`, видна владельцу, собрана из полей прогулки «Информация в билете».
 
 ---
@@ -229,30 +231,51 @@ Cron-маршруты требуют `Authorization: Bearer $CRON_SECRET` и в�
 
 ---
 
-## 12. Как мы работаем
+## 12. Тесты
+
+**Unit и интеграционные — Vitest + Testing Library.** Файлы в `__tests__/`, папки повторяют исходники (`__tests__/lib/…`, `__tests__/api/…`). Запуск: `pnpm test:run`. Некоторые тесты специально читают конфиги и документы (workflow, `ecosystem.config.cjs`, `dependabot.yml`, документы по бэкапам) — при изменении этих файлов падающий тест ожидаем; обновляйте его осознанно, в том же PR.
+
+**E2E — Playwright**, в `e2e/`: page objects в `e2e/pages/`, фикстуры в `e2e/fixtures/`, Zod-схемы ответов API в `e2e/schemas/`, тесты в `e2e/tests/` (`api/` работают без браузера).
+
+```bash
+pnpm exec playwright install --with-deps chromium   # один раз
+pnpm exec playwright test                           # все, против http://localhost:3000 (нужен запущенный pnpm dev)
+pnpm exec playwright test --project=api             # только API-тесты
+pnpm exec playwright show-report                    # HTML-отчёт последнего запуска
+BASE_URL=https://<host> pnpm exec playwright test   # другой сервер
+```
+
+В CI (`.github/workflows/playwright.yml`) E2E запускаются на PR в `staging` и после каждого деплоя staging, против staging-сервера, в 3 шарда, которые собираются в один HTML-отчёт (артефакт запуска). Секреты репозитория: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+
+**Нагрузочные — k6**, в `perf/`: прочитайте [`perf/README.md`](../perf/README.md) перед любым запуском (правила безопасности: никогда не production, тяжёлые прогоны только локально). `.github/workflows/perf.yml` запускает облегчённую версию на PR. Старый тест `/api/auth/check-email` запускается вручную: Actions → *k6 Load Test*.
+
+---
+
+## 13. Как мы работаем
 
 Процесс описан в [`CLAUDE.md`](../CLAUDE.md). Кратко:
 - **Сначала спека:** для нетривиальных фич — `dev/specs/<feature-name>/spec.md` с проверяемыми критериями успеха, утверждённая до написания кода.
 - **TDD:** пишем падающие тесты, коммитим их (`test: …`), затем реализуем до зелёного. Тесты нельзя менять, чтобы они прошли.
-- Тесты лежат в `__tests__/`; каждому критерию успеха из спеки соответствует тест; перед завершением запустите `pnpm test:run`.
+- Каждому критерию успеха из спеки соответствует тест (§12); перед завершением запустите `pnpm test:run`.
 - Сообщения коммитов: в повелительном наклонении, короче 72 символов. Никогда не коммитьте файлы `.env*`.
 - Учёт фич: `dev/features/current-feature.md` и `features-history.md`.
 
 ---
 
-## 13. Другие документы
+## 14. Другие документы
 
 | Документ | Содержание |
 |---|---|
-| [`CLAUDE.md`](../CLAUDE.md) | Процесс работы, стиль кода, правила архитектуры, особенности Next.js |
-| [`dev/infrastructure.md`](../dev/infrastructure.md) | Сервер, сервисы, переменные окружения, cron, мониторинг, бэкапы, чек-лист запуска prod |
-| [`DEPLOY.md`](../DEPLOY.md) | Первая настройка сервера, nginx, ручной деплой |
+| [`README.md`](../README.md) | Краткий обзор, быстрый старт, команды, карта всех документов |
+| [`CLAUDE.md`](../CLAUDE.md) | Процесс работы, стиль кода, правила архитектуры, особенности Next.js (его читают и AI-ассистенты) |
+| [`DEPLOY.md`](../DEPLOY.md) | Устройство сервера, автоматический и ручной деплой, настройка нового сервера, nginx |
+| [`dev/infrastructure.md`](../dev/infrastructure.md) | Сервисы, переменные окружения, cron-задачи, мониторинг, бэкапы, чек-лист запуска prod |
 | [`dev/runbooks/restore-db.md`](../dev/runbooks/restore-db.md) | Восстановление базы из бэкапа |
-| [`dev/support-notes.md`](../dev/support-notes.md) | Заметки для поддержки (на русском) |
-| [`dev/roadmap.md`](../dev/roadmap.md) | Roadmap |
+| [`dev/roadmap.md`](../dev/roadmap.md) | Что сделано и что осталось |
+| [`dev/features/`](../dev/features/) | Текущая фича и история завершённых |
 | [`dev/specs/`](../dev/specs/) | Спеки фич |
-| [`design.md`](../design.md), [`figma.md`](../figma.md) | Дизайн-система и заметки по Figma |
-| [`README.md`](../README.md) | Быстрый старт, E2E и нагрузочные тесты |
-| [`perf/README.md`](../perf/README.md) | Тесты производительности |
+| [`perf/README.md`](../perf/README.md) | Нагрузочные тесты: правила безопасности, запуск, чтение результатов |
+| [`design.md`](../design.md), [`figma.md`](../figma.md) | Правила дизайн-системы; структура файла Figma и реестр компонентов |
+| [`docs/manager-guide.ru.md`](manager-guide.ru.md) | Нетехнический обзор для менеджера и ответы для поддержки (на русском) |
 | `/admin/help` | Инструкция по админке для команды (в приложении, `lib/admin/manualContent.ts`) |
-| [`docs/manager-guide.ru.md`](manager-guide.ru.md) | Нетехнический обзор для менеджера (на русском) |
+| `AGENTS.md` | Генерируется `next dev` для AI-ассистентов — не редактировать |

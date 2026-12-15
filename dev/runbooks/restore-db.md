@@ -36,7 +36,7 @@ Drill — a scratch database next to prod:
 createdb -h localhost -U <db-user> bm_restore_check
 psql -h localhost -U <db-user> -d bm_restore_check -v ON_ERROR_STOP=1 -f /tmp/restore.sql
 ```
-Real recovery — on a new server, create the prod database and user first (`dev/infrastructure.md`, server setup), load the dump into it the same way, then deploy the app (its `prisma migrate deploy` sees the migrations already applied), restore `.env.production` from the team's local copies and point DNS at the new server.
+Real recovery — on a new server, create the prod database and user first ([`DEPLOY.md`](../../DEPLOY.md) «Setting up a new server → Databases»), load the dump into it the same way, then deploy the app (its `prisma migrate deploy` sees the migrations already applied), restore `.env.production` from the team's local copies and point DNS at the new server.
 
 ## 4. Verify
 Compare row counts with production (drill) or with what you expect (recovery):

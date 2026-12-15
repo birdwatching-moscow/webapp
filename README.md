@@ -1,52 +1,57 @@
-## Getting Started
-Start Docker app
-docker compose up -d
-Open TablePlus → connect to `localhost:5432` / database `birdwatching_moscow` / user `postgres` / password `devpassword`
-Start the Next.js dev server: 
-pnpm dev
+# Birdwatching Moscow
 
-## E2E Tests (Playwright)
+Website of [Birdwatching Moscow](https://birdwatching.moscow): birdwatching walks in Moscow with online ticket sales, expeditions, the BirdID course, private events, gift certificates, and an admin panel for the team.
 
-Tests live in `e2e/`. Structure: Page Object Model (`e2e/pages/`), custom fixtures (`e2e/fixtures/`), Zod API schemas (`e2e/schemas/`).
+Next.js 16 · React 19 · TypeScript · PostgreSQL + Prisma 7 · Auth.js · ЮKassa · Yandex Cloud (Postbox, Object Storage) · Selectel VPS
 
-Install browsers once (first time only):
-pnpm exec playwright install --with-deps chromium
+## Quick start
 
-Run all E2E tests locally (requires `pnpm dev` running):
-pnpm exec playwright test
+Requirements: Node.js LTS, pnpm, Docker.
 
-Run only API tests (no browser, no server needed):
-pnpm exec playwright test --project=api
+```bash
+docker compose up -d                 # PostgreSQL on localhost:5432
+pnpm install
+cp .env.example .env.local           # fill DATABASE_URL and AUTH_SECRET
+set -a; source .env.local; set +a    # the Prisma CLI reads DATABASE_URL from the shell
+pnpm exec prisma generate
+pnpm exec prisma migrate dev
+pnpm exec prisma db seed             # test walks, expeditions and an admin user
+pnpm dev                             # http://localhost:3000
+```
 
-Open the HTML report after a local run:
-pnpm exec playwright show-report
+Payments run in stub mode and emails are skipped until you configure them — see the [developer guide](docs/developer-guide.en.md#3-local-setup).
 
-On CI the tests run automatically on every push/PR to `staging` (3 shards in parallel, reports merged into one HTML artifact).
+## Commands
 
-Required GitHub secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+Always use the pnpm scripts — `pnpm dev` and `pnpm build` add `--webpack`, which the CSP setup needs.
 
-## Load Tests (k6)
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server |
+| `pnpm build` | Production build |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | TypeScript check |
+| `pnpm test` / `pnpm test:run` | Vitest (watch / once) |
+| `pnpm test:coverage` | Coverage report |
+| `pnpm exec playwright test` | E2E tests (needs `pnpm dev` running) |
+| `pnpm perf:*` | Load tests — read [`perf/README.md`](perf/README.md) first |
 
-Scripts live in `k6/`. Requires Docker.
+## Documentation
 
-Three scenarios for `POST /api/auth/check-email`:
+| I want to… | Read |
+|---|---|
+| Understand how the project works | Developer guide: [English](docs/developer-guide.en.md) · [Русский](docs/developer-guide.ru.md) |
+| Explain the site to a non-technical person | [Руководство для менеджера](docs/manager-guide.ru.md) (Russian) |
+| Know the team's process and code rules | [`CLAUDE.md`](CLAUDE.md) |
+| Set up a server or deploy by hand | [`DEPLOY.md`](DEPLOY.md) |
+| Configure services, cron, monitoring, backups | [`dev/infrastructure.md`](dev/infrastructure.md) |
+| Restore the database | [`dev/runbooks/restore-db.md`](dev/runbooks/restore-db.md) |
+| See what's done and what's next | [`dev/roadmap.md`](dev/roadmap.md), [`dev/features/features-history.md`](dev/features/features-history.md) |
+| Read a feature's spec | [`dev/specs/`](dev/specs/) |
+| Run load tests | [`perf/README.md`](perf/README.md) |
+| Follow the design system | [`design.md`](design.md), [`figma.md`](figma.md) |
+| Work in the admin panel | `/admin/help` in the app |
 
-Smoke — verify the endpoint is alive (1 VU, 10 requests):
-docker run --rm -v "<absolute-path-to-repo>/k6:/scripts" grafana/k6 run /scripts/check-email.js -e BASE_URL=<url> -e STAGING_USER=<user> -e STAGING_PASS=<pass> -e SCENARIO=smoke
+## Branches
 
-Load — realistic traffic, checks p95 < 300ms SLO (2 VUs, 60s):
-docker run --rm -v "<absolute-path-to-repo>/k6:/scripts" grafana/k6 run /scripts/check-email.js -e BASE_URL=<url> -e STAGING_USER=<user> -e STAGING_PASS=<pass> -e SCENARIO=load
-
-Boundary — ramps up to find where rate limiting kicks in:
-docker run --rm -v "<absolute-path-to-repo>/k6:/scripts" grafana/k6 run /scripts/check-email.js -e BASE_URL=<url> -e STAGING_USER=<user> -e STAGING_PASS=<pass> -e SCENARIO=boundary
-
-On CI: GitHub Actions → k6 Load Test → Run workflow → choose scenario (smoke/load/boundary).
-Thresholds: p(95) < 300ms on successful responses, server errors < 1%, rate-limited requests < 5% (load only).
-
-When to run each scenario:
-- smoke   — run manually before a release to verify the endpoint is alive
-- load    — run manually when changing auth logic, rate limiting, or DB queries on this endpoint
-- boundary — run manually when adjusting rate limit thresholds to understand the new limit
-
-k6 tests are NOT triggered automatically on push or PR — load tests generate real traffic against
-staging and would interfere with parallel Playwright runs. Launch them on demand via Run workflow.
+Work in a feature branch → PR into `staging` (CI + deploy to the staging server + E2E) → `staging` is merged into `main` by hand → production deploy. Details: [developer guide §11](docs/developer-guide.en.md#11-environments-branches-deployment).

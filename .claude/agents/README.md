@@ -1,6 +1,6 @@
 # Custom Subagents
 
-Custom Claude Code subagents for this project. These files go in your project's `.claude/agents/` folder.
+Custom Claude Code subagents for this project (`.claude/agents/`). Project documentation for people is listed in the root [`README.md`](../../README.md).
 
 - `code-scanner.md` - Scans the codebase for security, performance and code quality issues
 - `refactor-scanner.md` - Identifies code that can be broken up or refactored
@@ -12,7 +12,7 @@ Custom Claude Code subagents for this project. These files go in your project's 
 - `devil.md` - Planning-phase devil's advocate that challenges requirements and architecture decisions
 - `ba.md` - Business analyst for requirements, user stories, and acceptance criteria before implementation
 - `qa.md` - E2E and integration testing specialist using Playwright MCP; covers user journeys, visual regression, and accessibility
-- `devops.md` - CI/CD and deployment specialist; owns GitHub Actions workflows, environment variables, Vercel config, and secret hygiene
+- `devops.md` - CI/CD and deployment specialist; owns GitHub Actions workflows, environment variables, VPS deploy config (see `DEPLOY.md`), and secret hygiene
 - `performance.md` - Next.js performance auditor; bundle size, Core Web Vitals, server/client split, ISR caching, animation CLS risk
 - `prisma.md` - Prisma data layer specialist; schema design, query patterns, migrations, N+1 prevention, type safety
 - `a11y.md` - Accessibility specialist; WCAG AA audits, keyboard navigation, ARIA patterns, focus management, live region announcements
