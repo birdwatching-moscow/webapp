@@ -23,8 +23,10 @@ test('a day is edited, and the public programme follows', async ({ page, p3, db,
   await saveAndWait(form, page)
 
   expect((await expeditionChildren(db, id)).days.find((d) => d.dayNumber === 2)?.title).toBe(newTitle)
+  // The programme shows one day at a time: open the second tab
   await guestView.goto(`/expeditions/${slug}`)
-  await expect(guestView.getByText(newTitle).first()).toBeAttached()
+  await guestView.getByRole('tab').nth(1).click()
+  await expect(guestView.getByRole('tabpanel')).toContainText(newTitle)
   await expect(guestView.getByText(EXPEDITION_CONTENT.dayTitle(2), { exact: true })).toHaveCount(0)
 })
 
@@ -60,7 +62,7 @@ test('dragging a day renumbers the programme', async ({ page, p3, db }) => {
   await form.goto(id)
   await form.programmeTab.click()
 
-  await form.day(3).dragTo(form.day(1))
+  await form.dragDay(3, 1)
   await expect(form.dayTitle(1)).toHaveValue(EXPEDITION_CONTENT.dayTitle(3))
   await saveAndWait(form, page)
 
@@ -69,6 +71,8 @@ test('dragging a day renumbers the programme', async ({ page, p3, db }) => {
   expect(days[0].title).toBe(EXPEDITION_CONTENT.dayTitle(3))
 })
 
+// syncDaysToDates keeps one day per calendar day (plus day 0): days past the new end are dropped,
+// content and all, without a confirm (e2e-p3c Finding 6; the app is left as is, Decision 5).
 test('moving the end date earlier leaves fewer days', async ({ page, p3, db }) => {
   const { id } = await insertExpedition(db, { title: p3.name('Shorter exp'), status: 'ACTIVE', complete: true })
   const form = new AdminExpeditionForm(page)
@@ -77,5 +81,5 @@ test('moving the end date earlier leaves fewer days', async ({ page, p3, db }) =
   await form.field('Окончание').fill('2099-12-21')
   await saveAndWait(form, page)
 
-  expect((await expeditionChildren(db, id)).days).toHaveLength(2)
+  expect((await expeditionChildren(db, id)).days.map((d) => d.dayNumber)).toEqual([1, 2])
 })

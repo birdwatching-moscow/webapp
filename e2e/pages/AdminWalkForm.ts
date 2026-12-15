@@ -19,11 +19,11 @@ export class AdminWalkForm extends AdminEventForm {
   }
 
   async gotoNew(): Promise<void> {
-    await this.page.goto('/admin/walks/new')
+    await this.open('/admin/walks/new')
   }
 
   async goto(id: string): Promise<void> {
-    await this.page.goto(`/admin/walks/${id}`)
+    await this.open(`/admin/walks/${id}`)
   }
 
   get guide(): Locator {

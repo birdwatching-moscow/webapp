@@ -30,6 +30,15 @@ export class AdminEventForm {
     this.coverCredit = page.getByLabel('Подпись к фото').first()
   }
 
+  /**
+   * Opens a form page and waits until it has hydrated. A field edited before hydration is reset to the
+   * server's value when React takes over, so the test's change would be silently lost.
+   */
+  protected async open(path: string): Promise<void> {
+    await this.page.goto(path)
+    await this.page.waitForLoadState('networkidle')
+  }
+
   /** The input, textarea or select of the field whose label reads exactly `label`, within `scope`. */
   field(label: string, scope: Page | Locator = this.page): Locator {
     return scope

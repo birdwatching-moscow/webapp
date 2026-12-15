@@ -15,6 +15,8 @@ test('a complete, saved draft is published and shows everything on its page', as
   await expect(form.badge).toHaveText('Черновик')
   await expect(form.publishButton).toBeDisabled()
 
+  // The list is empty, so it has no input until a row is added
+  await form.addButtonIn('Не входит в стоимость').click()
   await form.excluded(0).fill('Авиаперелёт до Махачкалы')
   await expect(form.publishButton).toBeDisabled()
   await form.saveButton.click()

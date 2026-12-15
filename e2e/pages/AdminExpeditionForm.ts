@@ -23,11 +23,11 @@ export class AdminExpeditionForm extends AdminEventForm {
   }
 
   async gotoNew(): Promise<void> {
-    await this.page.goto('/admin/expeditions/new')
+    await this.open('/admin/expeditions/new')
   }
 
   async goto(id: string): Promise<void> {
-    await this.page.goto(`/admin/expeditions/${id}`)
+    await this.open(`/admin/expeditions/${id}`)
   }
 
   get spotsTotal(): Locator {
@@ -36,7 +36,7 @@ export class AdminExpeditionForm extends AdminEventForm {
 
   /** «Короткое описание» (the main section's description). */
   get description(): Locator {
-    return this.field('Описание')
+    return this.field('Короткое описание')
   }
 
   get aboutText(): Locator {
@@ -66,6 +66,19 @@ export class AdminExpeditionForm extends AdminEventForm {
   /** A day card on the «Программа» tab, by its heading «День N». */
   day(number: number): Locator {
     return this.page.locator('[draggable]').filter({ has: this.page.getByRole('heading', { level: 2, name: `День ${number}`, exact: true }) })
+  }
+
+  /**
+   * Drags day card `from` onto `to`. Playwright's dragTo does not fire these HTML5 drag events, so they
+   * are dispatched (dragstart on the source, dragover and drop on the target, dragend on the source).
+   */
+  async dragDay(from: number, to: number): Promise<void> {
+    const dataTransfer = await this.page.evaluateHandle(() => new DataTransfer())
+    await this.day(from).dispatchEvent('dragstart', { dataTransfer })
+    await this.day(to).dispatchEvent('dragenter', { dataTransfer })
+    await this.day(to).dispatchEvent('dragover', { dataTransfer })
+    await this.day(to).dispatchEvent('drop', { dataTransfer })
+    await this.day(from).dispatchEvent('dragend', { dataTransfer })
   }
 
   dayTitle(number: number): Locator {

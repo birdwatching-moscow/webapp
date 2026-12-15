@@ -52,7 +52,8 @@ test('a second ticket type needs a description, and a blank price reads «По �
   expect((await expeditionChildren(db, id)).ticketTypes).toHaveLength(2)
 
   await guestView.goto(`/expeditions/${slug}`)
-  await expect(guestView.getByText('Премиум')).toBeVisible()
+  // The price card shows a ticket type by its description
+  await expect(guestView.getByText('Отдельный номер')).toBeVisible()
   await expect(guestView.getByText('По запросу')).toBeVisible()
 })
 
