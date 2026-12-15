@@ -15,6 +15,8 @@ type Props = {
   coverPhotoUrl: string
   coverPhotoCredit?: string | null
   isSoldOut: boolean
+  /** Where «Записаться» scrolls to: the section holding the request button or the request form. */
+  signUpHref: string
 }
 
 export const ExpeditionHero = ({
@@ -29,6 +31,7 @@ export const ExpeditionHero = ({
   coverPhotoUrl,
   coverPhotoCredit,
   isSoldOut,
+  signUpHref,
 }: Props) => {
   const dateRange = formatExpeditionDate(startsAt, endsAt)
 
@@ -74,7 +77,7 @@ export const ExpeditionHero = ({
         </div>
 
         {!isSoldOut && (
-          <Button as="a" href="#payment" size="lg" fullWidth className={styles.cta}>
+          <Button as="a" href={signUpHref} size="lg" fullWidth className={styles.cta}>
             Записаться
           </Button>
         )}

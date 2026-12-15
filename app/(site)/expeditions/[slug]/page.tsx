@@ -56,6 +56,7 @@ export default async function ExpeditionPage({ params }: Props) {
         coverPhotoUrl={expedition.coverPhotoUrl}
         coverPhotoCredit={expedition.coverPhotoCredit}
         isSoldOut={isSoldOut}
+        signUpHref={useModal ? '#pricing' : '#contact'}
       />
 
       {expedition.aboutTitle && expedition.aboutText && (
