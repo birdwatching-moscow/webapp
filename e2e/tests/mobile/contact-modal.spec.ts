@@ -33,7 +33,8 @@ test('the contact modal fits the screen and every field can be reached', async (
   await expectReachable(form.consent, 'consent')
   await expectReachable(form.submitButton, '«Отправить»')
 
-  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  // Two buttons are named «Закрыть»: the × in the title bar and the footer button; use the footer one
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).last().click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   expect(sent).toEqual([])
