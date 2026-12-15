@@ -7,7 +7,9 @@ import { teamMemberByName } from '../../support/adminDb'
 // e2e-p3 SC7: team members made in the admin show on /about at once; a guide of an active walk
 // cannot be deleted.
 
-const PHOTO = '/images/parks/gbs.jpg'
+// The photo field is type="url": the browser refuses a relative path, and an upload always returns an
+// absolute URL. placeholder.example.com is allowed for test data in next.config.ts (the image never loads).
+const PHOTO = 'https://placeholder.example.com/e2e-team.jpg'
 
 const fillRequired = async (page: Page, { name, photo }: { name: string; photo?: string }) => {
   await page.locator('#name').fill(name)
