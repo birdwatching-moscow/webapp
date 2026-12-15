@@ -15,6 +15,10 @@ import { connectTestDb, type TestDb } from '../support/db'
 import { ADMIN_STATE } from '../support/authStates'
 import { watchPage, type PageHealth } from '../support/pageHealth'
 import { CookieBanner } from '../pages/CookieBanner'
+import { cleanupTag, p3Name, p3Tag, restoreP3SoldWalk } from '../support/adminDb'
+import { P3_SOLD_WALK } from './seedData'
+
+let p3Counter = 0
 
 let ipCounter = 0
 
@@ -33,6 +37,13 @@ type Fixtures = {
   adminView: Page
   /** Records browser errors and answers allowlisted third parties locally (e2e/support/pageHealth.ts). */
   health: PageHealth
+  /** A visitor's window (no session), next to the admin's own page. */
+  guestView: Page
+  /**
+   * admin-edit: this attempt's tag and a namer for the rows it creates. Before the test the P3
+   * seeded rows are put back as seeded; after it (also after a failure) its own rows are deleted.
+   */
+  p3: { tag: string; name(label: string): string }
 }
 
 type Options = {
@@ -56,6 +67,22 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       await context.addInitScript((key) => localStorage.setItem(key, 'accepted'), CookieBanner.STORAGE_KEY)
     }
     await use(context)
+  },
+
+  guestView: async ({ browser, baseURL, httpCredentials }, use) => {
+    const context = await browser.newContext({ baseURL, httpCredentials })
+    await use(await context.newPage())
+    await context.close()
+  },
+
+  p3: async ({ db }, use, testInfo) => {
+    const tag = p3Tag(testInfo, ++p3Counter)
+    await restoreP3SoldWalk(db, P3_SOLD_WALK)
+    try {
+      await use({ tag, name: (label: string) => p3Name(tag, label) })
+    } finally {
+      await cleanupTag(db, tag)
+    }
   },
 
   health: async ({ page, baseURL }, use) => {

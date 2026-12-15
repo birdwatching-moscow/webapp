@@ -54,29 +54,32 @@ describe('updateTeamMember', () => {
 })
 
 describe('deleteTeamMember', () => {
-  it('throws with "гидом на" when member is assigned as guide on walks or expeditions', async () => {
+  // Refusals are returned, not thrown: a production build hides a thrown message from the admin
+  // (e2e-p3: «Minified React error #441» instead of the reason).
+  it('refuses with "гидом на" when member is assigned as guide on walks or expeditions', async () => {
     walkMock.count.mockResolvedValue(2)
     expeditionMock.count.mockResolvedValue(1)
-    await expect(deleteTeamMember(1)).rejects.toThrow(/гидом на/)
+    await expect(deleteTeamMember(1)).resolves.toEqual({ ok: false, error: expect.stringMatching(/гидом на 3/) })
+    expect(teamMemberMock.delete).not.toHaveBeenCalled()
   })
 
-  it('throws even when assigned only to walks (count > 0)', async () => {
+  it('refuses even when assigned only to walks (count > 0)', async () => {
     walkMock.count.mockResolvedValue(1)
     expeditionMock.count.mockResolvedValue(0)
-    await expect(deleteTeamMember(1)).rejects.toThrow(/гидом на/)
+    await expect(deleteTeamMember(1)).resolves.toEqual({ ok: false, error: expect.stringMatching(/гидом на 1/) })
   })
 
-  it('throws even when assigned only to expeditions (count > 0)', async () => {
+  it('refuses even when assigned only to expeditions (count > 0)', async () => {
     walkMock.count.mockResolvedValue(0)
     expeditionMock.count.mockResolvedValue(1)
-    await expect(deleteTeamMember(1)).rejects.toThrow(/гидом на/)
+    await expect(deleteTeamMember(1)).resolves.toEqual({ ok: false, error: expect.stringMatching(/гидом на/) })
   })
 
   it('deletes when member is not assigned to any events', async () => {
     walkMock.count.mockResolvedValue(0)
     expeditionMock.count.mockResolvedValue(0)
     teamMemberMock.delete.mockResolvedValue({ id: 1 })
-    await deleteTeamMember(1)
+    await expect(deleteTeamMember(1)).resolves.toEqual({ ok: true })
     expect(teamMemberMock.delete).toHaveBeenCalled()
   })
 })

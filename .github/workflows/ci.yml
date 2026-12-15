@@ -137,7 +137,7 @@ jobs:
 
       # Playwright starts the app (pnpm start) through webServer in playwright.config.ts
       - name: Run E2E tests
-        run: pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin --project=forms --project=pages --project=mobile
+        run: pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin --project=forms --project=pages --project=mobile --project=admin-edit
 
       - name: Upload Playwright report
         if: failure()

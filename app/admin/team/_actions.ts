@@ -1,4 +1,5 @@
 'use server'
+import type { ActionResult } from '@/types/actionResult'
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
@@ -71,7 +72,8 @@ export async function reorderTeamMembers(orderedIds: number[]): Promise<void> {
   )
 }
 
-export async function deleteTeamMember(id: number): Promise<void> {
+/** A refusal is returned, not thrown: production builds hide a thrown message from the admin. */
+export async function deleteTeamMember(id: number): Promise<ActionResult> {
   await requireAdmin()
   const [walkCount, expeditionCount] = await Promise.all([
     prisma.walk.count({ where: { guideId: id, status: EventStatus.ACTIVE } }),
@@ -79,7 +81,11 @@ export async function deleteTeamMember(id: number): Promise<void> {
   ])
   const total = walkCount + expeditionCount
   if (total > 0) {
-    throw new Error(`Участник назначен гидом на ${total} активных ${total === 1 ? 'событие' : 'события'}. Сначала снимите его с событий.`)
+    return {
+      ok: false,
+      error: `Участник назначен гидом на ${total} активных ${total === 1 ? 'событие' : 'события'}. Сначала снимите его с событий.`,
+    }
   }
   await prisma.teamMember.delete({ where: { id } })
+  return { ok: true }
 }

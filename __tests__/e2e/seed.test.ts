@@ -15,6 +15,11 @@ import {
   E2E_USER,
   E2E_USER2,
   E2E_USERS,
+  P3_BUYER,
+  P3_GUIDE,
+  P3_MARKER,
+  P3_SOLD_ORDER,
+  P3_SOLD_WALK,
   FOREIGN_ORDER,
   HOLD_WALK,
   SOLD_OUT_WALK,
@@ -107,6 +112,16 @@ describe('E2E seed: reset', () => {
     expect(at).toBeLessThan(calls.findIndex(c => c.method === 'create'))
   })
 
+  it.each(['walk', 'faq', 'teamMember'])('deletes every %s carrying the P3 marker before creating anything', async (model) => {
+    const calls = await run()
+    const deletes = calls.filter(c => c.model === model && c.method === 'deleteMany')
+    const firstCreate = calls.findIndex(c => c.method === 'create')
+
+    const marked = deletes.find(c => JSON.stringify(c.args).includes(P3_MARKER))
+    expect(marked, `${model} deleteMany by marker`).toBeDefined()
+    expect(calls.indexOf(marked!)).toBeLessThan(firstCreate)
+  })
+
   it("deletes the seeded users' password reset tokens before the users", async () => {
     const calls = await run()
     const tokens = calls.findIndex(c => c.model === 'passwordResetToken' && c.method === 'deleteMany')
@@ -122,7 +137,7 @@ describe('E2E seed: reset', () => {
 })
 
 describe('E2E seed: data', () => {
-  it('creates the three USERs and two ADMINs with sessionVersion 0', async () => {
+  it('creates the USERs (one of them P3-only) and two ADMINs with sessionVersion 0', async () => {
     const users = creates(await run(), 'user')
 
     expect(users).toEqual([
@@ -131,6 +146,7 @@ describe('E2E seed: data', () => {
       expect.objectContaining({ id: E2E_LOGIN_USER.id, email: E2E_LOGIN_USER.email, role: 'USER', sessionVersion: 0 }),
       expect.objectContaining({ id: E2E_ADMIN.id, email: E2E_ADMIN.email, role: 'ADMIN', sessionVersion: 0 }),
       expect.objectContaining({ id: E2E_ADMIN_RESET.id, email: E2E_ADMIN_RESET.email, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P3_BUYER.id, email: P3_BUYER.email, role: 'USER', sessionVersion: 0 }),
     ])
   })
 
@@ -161,7 +177,7 @@ describe('E2E seed: data', () => {
       })
       expect(JSON.stringify(created?.ticketTypes)).toContain(String(walk.ticketTypes[0].id))
     }
-    expect(walks).toHaveLength(3)
+    expect(walks).toHaveLength(4) // three shared walks and the P3 sold walk
   })
 
   it('creates the two paid orders, each with one ticket for its owner', async () => {
@@ -177,7 +193,7 @@ describe('E2E seed: data', () => {
         walkId: order.walkId,
       })
     }
-    expect(tickets).toHaveLength(2)
+    expect(tickets).toHaveLength(3) // two shared paid orders and the P3 one
   })
 
   it('fills the sold-out walk and leaves the hold walk empty', async () => {
@@ -192,6 +208,27 @@ describe('E2E seed: data', () => {
     const birdIds = creates(await run(), 'birdId')
 
     expect(birdIds).toEqual([expect.objectContaining({ id: E2E_BIRDID.id, title: E2E_BIRDID.title })])
+  })
+
+  // e2e-p3 SC13: rows only the admin-edit project uses
+  it('creates the P3 guide, the sold P3 walk and its paid order with one ticket', async () => {
+    const calls = await run()
+
+    expect(creates(calls, 'teamMember')).toContainEqual(expect.objectContaining({ id: P3_GUIDE.id, name: P3_GUIDE.name }))
+    expect(creates(calls, 'walk').find(w => w.id === P3_SOLD_WALK.id)).toMatchObject({
+      slug: P3_SOLD_WALK.slug, title: P3_SOLD_WALK.title, capacity: P3_SOLD_WALK.capacity, status: 'ACTIVE', guideId: P3_GUIDE.id,
+    })
+    expect(creates(calls, 'user')).toContainEqual(expect.objectContaining({ id: P3_BUYER.id, email: P3_BUYER.email, role: 'USER' }))
+    expect(creates(calls, 'order').find(o => o.id === P3_SOLD_ORDER.id)).toMatchObject({ userId: P3_BUYER.id, status: 'PAID' })
+    expect(creates(calls, 'ticket').filter(t => t.walkId === P3_SOLD_WALK.id)).toHaveLength(1)
+  })
+
+  it('starts the P3 walk after every other seeded walk', async () => {
+    const walks = creates(await run(), 'walk')
+    const p3 = walks.find(w => w.id === P3_SOLD_WALK.id)!
+    for (const walk of walks.filter(w => w.id !== P3_SOLD_WALK.id)) {
+      expect((walk.startsAt as Date).getTime(), String(walk.slug)).toBeLessThan((p3.startsAt as Date).getTime())
+    }
   })
 
   it('creates one ACTIVE expedition', async () => {

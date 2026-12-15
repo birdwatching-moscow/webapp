@@ -33,7 +33,10 @@ export const E2E_ADMIN_RESET = {
   passwordResetRequired: true,
 } as const
 
-export const E2E_USERS = [E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET] as const
+/** e2e-p3: owns the paid order on the P3 sold walk; only the admin-edit project uses it. */
+export const P3_BUYER = { id: uuid(501), email: 'e2e-p3-buyer@example.test', name: 'E2E P3 Buyer', role: 'USER' } as const
+
+export const E2E_USERS = [E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET, P3_BUYER] as const
 
 /** The code the login tests plant in place of the emailed one. */
 export const E2E_LOGIN_CODE = '1234'
@@ -99,3 +102,26 @@ export const MISSING_ID = uuid(999)
 export const E2E_BIRDID = { id: 'singleton', title: '[E2E] BirdID' } as const
 
 export const E2E_EXPEDITION = { id: uuid(401), slug: 'e2e-expedition', title: '[E2E] Expedition' } as const
+
+// ─── e2e-p3: rows owned by the admin-edit project ────────────────────────────────────────────
+// No other project reads these, and admin-edit never writes the rows above. Everything P3 names
+// starts with this marker; the seed reset and the per-test cleanup delete by it.
+
+export const P3_MARKER = '[E2E-P3]'
+
+
+/** Guide of the sold walk: deleting it must be refused. Also the guide of walks the tests insert. */
+export const P3_GUIDE = { id: 900_101, name: `${P3_MARKER} Guide` } as const
+
+/** ACTIVE, capacity 5, one ticket sold: the quantity cannot go below 1. Starts after every other seeded walk. */
+export const P3_SOLD_WALK = {
+  id: uuid(601),
+  slug: 'e2e-p3-sold-walk',
+  title: `${P3_MARKER} Sold walk`,
+  capacity: 5,
+  priceKopecks: 150_000,
+  startsAt: '2099-12-31T18:00:00.000Z',
+  ticketTypes: [{ id: 900_201, name: ADULT_TICKET, priceKopecks: null }],
+} as const
+
+export const P3_SOLD_ORDER = { id: uuid(611), userId: P3_BUYER.id, walkId: P3_SOLD_WALK.id, ticketId: uuid(621) } as const
