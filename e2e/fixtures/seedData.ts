@@ -50,12 +50,14 @@ export const E2E_SUPERADMIN = {
 export const P3_STALE_SUPERADMIN = { id: uuid(503), email: 'e2e-p3-stale@example.test', name: 'E2E P3 Stale', role: 'SUPERADMIN' } as const
 /** e2e-p3b: blocked and unblocked by the ADMIN. */
 export const P3_USER_BLOCK = { id: uuid(504), email: 'e2e-p3-block@example.test', name: 'E2E P3 Block', role: 'USER' } as const
-/** e2e-p3b: its role is changed by the SUPERADMIN. */
+/** e2e-p3b: its role is changed by the SUPERADMIN (users-roles only). */
 export const P3_USER_ROLE = { id: uuid(505), email: 'e2e-p3-role@example.test', name: 'E2E P3 Role', role: 'USER' } as const
+/** e2e-p3b: the stale SUPERADMIN tries to change its role (refusals only; never the same row as users-roles). */
+export const P3_USER_REFUSAL = { id: uuid(506), email: 'e2e-p3-refusal@example.test', name: 'E2E P3 Refusal', role: 'USER' } as const
 
 export const E2E_USERS = [
   E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET,
-  P3_BUYER, E2E_SUPERADMIN, P3_STALE_SUPERADMIN, P3_USER_BLOCK, P3_USER_ROLE,
+  P3_BUYER, E2E_SUPERADMIN, P3_STALE_SUPERADMIN, P3_USER_BLOCK, P3_USER_ROLE, P3_USER_REFUSAL,
 ] as const
 
 /** The code the login tests plant in place of the emailed one. */
