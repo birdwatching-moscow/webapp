@@ -13,6 +13,8 @@ import { AdminPage } from '../pages/AdminPage'
 import { uniqueIp } from '../support/isolation'
 import { connectTestDb, type TestDb } from '../support/db'
 import { ADMIN_STATE } from '../support/authStates'
+import { watchPage, type PageHealth } from '../support/pageHealth'
+import { CookieBanner } from '../pages/CookieBanner'
 
 let ipCounter = 0
 
@@ -29,11 +31,15 @@ type Fixtures = {
   adminPage: AdminPage
   /** A second browser window signed in as the seeded admin, next to the test's own (guest) page. */
   adminView: Page
+  /** Records browser errors and answers allowlisted third parties locally (e2e/support/pageHealth.ts). */
+  health: PageHealth
 }
 
 type Options = {
   /** Give this test its own X-Real-IP, so per-IP rate limits never carry over between tests (local target only). */
   isolateIp: boolean
+  /** 'accepted' stores the cookie choice before any page script runs, so the banner never shows. */
+  cookieConsent: 'accepted' | 'unset'
 }
 
 type WorkerFixtures = {
@@ -43,6 +49,18 @@ type WorkerFixtures = {
 
 export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   isolateIp: [false, { option: true }],
+  cookieConsent: ['unset', { option: true }],
+
+  context: async ({ context, cookieConsent }, use) => {
+    if (cookieConsent === 'accepted') {
+      await context.addInitScript((key) => localStorage.setItem(key, 'accepted'), CookieBanner.STORAGE_KEY)
+    }
+    await use(context)
+  },
+
+  health: async ({ page, baseURL }, use) => {
+    await use(await watchPage(page, baseURL!))
+  },
 
   // The app reads X-Real-IP first (lib/clientIp.ts); in production nginx always overwrites it.
   extraHTTPHeaders: async ({ extraHTTPHeaders, isolateIp }, use, testInfo) => {

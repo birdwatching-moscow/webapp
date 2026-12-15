@@ -95,4 +95,7 @@ export const E2E_ORDERS = [BUYER_ORDER, FOREIGN_ORDER] as const
 /** No order or ticket ever has this id. */
 export const MISSING_ID = uuid(999)
 
+/** The BirdID page is read from this singleton row (lib/birdid.ts); without it the page has no heading. */
+export const E2E_BIRDID = { id: 'singleton', title: '[E2E] BirdID' } as const
+
 export const E2E_EXPEDITION = { id: uuid(401), slug: 'e2e-expedition', title: '[E2E] Expedition' } as const
