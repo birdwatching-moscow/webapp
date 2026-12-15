@@ -33,7 +33,7 @@ Always use the pnpm scripts — `pnpm dev` and `pnpm build` add `--webpack`, whi
 | `pnpm typecheck` | TypeScript check |
 | `pnpm test` / `pnpm test:run` | Vitest (watch / once) |
 | `pnpm test:coverage` | Coverage report |
-| `pnpm exec playwright test` | E2E tests (needs `pnpm dev` running) |
+| `pnpm exec playwright test` | E2E tests (local run: [developer guide §12](docs/developer-guide.en.md#12-tests)) |
 | `pnpm perf:*` | Load tests — read [`perf/README.md`](perf/README.md) first |
 
 ## Documentation
@@ -54,4 +54,4 @@ Always use the pnpm scripts — `pnpm dev` and `pnpm build` add `--webpack`, whi
 
 ## Branches
 
-Work in a feature branch → PR into `staging` (CI + deploy to the staging server + E2E) → `staging` is merged into `main` by hand → production deploy. Details: [developer guide §11](docs/developer-guide.en.md#11-environments-branches-deployment).
+Work in a feature branch → PR into `staging` (CI with E2E + deploy to the staging server + staging smoke) → `staging` is merged into `main` by hand → production deploy. Details: [developer guide §11](docs/developer-guide.en.md#11-environments-branches-deployment).

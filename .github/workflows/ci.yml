@@ -6,6 +6,7 @@ on:
   # staging too: PRs into staging (including Dependabot's) would otherwise get no lint, typecheck or unit tests
   pull_request:
     branches: [main, staging]
+  workflow_dispatch:
 
 env:
   NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -53,3 +54,95 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  # The money/ticket flows against an app built from this PR, on a fresh DB seeded by e2e/seed.ts
+  # (dev/specs/e2e-coverage/spec.md). Every value below is a CI-only dummy: no repository secrets, so
+  # Dependabot PRs run it too. Required check on staging and main: keep the name and add no path filters.
+  e2e:
+    name: E2E (local app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    concurrency:
+      group: e2e-${{ github.ref }}
+      cancel-in-progress: true
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
+      AUTH_SECRET: ci-only-e2e-auth-secret-not-used-anywhere-else
+      AUTH_URL: http://localhost:3000
+      APP_URL: http://localhost:3000
+      BASE_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      YOOKASSA_MODE: stub
+      YOOKASSA_VERIFY_IP: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v4
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Migrate database
+        run: pnpm exec prisma migrate deploy
+
+      # Twice: the second run proves the seed resets its own data
+      - name: Seed E2E data
+        run: pnpm e2e:seed && pnpm e2e:seed
+
+      - name: Build
+        run: pnpm build
+        env:
+          NODE_ENV: production
+
+      # Playwright starts the app (pnpm start) through webServer in playwright.config.ts
+      - name: Run E2E tests
+        run: pnpm exec playwright test --project=smoke --project=api --project=purchase
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: playwright-report/
+          retention-days: 7

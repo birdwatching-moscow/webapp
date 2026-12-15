@@ -1,32 +1,33 @@
 name: Playwright E2E
 
+# Post-deploy smoke of staging: read-only checks that the deployed app is wired up (stub payments, key
+# pages). The money/ticket flows run on every PR in ci.yml ("E2E (local app)") against the PR's own app.
 on:
   # After the staging deploy, not on the push itself: on push, E2E started together with Deploy and usually
   # tested the previous version. workflow_run uses this file from the default branch (main), so it must be on
-  # main too, and it checks out main by default: every checkout below takes the deployed commit instead.
+  # main too, and it checks out main by default: the checkout below takes the deployed commit instead.
   workflow_run:
     workflows: [Deploy]
     types: [completed]
     branches: [staging]
-  pull_request:
-    branches: [staging]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-staging
+  cancel-in-progress: false
 
 jobs:
-  test:
-    name: E2E (shard ${{ matrix.shard }})
-    # After a deploy: only a successful one. On PRs: not for Dependabot, whose runs get no repository secrets
-    # (STAGING_URL is empty); E2E tests the deployed staging anyway, so updates get E2E after their deploy.
+  smoke:
+    name: Staging smoke
+    # After a deploy: only a successful one. By hand: always.
     if: >-
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'pull_request' && github.actor != 'dependabot[bot]')
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ['1/3', '2/3', '3/3']
+    timeout-minutes: 15
 
     steps:
-      # The deployed commit after a deploy; empty on PRs, which keeps the default
+      # The deployed commit after a deploy; empty when started by hand, which keeps the default
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
@@ -50,56 +51,15 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run Playwright tests
-        run: pnpm exec playwright test --shard=${{ matrix.shard }}
+      - name: Run smoke tests
+        run: pnpm exec playwright test --project=smoke
         env:
           BASE_URL: ${{ secrets.STAGING_URL }}
           STAGING_USER: ${{ secrets.STAGING_USER }}
           STAGING_PASS: ${{ secrets.STAGING_PASS }}
-          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
-          E2E_USER_ID: ${{ secrets.E2E_USER_ID }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
-      - name: Upload blob report
+      - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: blob-report-${{ strategy.job-index }}
-          path: blob-report/
-          retention-days: 1
-
-  merge-reports:
-    name: Merge reports & publish
-    needs: test
-    if: always() && needs.test.result != 'skipped'
-    runs-on: ubuntu-latest
-
-    steps:
-      # The deployed commit after a deploy; empty on PRs, which keeps the default
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - uses: pnpm/action-setup@v4
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Download all blob reports
-        uses: actions/download-artifact@v4
-        with:
-          path: all-blob-reports
-          pattern: blob-report-*
-          merge-multiple: true
-
-      - name: Merge reports
-        run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
-
-      - name: Upload HTML report
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

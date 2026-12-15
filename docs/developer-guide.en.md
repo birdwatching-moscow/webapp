@@ -78,7 +78,7 @@ pnpm typecheck       # tsc --noEmit
 pnpm test            # Vitest, watch mode
 pnpm test:run        # Vitest, once (as in CI)
 pnpm test:coverage   # coverage report
-pnpm exec playwright test   # E2E (needs pnpm dev running)
+pnpm e2e:seed        # E2E test data into a local DB (see §12)
 ```
 
 ---
@@ -219,8 +219,8 @@ Both environments run on one Selectel VPS, each with its own database and its ow
 
 **Workflow:**
 1. Create a branch from `staging` (`kebab-case`, same name as the spec folder).
-2. Open a PR **into `staging`**. CI runs lint, typecheck, tests, build and `pnpm audit`.
-3. After the merge, GitHub Actions deploys staging (`.github/workflows/deploy.yml`): `git reset --hard`, `pnpm install`, `prisma migrate deploy`, build into a side folder, swap, `pm2 restart`. Playwright E2E runs against staging.
+2. Open a PR **into `staging`**. CI runs lint, typecheck, tests, build and `pnpm audit`, and the E2E job runs the purchase flows against an app built from the PR (§12).
+3. After the merge, GitHub Actions deploys staging (`.github/workflows/deploy.yml`): `git reset --hard`, `pnpm install`, `prisma migrate deploy`, build into a side folder, swap, `pm2 restart`. A short read-only Playwright smoke then checks staging.
 4. Production is updated **manually** by merging `staging` into `main`; the same workflow deploys prod.
 
 Files read by GitHub from the default branch (`dependabot.yml`, `workflow_run` workflows) only take effect once they are on `main`.
@@ -233,17 +233,38 @@ Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring
 
 **Unit and integration — Vitest + Testing Library.** Files in `__tests__/`, folders mirror the source (`__tests__/lib/…`, `__tests__/api/…`). Run `pnpm test:run`. Some tests read config and docs on purpose (workflows, `ecosystem.config.cjs`, `dependabot.yml`, the backup docs) — when you change those files, a failing test is expected; update it deliberately, in the same PR.
 
-**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/` (`api/` needs no browser).
+**E2E — Playwright**, in `e2e/`: page objects in `e2e/pages/`, fixtures in `e2e/fixtures/`, helpers in `e2e/support/`, Zod schemas for API responses in `e2e/schemas/`, tests in `e2e/tests/`. Spec: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md). Projects:
+
+| Project | Folder | What | Runs against |
+|---|---|---|---|
+| `smoke` | `e2e/tests/smoke/` | read-only: key pages, the stub payment page and webhook are wired; no login | the local app, and staging after each deploy |
+| `api` | `e2e/tests/api/` | checkout, orders and check-email APIs (no browser) | the local app only |
+| `purchase` | `e2e/tests/purchase/` | buying a ticket, declined payment, sold-out walk, ticket page, profile | the local app only |
+
+The `api` and `purchase` projects need the data from `e2e/seed.ts` (`pnpm e2e:seed`): two users (`e2e-buyer@example.test`, `e2e-other@example.test`), a walk to buy (2 ticket types), a sold-out walk, a walk with one seat for the decline tests, two paid orders and an expedition; fixed ids in `e2e/fixtures/seedData.ts`. The seed refuses any database that is not on `localhost`, and deletes its own data before writing it again. `e2e/tests/auth.setup.ts` signs both users in by writing a session cookie signed with `AUTH_SECRET`, so the app and Playwright need the same value. Payments run in `YOOKASSA_MODE=stub` with `YOOKASSA_VERIFY_IP=false`; Playwright sets both, plus `APP_URL`, for the app it starts.
+
+Local run (use a separate database, so test data never mixes with your dev data; in Git Bash the Prisma CLI needs `DATABASE_URL` in the environment):
 
 ```bash
-pnpm exec playwright install --with-deps chromium   # once
-pnpm exec playwright test                           # all, against http://localhost:3000 (pnpm dev running)
-pnpm exec playwright test --project=api             # API tests only
-pnpm exec playwright show-report                    # HTML report of the last run
-BASE_URL=https://<host> pnpm exec playwright test   # another server
+pnpm exec playwright install --with-deps chromium        # once
+docker compose up -d
+docker compose exec db psql -U postgres -c "CREATE DATABASE e2e"   # once
+export DATABASE_URL=postgresql://postgres:devpassword@localhost:5432/e2e
+export AUTH_SECRET=any-local-secret BASE_URL=http://localhost:3100
+pnpm exec prisma migrate deploy
+pnpm e2e:seed                 # again before every run: the tests use up the one-seat walk and the seat count
+NODE_ENV=production pnpm build
+pnpm exec playwright test     # starts pnpm start on BASE_URL's port; all projects
+pnpm exec playwright test --project=purchase             # one project
+pnpm exec playwright show-report                         # HTML report of the last run
 ```
 
-In CI (`.github/workflows/playwright.yml`) E2E runs on PRs into `staging` and after every staging deploy, against the staging server, in 3 shards merged into one HTML report (run artifact). Repository secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+`BASE_URL` points at a free port on purpose: outside CI Playwright reuses a server already answering on that port, and a `pnpm dev` on :3000 runs on your dev database. Against staging only the smoke project runs: `BASE_URL=https://<staging> STAGING_USER=… STAGING_PASS=… pnpm exec playwright test --project=smoke`.
+
+In CI:
+- **`E2E (local app)`** in `.github/workflows/ci.yml` runs on every PR into `staging` and `main` (also Dependabot's) and by hand: a Postgres service container, migrations, the seed (twice), `pnpm build`, then the `smoke`, `api` and `purchase` projects; about 10 minutes. It uses no repository secrets (every value is a CI-only dummy). It is a **required status check** on `staging` and `main` (Settings → Rules / Branches → Require status checks). On failure the HTML report is uploaded as the run artifact `e2e-report`.
+- **`.github/workflows/playwright.yml`** runs the `smoke` project against staging after every successful staging deploy, and by hand. Secrets: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`. It is a `workflow_run` workflow, so changes to it take effect only once they are on `main`.
+- Retries: 1 in CI. A red E2E is triaged by the author of the PR.
 
 **Load — k6**, in `perf/`: read [`perf/README.md`](../perf/README.md) before running anything (safety rules: never production, heavy runs locally only). `.github/workflows/perf.yml` runs a small version on PRs. The older `/api/auth/check-email` test is started by hand: Actions → *k6 Load Test*.
 

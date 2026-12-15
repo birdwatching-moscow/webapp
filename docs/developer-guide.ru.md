@@ -78,7 +78,7 @@ pnpm typecheck       # tsc --noEmit
 pnpm test            # Vitest в режиме наблюдения
 pnpm test:run        # Vitest один раз (как в CI)
 pnpm test:coverage   # отчёт о покрытии
-pnpm exec playwright test   # E2E (нужен запущенный pnpm dev)
+pnpm e2e:seed        # тестовые данные E2E в локальную базу (см. §12)
 ```
 
 ---
@@ -219,8 +219,8 @@ Cron-маршруты требуют `Authorization: Bearer $CRON_SECRET` и в�
 
 **Порядок работы:**
 1. Создайте ветку от `staging` (`kebab-case`, то же имя, что у папки спеки).
-2. Откройте PR **в `staging`**. CI запускает lint, typecheck, тесты, сборку и `pnpm audit`.
-3. После merge GitHub Actions деплоит staging (`.github/workflows/deploy.yml`): `git reset --hard`, `pnpm install`, `prisma migrate deploy`, сборка в отдельную папку, подмена, `pm2 restart`. На staging запускаются E2E-тесты Playwright.
+2. Откройте PR **в `staging`**. CI запускает lint, typecheck, тесты, сборку и `pnpm audit`, а E2E-джоба проверяет сценарии покупки на приложении, собранном из PR (§12).
+3. После merge GitHub Actions деплоит staging (`.github/workflows/deploy.yml`): `git reset --hard`, `pnpm install`, `prisma migrate deploy`, сборка в отдельную папку, подмена, `pm2 restart`. Затем короткий smoke-тест Playwright проверяет staging, ничего не меняя.
 4. Production обновляется **вручную** — merge `staging` в `main`; тот же workflow деплоит prod.
 
 Файлы, которые GitHub читает из ветки по умолчанию (`dependabot.yml`, workflow с `workflow_run`), начинают действовать только после попадания в `main`.
@@ -233,17 +233,38 @@ Cron-маршруты требуют `Authorization: Bearer $CRON_SECRET` и в�
 
 **Unit и интеграционные — Vitest + Testing Library.** Файлы в `__tests__/`, папки повторяют исходники (`__tests__/lib/…`, `__tests__/api/…`). Запуск: `pnpm test:run`. Некоторые тесты специально читают конфиги и документы (workflow, `ecosystem.config.cjs`, `dependabot.yml`, документы по бэкапам) — при изменении этих файлов падающий тест ожидаем; обновляйте его осознанно, в том же PR.
 
-**E2E — Playwright**, в `e2e/`: page objects в `e2e/pages/`, фикстуры в `e2e/fixtures/`, Zod-схемы ответов API в `e2e/schemas/`, тесты в `e2e/tests/` (`api/` работают без браузера).
+**E2E — Playwright**, в `e2e/`: page objects в `e2e/pages/`, фикстуры в `e2e/fixtures/`, помощники в `e2e/support/`, Zod-схемы ответов API в `e2e/schemas/`, тесты в `e2e/tests/`. Спека: [`dev/specs/e2e-coverage/spec.md`](../dev/specs/e2e-coverage/spec.md). Проекты:
+
+| Проект | Папка | Что | Против чего |
+|---|---|---|---|
+| `smoke` | `e2e/tests/smoke/` | только чтение: основные страницы, тестовая страница оплаты и webhook настроены; без входа | локальное приложение, и staging после каждого деплоя |
+| `api` | `e2e/tests/api/` | API checkout, заказов и check-email (без браузера) | только локальное приложение |
+| `purchase` | `e2e/tests/purchase/` | покупка билета, отклонённая оплата, распроданная прогулка, страница билета, профиль | только локальное приложение |
+
+Проектам `api` и `purchase` нужны данные из `e2e/seed.ts` (`pnpm e2e:seed`): два пользователя (`e2e-buyer@example.test`, `e2e-other@example.test`), прогулка для покупки (2 типа билетов), распроданная прогулка, прогулка с одним местом для тестов отказа, два оплаченных заказа и экспедиция; фиксированные id — в `e2e/fixtures/seedData.ts`. Сид отказывается работать с любой базой не на `localhost` и перед записью удаляет свои данные. `e2e/tests/auth.setup.ts` входит за обоих пользователей, записывая cookie сессии, подписанную `AUTH_SECRET`, поэтому у приложения и Playwright должно быть одно значение. Оплата идёт в `YOOKASSA_MODE=stub` с `YOOKASSA_VERIFY_IP=false`; Playwright задаёт оба, а также `APP_URL`, приложению, которое запускает.
+
+Локальный запуск (используйте отдельную базу, чтобы тестовые данные не смешивались с данными разработки; в Git Bash Prisma CLI нужен `DATABASE_URL` в окружении):
 
 ```bash
-pnpm exec playwright install --with-deps chromium   # один раз
-pnpm exec playwright test                           # все, против http://localhost:3000 (нужен запущенный pnpm dev)
-pnpm exec playwright test --project=api             # только API-тесты
-pnpm exec playwright show-report                    # HTML-отчёт последнего запуска
-BASE_URL=https://<host> pnpm exec playwright test   # другой сервер
+pnpm exec playwright install --with-deps chromium        # один раз
+docker compose up -d
+docker compose exec db psql -U postgres -c "CREATE DATABASE e2e"   # один раз
+export DATABASE_URL=postgresql://postgres:devpassword@localhost:5432/e2e
+export AUTH_SECRET=any-local-secret BASE_URL=http://localhost:3100
+pnpm exec prisma migrate deploy
+pnpm e2e:seed                 # заново перед каждым запуском: тесты занимают прогулку с одним местом и меняют число мест
+NODE_ENV=production pnpm build
+pnpm exec playwright test     # запускает pnpm start на порту из BASE_URL; все проекты
+pnpm exec playwright test --project=purchase             # один проект
+pnpm exec playwright show-report                         # HTML-отчёт последнего запуска
 ```
 
-В CI (`.github/workflows/playwright.yml`) E2E запускаются на PR в `staging` и после каждого деплоя staging, против staging-сервера, в 3 шарда, которые собираются в один HTML-отчёт (артефакт запуска). Секреты репозитория: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`, `AUTH_SECRET`, `E2E_USER_EMAIL`, `E2E_USER_ID`.
+`BASE_URL` намеренно указывает на свободный порт: вне CI Playwright использует сервер, который уже отвечает на этом порту, а `pnpm dev` на :3000 работает с базой разработки. Против staging запускается только smoke: `BASE_URL=https://<staging> STAGING_USER=… STAGING_PASS=… pnpm exec playwright test --project=smoke`.
+
+В CI:
+- **`E2E (local app)`** в `.github/workflows/ci.yml` запускается на каждом PR в `staging` и `main` (в том числе от Dependabot) и вручную: контейнер Postgres, миграции, сид (дважды), `pnpm build`, затем проекты `smoke`, `api` и `purchase`; около 10 минут. Секреты репозитория не нужны (все значения — заглушки только для CI). Это **обязательная проверка** для `staging` и `main` (Settings → Rules / Branches → Require status checks). При падении HTML-отчёт загружается как артефакт запуска `e2e-report`.
+- **`.github/workflows/playwright.yml`** запускает проект `smoke` против staging после каждого успешного деплоя staging и вручную. Секреты: `STAGING_URL`, `STAGING_USER`, `STAGING_PASS`. Это workflow с `workflow_run`, поэтому изменения в нём действуют только после попадания в `main`.
+- Повторы: 1 в CI. Красный E2E разбирает автор PR.
 
 **Нагрузочные — k6**, в `perf/`: прочитайте [`perf/README.md`](../perf/README.md) перед любым запуском (правила безопасности: никогда не production, тяжёлые прогоны только локально). `.github/workflows/perf.yml` запускает облегчённую версию на PR. Старый тест `/api/auth/check-email` запускается вручную: Actions → *k6 Load Test*.
 

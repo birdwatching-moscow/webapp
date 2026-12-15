@@ -16,7 +16,7 @@
 
 - **Stub payment.** In stub mode `POST /api/checkout` returns `{ orderId, confirmationUrl }` (no `confirmationToken`); `WalkCheckoutForm` redirects to `${APP_URL}/dev/yookassa/stub_<uuid>?orderId=<id>&amount=<rub>.<kk>`. The widget is not used.
 - **Stub confirmation** is a browser `fetch` to `POST /api/payments/yookassa/webhook`. It answers 403 unless `YOOKASSA_VERIFY_IP=false`. The stub page has no link to `/checkout/return`; the test opens `/checkout/return?orderId=<id>` itself.
-- **The stub page route** (`app/(site)/dev/yookassa/[paymentId]/page.tsx`) only checks `process.env.YOOKASSA_MODE` (404 if not `stub`) and touches no DB, so `GET /dev/yookassa/<any id>` is a data-free probe. The webhook rejects a body that fails validation with 400 *after* the IP check, so `{}` is a data-free probe for `YOOKASSA_VERIFY_IP`.
+- **The stub page route** (`app/(site)/dev/yookassa/[paymentId]/page.tsx`) only checks `process.env.YOOKASSA_MODE` (404 if not `stub`) and touches no DB, so `GET /dev/yookassa/<any id>` is a data-free probe. The webhook answers 403 before anything else when the IP check is on. A body that fails validation is logged at **error** level (it would fire an alert email after every deploy), so the probe is a valid notification with an unknown event (`e2e.smoke`): logged at info, answered 200 `{ ok: true }`.
 - **Mail.** `sendMail` never throws; with `POSTBOX_KEY_ID` unset it logs once and skips. So the paid-order email needs no handling in the local suite.
 - **Seats.** The walk page's "tickets left" and sold-out state count paid tickets only. Checkout counts paid tickets plus unexpired `PENDING`/`AWAITING_PAYMENT` orders. A declined payment sets `FAILED`, which frees the seats at once.
 - **Profile** is `distinct` by walk (one card per walk, linking to `/tickets/<one ticket id>`). A card alone does not prove a new purchase.
@@ -44,7 +44,7 @@
 ### 2. Playwright config (`playwright.config.ts`)
 - Projects: `setup`; `smoke` (`e2e/tests/smoke/**`, no storageState, no `setup` dependency, so it needs no user or `AUTH_SECRET` on staging); `api` (`e2e/tests/api/**`, depends on `setup`; each spec sets `test.use({ storageState })` as it needs, with an empty state for guest `describe`s); `purchase` (`e2e/tests/purchase/**`, storageState user 1, `fullyParallel: false`, `timeout: 60_000`). The old `chromium` project is removed: `expeditions.spec.ts` moves to `smoke/` (public page, no login), `profile.spec.ts` moves to `purchase/` (local only), `api/check-email.spec.ts` stays in `api` and now runs only locally (it needs a known registered user; the seed provides `E2E_USER`).
 - `auth.setup.ts` (JWT approach unchanged): runs only for the local target (`api` and `purchase` depend on it). Both users' ids and emails come from `seedData`; `AUTH_SECRET` from env. It writes `e2e/.auth/user.json` and `e2e/.auth/user2.json`.
-- `webServer` (only when `BASE_URL` host is `localhost`/`127.0.0.1`; undefined for staging): `command: 'pnpm start'` (this runs `prisma migrate deploy && next start`), `url: BASE_URL`, `timeout: 120_000`, `reuseExistingServer: !process.env.CI`, `env` with `YOOKASSA_MODE=stub`, `YOOKASSA_VERIFY_IP=false`, `APP_URL=http://localhost:3000`. Locally a running `pnpm dev` on :3000 is reused.
+- `webServer` (only when `BASE_URL` host is `localhost`/`127.0.0.1`; undefined for staging): `command: 'pnpm start'` (this runs `prisma migrate deploy && next start`), `url: BASE_URL`, `timeout: 120_000`, `reuseExistingServer: !process.env.CI`, `env` with `PORT` (from `BASE_URL`), `YOOKASSA_MODE=stub`, `YOOKASSA_VERIFY_IP=false`, `APP_URL` and `AUTH_URL` = `BASE_URL`. Locally, point `BASE_URL` at a free port (e.g. 3100): a server already on that port is reused, and a `pnpm dev` on :3000 runs on the dev DB. The `api` project has a 90 s test timeout (one rate-limit wait is 60 s).
 - CI reporter: `html` + `list` (one job now; no blob/merge). `retries: 1` in CI (decided: one retry, so flakiness is not hidden). `.gitignore` also ignores `e2e/.auth/*.json` (already the case).
 - Seed and build stay explicit CI steps (not `globalSetup`), so a seed or build failure is a clear red step.
 
@@ -77,7 +77,7 @@
 - `workflow_run` workflows are read from the default branch: the same file goes into **`main`** through a companion PR containing only `playwright.yml` (pattern of #187 and #199).
 
 ### 5. Smoke specs (`e2e/tests/smoke/`, read-only, no seeded data)
-- `payments-stub.spec.ts`: `GET /dev/yookassa/stub_smoke?orderId=x&amount=1.00` must be 200; 404 fails with "YOOKASSA_MODE is not stub on this server". `POST /api/payments/yookassa/webhook` with `{}` must be 400 `{ error: 'Validation failed' }`; 403 fails with "YOOKASSA_VERIFY_IP is not false on this server". Nothing is created.
+- `payments-stub.spec.ts`: `GET /dev/yookassa/stub_smoke?orderId=x&amount=1.00` must be 200; 404 fails with "YOOKASSA_MODE is not stub on this server". `POST /api/payments/yookassa/webhook` with a valid notification of event `e2e.smoke` must be 200 `{ ok: true }`; 403 fails with "YOOKASSA_VERIFY_IP is not false on this server". Nothing is created.
 - `pages.spec.ts`: `/`, `/walks`, `/expeditions` return 200 (request context, HTML content type).
 - `expeditions.spec.ts`: moved unchanged (public, read-only, tolerates any staging data). `profile.spec.ts` is not in the smoke: it moves to `purchase/` and runs only locally.
 - Locally in CI these run against the seeded app, so they cannot rot.
@@ -101,13 +101,13 @@
 | `e2e/tests/smoke/{payments-stub,pages,expeditions}.spec.ts` | smoke |
 | `e2e/tests/api/{checkout,orders}.spec.ts` (+ existing `check-email.spec.ts`) | api |
 | `e2e/tests/purchase/{purchase,decline,sold-out,ticket-page,profile}.spec.ts` | purchase |
-| `__tests__/e2e/postCheckout.test.ts`, `__tests__/e2e/seedGuard.test.ts` | Vitest (`pnpm test:run`) |
+| `__tests__/e2e/postCheckout.test.ts`, `__tests__/e2e/seed.test.ts`, `__tests__/ci-workflows.test.ts` | Vitest (`pnpm test:run`) |
 
 ## Success criteria
 Each criterion is covered by the named test. `P` = a spec in `e2e/tests/...`; `V` = a Vitest file.
 
 **Smoke (also run on staging after each deploy)**
-- [ ] **SC1 Stub wiring** (`smoke/payments-stub.spec.ts`): `GET /dev/yookassa/stub_smoke?orderId=x&amount=1.00` returns 200; `POST` webhook `{}` returns 400 `{ error: 'Validation failed' }`, not 403. A 404 or 403 fails with a message naming `YOOKASSA_MODE` or `YOOKASSA_VERIFY_IP`. No order is created.
+- [ ] **SC1 Stub wiring** (`smoke/payments-stub.spec.ts`): `GET /dev/yookassa/stub_smoke?orderId=x&amount=1.00` returns 200; `POST` webhook with an `e2e.smoke` notification returns 200 `{ ok: true }` (`WebhookAckSchema`), not 403. A 404 or 403 fails with a message naming `YOOKASSA_MODE` or `YOOKASSA_VERIFY_IP`. No order is created.
 - [ ] **SC17 Pages and moved specs** (`smoke/pages.spec.ts`, `smoke/expeditions.spec.ts`, `purchase/profile.spec.ts`): `/`, `/walks`, `/expeditions` return 200; the moved expeditions and profile tests pass unchanged (profile locally only).
 
 **Money flows (local app, seeded DB)**
@@ -126,7 +126,7 @@ Each criterion is covered by the named test. `P` = a spec in `e2e/tests/...`; `V
 - [ ] **SC18 check-email moved**: `api/check-email.spec.ts` uses the seeded `E2E_USER` email, and passes locally; it is not part of the `smoke` project.
 
 **Infrastructure**
-- [ ] **SC19 Seed** (`e2e/seed.ts`): against an empty migrated DB `pnpm e2e:seed` exits 0 and creates the content above; a second consecutive run (the CI step) also exits 0; with a `DATABASE_URL` whose host is not `localhost`/`127.0.0.1` it exits non-zero before connecting (`__tests__/e2e/seedGuard.test.ts`, V).
+- [ ] **SC19 Seed** (`e2e/seed.ts`): against an empty migrated DB `pnpm e2e:seed` exits 0 and creates the content above; a second consecutive run (the CI step) also exits 0; with a `DATABASE_URL` whose host is not `localhost`/`127.0.0.1` it exits non-zero before connecting (`__tests__/e2e/seed.test.ts`, V: guard, reset order, fixed data, identical second run).
 - [ ] **SC14 Local CI job**: `ci.yml` has job `E2E (local app)` with the steps and env above; on a PR into `staging` it runs without repository secrets, and `pnpm exec playwright test --project=smoke --project=api --project=purchase` passes (retries 1) in under 25 minutes.
 - [ ] **SC15 Required check and staging smoke**: `E2E (local app)` is configured as a required status check on `staging` and `main` (checked in repo settings by the owner); `playwright.yml` has no `pull_request`, has `workflow_run` + `workflow_dispatch` + `concurrency`, runs `--project=smoke` in one job with only `STAGING_URL/USER/PASS`; a run after a `Deploy` of staging is green; the same file is on `main`.
 - [ ] **SC16 Docs**: `docs/developer-guide.en.md` and `.ru.md` (kept identical) get an "E2E" section: the two targets, the CI env table, the seed data, the required-check setting, and the local run (below).

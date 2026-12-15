@@ -67,7 +67,7 @@ export const WalkHero = ({
             {duration && <span className={`text-body ${styles.statLabel}`}>{duration}</span>}
           </div>
           <div className={styles.stat}>
-            <span className={`${styles.statValue} ${styles.statNum}`}>{spotsLeft}</span>
+            <span className={`${styles.statValue} ${styles.statNum}`} data-testid="spots-left">{spotsLeft}</span>
             <span className={`text-body ${styles.statLabel}`}>Билетов осталось</span>
           </div>
         </div>
