@@ -504,6 +504,7 @@ Watch bounce and complaint rates. If they grow, Postbox can suspend sending — 
 
 - Failed workflow runs email the person who triggered them. Each team member: GitHub → Settings → Notifications → **Actions: «Only notify for failed workflows»**.
 - Dependabot security alerts: repository → Settings → Code security → make sure at least one maintainer receives them.
+- Daily dependency audit (`.github/workflows/dependency-audit.yml`, 09:00 Moscow): runs `pnpm audit --prod --audit-level=high` on `main` (what is in production). On failure it opens the issue «Vulnerable production dependencies», or comments on it while it stays open. Fix on a branch from `staging`, then update `main`, then close the issue. Run it by hand from the Actions tab (Run workflow).
 
 ---
 
