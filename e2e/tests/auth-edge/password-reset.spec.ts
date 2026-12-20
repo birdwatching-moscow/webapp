@@ -8,6 +8,7 @@ import { E2E_LOGIN_CODE, E2E_USER, P4_NEW_PASSWORD, P4_RESET_ADMIN, P4_RESET_ADM
 import { plantLoginCode } from '../../support/db'
 import { credentialsOf, newResetToken, plantResetToken, resetTokensFor, restoreAccount } from '../../support/authDb'
 import { hasSession, mintSessionCookie } from '../../support/sessionCookie'
+import { ResetPasswordPage } from '../../pages/ResetPasswordPage'
 
 // e2e-p4-login SC7–SC9: the admin password reset, from «Забыли пароль?» to a consumed link. Mail is not
 // delivered, so a link is opened with a raw token the test planted, as the mailed link would carry.
@@ -118,13 +119,14 @@ test('resetting signs in, revokes old sessions and consumes the link', async ({ 
   await expect(resetPasswordPage.error).toHaveText(AUTH_ERRORS.resetLinkInvalid)
 })
 
-test('after a reset the old password is refused and the new one works', async ({ page, context, loginPage, resetPasswordPage, db }) => {
+test('after a reset the old password is refused and the new one works', async ({ page, context, loginPage, guestView, db }) => {
+  // The reset signs in its own window; the login below starts in a window with no session
   const token = newResetToken()
   await plantResetToken(db, P4_RESET_ADMIN_LOGIN.id, token)
-  await resetPasswordPage.goto(token)
-  await resetPasswordPage.submit(P4_NEW_PASSWORD)
-  await expect(page).toHaveURL((url) => url.pathname === '/')
-  await context.clearCookies()
+  const resetPage = new ResetPasswordPage(guestView)
+  await resetPage.goto(token)
+  await resetPage.submit(P4_NEW_PASSWORD)
+  await expect(guestView).toHaveURL((url) => url.pathname === '/')
 
   await loginPage.goto('?returnUrl=%2Fadmin%2Fwalks')
   await loginPage.submitEmail(P4_RESET_ADMIN_LOGIN.email)

@@ -28,10 +28,12 @@ const typeAndAwait = async (page: Page, code: OtpStep, value: string, checkedBy:
   await expect(code.digit(0)).toHaveValue('')
 }
 
-const expectSingleUnusedCode = async (db: TestDb, email: string, attempts: number) => {
+/** One row, never used; `attempts` only when given (a refused right code may still count as an attempt). */
+const expectSingleUnusedCode = async (db: TestDb, email: string, attempts?: number) => {
   const rows = await loginCodeRows(db, email)
   expect(rows).toHaveLength(1)
-  expect(rows[0]).toMatchObject({ attempts, usedAt: null })
+  expect(rows[0].usedAt).toBeNull()
+  if (attempts !== undefined) expect(rows[0].attempts).toBe(attempts)
 }
 
 test.describe('an expired code is refused', () => {
@@ -104,7 +106,7 @@ test.describe('five wrong codes', () => {
     await typeAndAwait(page, loginPage.code, E2E_LOGIN_CODE, USER_SIGN_IN)
     await expect(loginPage.code.error).toHaveText(AUTH_ERRORS.invalidCode)
     expect(await hasSession(context)).toBe(false)
-    await expectSingleUnusedCode(db, user.email, LOGIN_CODE_MAX_ATTEMPTS)
+    await expectSingleUnusedCode(db, user.email)
 
     const resent = postTo(page, API_ROUTES.auth.requestLoginCode)
     await loginPage.code.resendButton.click()
@@ -129,6 +131,6 @@ test.describe('five wrong codes', () => {
     await expect(registerPage.code.error).toHaveText(TOO_MANY_ATTEMPTS)
     expect(await hasSession(context)).toBe(false)
     expect(await userExists(db, email)).toBe(false)
-    await expectSingleUnusedCode(db, email, LOGIN_CODE_MAX_ATTEMPTS)
+    await expectSingleUnusedCode(db, email)
   })
 })

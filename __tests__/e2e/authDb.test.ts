@@ -9,9 +9,11 @@ import {
   createTestUser,
   credentialsOf,
   deleteAccountByEmail,
+  newResetToken,
   plantResetToken,
   resetTokensFor,
   restoreAccount,
+  usersByEmail,
 } from '@/e2e/support/authDb'
 import { P4_FIRST_ADMIN, P4_RESET_ADMIN } from '@/e2e/fixtures/seedData'
 import { PASSWORD_RESET_TOKEN_TTL_MS } from '@/lib/constants'
@@ -173,11 +175,20 @@ describe('plantResetToken', () => {
   })
 })
 
+describe('newResetToken', () => {
+  it('draws a fresh URL-safe token each time (the hash is unique in the table)', () => {
+    const tokens = Array.from({ length: 20 }, () => newResetToken())
+    expect(new Set(tokens).size).toBe(tokens.length)
+    for (const token of tokens) expect(token).toMatch(/^[A-Za-z0-9_-]{32,}$/)
+  })
+})
+
 describe('readers', () => {
   it.each([
     ['resetTokensFor', () => resetTokensFor, 'PasswordResetToken', P4_RESET_ADMIN.id],
     ['credentialsOf', () => credentialsOf, 'User', P4_RESET_ADMIN.id],
     ['challengesFor', () => challengesFor, 'AdminLoginChallenge', P4_RESET_ADMIN.email],
+    ['usersByEmail', () => usersByEmail, 'User', P4_RESET_ADMIN.email],
   ] as const)('%s reads one table for one account', async (_name, reader, table, key) => {
     const { db, queries } = recordingDb([{ any: 1 }])
 
