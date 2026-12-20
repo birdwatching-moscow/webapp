@@ -129,5 +129,13 @@ export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'u
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_STATE, cookieConsent: 'accepted' },
       dependencies: ['setup'],
     },
+    {
+      // e2e-p4-a11y: automated axe scans, keyboard and focus checks. Local only (needs seeded data).
+      // Cookie banner pre-accepted; tests that need it unset override with test.use({ cookieConsent: 'unset' }).
+      name: 'a11y',
+      testMatch: /tests\/a11y\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], cookieConsent: 'accepted', isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
   ],
 })
