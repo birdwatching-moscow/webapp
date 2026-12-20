@@ -1,7 +1,9 @@
 import { test, expect } from '../../fixtures'
 import { BUY_WALK, E2E_EXPEDITION } from '../../fixtures/seedData'
 
-// e2e-p2 SC7: nothing on a 360 px screen makes the page scroll sideways.
+// e2e-p2 SC7: nothing on a 360 px screen makes the page scroll sideways. e2e-p4-webkit SC5: the reference is
+// the device width, not window.innerWidth: iOS Safari can widen the layout viewport to fit an overflow,
+// and then scrollWidth <= innerWidth would hold anyway. Also runs on an iPhone (iphone project).
 
 const PAGES = [
   '/',
@@ -21,8 +23,7 @@ for (const path of PAGES) {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await health.settle()
 
-    const overflow = await page.evaluate(() => {
-      const viewport = window.innerWidth
+    const overflow = await page.evaluate((viewport) => {
       let widest: { selector: string; right: number } | null = null
       for (const el of Array.from(document.body.querySelectorAll('*'))) {
         const right = el.getBoundingClientRect().right
@@ -32,7 +33,7 @@ for (const path of PAGES) {
         }
       }
       return { scrollWidth: document.documentElement.scrollWidth, viewport, widest }
-    })
+    }, page.viewportSize()!.width)
 
     expect(
       overflow.scrollWidth,

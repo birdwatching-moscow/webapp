@@ -40,8 +40,13 @@ export class LoginPage {
     this.code = new OtpStep(page)
   }
 
+  /**
+   * Waits for the page to hydrate: typed before that, the email is lost (hydration resets the controlled
+   * input) and the submit reports an empty field. Chromium hydrates before a test types; WebKit may not.
+   */
   async goto(query = ''): Promise<void> {
     await this.page.goto(`/login${query}`)
+    await this.page.waitForLoadState('networkidle')
   }
 
   async submitEmail(email: string): Promise<void> {
