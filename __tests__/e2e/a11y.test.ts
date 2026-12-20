@@ -99,6 +99,43 @@ describe('applyBaseline', () => {
     expect(remaining[0].nodes).toHaveLength(1)
     expect(remaining[0].nodes[0].target[0]).toBe('input#new')
   })
+
+  // Triage Q2: axe gives a node inside an iframe as ['iframe', '<inner selector>'].
+  const framed = (...inner: string[]): MockViolation => ({
+    id: 'color-contrast',
+    impact: 'serious',
+    nodes: inner.map(t => ({ target: ['iframe', t], html: '<span>' })),
+    helpUrl: 'https://axe.deque.com/color-contrast',
+  })
+
+  it('matches a node inside an iframe by its full target joined with " >>> "', () => {
+    const frameBaseline = [
+      { scan: 'home', rule: 'color-contrast', target: 'iframe >>> span.date', reason: 'r', tracking: 't' },
+    ]
+    const { remaining, stale } = applyBaseline([framed('span.date', 'a.link')], 'home', frameBaseline)
+    expect(stale).toHaveLength(0)
+    expect(remaining).toHaveLength(1)
+    expect(remaining[0].nodes.map(n => n.target)).toEqual([['iframe', 'a.link']])
+  })
+
+  it('does not match a node inside an iframe by the frame selector alone', () => {
+    const frameOnly = [{ scan: 'home', rule: 'color-contrast', target: 'iframe', reason: 'r', tracking: 't' }]
+    const { remaining, stale } = applyBaseline([framed('span.date')], 'home', frameOnly)
+    expect(remaining).toHaveLength(1)
+    expect(stale).toHaveLength(1)
+  })
+})
+
+describe('formatViolations with iframes', () => {
+  it('prints the full target of a node inside an iframe', () => {
+    const v: MockViolation = {
+      id: 'color-contrast',
+      impact: 'serious',
+      nodes: [{ target: ['iframe', 'span.date'], html: '<span>' }],
+      helpUrl: 'https://axe.deque.com/color-contrast',
+    }
+    expect(formatViolations([v])).toContain(' iframe >>> span.date (')
+  })
 })
 
 describe('expectNoA11yViolations', () => {
