@@ -29,6 +29,12 @@ import {
   FOREIGN_ORDER,
   HOLD_WALK,
   SOLD_OUT_WALK,
+  P4_BLOCK_ADMIN_CODE,
+  P4_BLOCK_ADMIN_PW,
+  P4_BLOCK_USER,
+  P4_FIRST_ADMIN,
+  P4_RESET_ADMIN,
+  P4_RESET_ADMIN_LOGIN,
 } from '@/e2e/fixtures/seedData'
 import { recordingPrisma, type RecordedCall } from '../perf/helpers/recordingPrisma'
 
@@ -159,6 +165,30 @@ describe('E2E seed: reset', () => {
     expect(tokens).toBeLessThan(users)
   })
 
+  // e2e-p4-login SC11: a user a registration test created (any id) is gone after the next seed
+  const byDomain = JSON.stringify({ endsWith: E2E_TEST_EMAIL_DOMAIN })
+  it('deletes every user under the test domain, after orders and role logs, before creating anything', async () => {
+    const calls = await run()
+    const sweep = calls.findIndex(c => c.model === 'user' && c.method === 'deleteMany'
+      && JSON.stringify(c.args).includes(byDomain))
+    const at = (model: string) => calls.findIndex(c => c.model === model && c.method === 'deleteMany')
+
+    expect(sweep).toBeGreaterThan(-1)
+    expect(sweep).toBeGreaterThan(at('order'))
+    expect(sweep).toBeGreaterThan(at('roleChangeLog'))
+    expect(sweep).toBeLessThan(calls.findIndex(c => c.method === 'create'))
+  })
+
+  it('deletes the password reset tokens of every test-domain user before the users', async () => {
+    const calls = await run()
+    const tokens = calls.findIndex(c => c.model === 'passwordResetToken' && c.method === 'deleteMany'
+      && JSON.stringify(c.args).includes(byDomain))
+    const users = calls.findIndex(c => c.model === 'user' && c.method === 'deleteMany')
+
+    expect(tokens).toBeGreaterThan(-1)
+    expect(tokens).toBeLessThan(users)
+  })
+
   it('gives the same calls on a second run', async () => {
     expect(await run()).toEqual(await run())
   })
@@ -180,7 +210,27 @@ describe('E2E seed: data', () => {
       expect.objectContaining({ id: P3_USER_BLOCK.id, role: 'USER', sessionVersion: 0, blockedAt: null }),
       expect.objectContaining({ id: P3_USER_ROLE.id, role: 'USER', sessionVersion: 0 }),
       expect.objectContaining({ id: P3_USER_REFUSAL.id, role: 'USER', sessionVersion: 0 }),
+      expect.objectContaining({ id: P4_BLOCK_USER.id, email: P4_BLOCK_USER.email, role: 'USER', blockedAt: null }),
+      expect.objectContaining({ id: P4_BLOCK_ADMIN_CODE.id, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P4_BLOCK_ADMIN_PW.id, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P4_RESET_ADMIN.id, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P4_RESET_ADMIN_LOGIN.id, role: 'ADMIN', sessionVersion: 0 }),
+      expect.objectContaining({ id: P4_FIRST_ADMIN.id, role: 'ADMIN', sessionVersion: 0 }),
     ])
+  })
+
+  // e2e-p4-login SC11: the login edge-case admins
+  it('gives the P4 admins a bcrypt hash of their password, and the first-login admin none', async () => {
+    const users = creates(await run(), 'user')
+
+    for (const admin of [P4_BLOCK_ADMIN_CODE, P4_BLOCK_ADMIN_PW, P4_RESET_ADMIN, P4_RESET_ADMIN_LOGIN]) {
+      const created = users.find(u => u.id === admin.id)!
+      expect(bcrypt.compareSync(admin.password, created.passwordHash as string), admin.email).toBe(true)
+      expect(created.passwordResetRequired, admin.email).toBe(false)
+    }
+    const first = users.find(u => u.id === P4_FIRST_ADMIN.id)!
+    expect(first.passwordHash).toBeNull()
+    expect(first.passwordResetRequired).toBe(false)
   })
 
   it('gives the admins a bcrypt hash of the test password, and only the reset admin passwordResetRequired', async () => {

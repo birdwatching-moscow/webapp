@@ -38,3 +38,12 @@ export async function mintSessionCookie({
   })
   return { name, value, domain: url.hostname, path: '/', httpOnly: true, secure, sameSite: 'Lax' }
 }
+
+/** The session cookie's name on a plain-http (local) target. */
+export const SESSION_COOKIE = 'authjs.session-token'
+
+type CookieJar = { cookies(): Promise<{ name: string }[]> }
+
+/** True once the browser context holds a session (on http or https). */
+export const hasSession = async (context: CookieJar): Promise<boolean> =>
+  (await context.cookies()).some((cookie) => cookie.name.endsWith(SESSION_COOKIE))

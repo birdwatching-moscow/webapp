@@ -97,3 +97,25 @@ export async function requestCount(db: TestDb, email: string): Promise<number> {
 export async function userExists(db: TestDb, email: string): Promise<boolean> {
   return (await db.user.count({ where: { email } })) > 0
 }
+
+/** Older than LOGIN_CODE_TTL_MS by this much: the planted code expired a second ago. */
+const EXPIRED_BY_MS = 1_000
+
+/**
+ * Like plantLoginCode, but the row's expiresAt has already passed: the app compares it with its own
+ * clock, so this is the real expiry path (e2e-p4-login).
+ */
+export async function plantExpiredLoginCode(db: TestDb, email: string, code: string): Promise<void> {
+  await plantLoginCode(db, email, code, new Date(Date.now() - LOGIN_CODE_TTL_MS - EXPIRED_BY_MS))
+}
+
+export type LoginCodeState = { codeHash: string; attempts: number; usedAt: Date | null; expiresAt: Date }
+
+/** Every code row of the email, used or not, oldest first. */
+export async function loginCodeRows(db: Pick<TestDb, 'query'>, email: string): Promise<LoginCodeState[]> {
+  const { rows } = await db.query<LoginCodeState>(
+    'SELECT "codeHash", attempts, "usedAt", "expiresAt" FROM "LoginCode" WHERE email = $1 ORDER BY "createdAt"',
+    [email],
+  )
+  return rows
+}
