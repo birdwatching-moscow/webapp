@@ -10,9 +10,11 @@ import { checkoutBodySchema } from '@/lib/validation/checkout'
 import {
   PAYMENT_HOLD_MINUTES,
   HTTP_STATUS_CONFLICT,
+  HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_UNAUTHORIZED,
   HTTP_STATUS_BAD_GATEWAY,
 } from '@/lib/constants'
+import { EventStatus } from '@/generated/prisma/client'
 import type { Prisma } from '@/generated/prisma/client'
 import { createAppLogger } from '@/lib/appLogger'
 import { HOLDING_ORDER_STATUSES } from '@/lib/orderStatus'
@@ -66,6 +68,30 @@ class CheckoutError extends Error {
   }
 }
 
+/** Walks the public site never shows: a buyer cannot know they exist. */
+const HIDDEN_WALK_STATUSES: ReadonlySet<string> = new Set([EventStatus.DRAFT, EventStatus.DELETED])
+
+/**
+ * Locks the walk row FOR UPDATE (so concurrent checkouts count seats one after another) and
+ * returns it only if it can be bought: ACTIVE and not yet started.
+ */
+async function lockPurchasableWalk(tx: Prisma.TransactionClient, walkId: string, now: Date): Promise<WalkSnapshot> {
+  await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${walkId} FOR UPDATE`
+
+  const [walk] = await tx.walk.findMany({
+    where: { id: walkId },
+    select: { id: true, title: true, priceKopecks: true, capacity: true, status: true, startsAt: true },
+  })
+
+  if (!walk || HIDDEN_WALK_STATUSES.has(walk.status)) {
+    throw new CheckoutError(CHECKOUT_ERROR_CODE.walkNotFound, HTTP_STATUS_NOT_FOUND)
+  }
+  if (walk.status !== EventStatus.ACTIVE || walk.startsAt.getTime() <= now.getTime()) {
+    throw new CheckoutError(CHECKOUT_ERROR_CODE.walkUnavailable, HTTP_STATUS_CONFLICT)
+  }
+  return walk
+}
+
 async function createPendingOrder(
   userId: string,
   walkId: string,
@@ -75,11 +101,7 @@ async function createPendingOrder(
   const prisma = await getPrisma()
   return prisma.$transaction(async (tx) => {
     const now = new Date()
-
-    // Lock walk row before reading to prevent double-booking under concurrent checkouts.
-    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${walkId} FOR UPDATE`
-
-    const [walk] = (await tx.walk.findMany({ where: { id: walkId } })) as WalkSnapshot[]
+    const walk = await lockPurchasableWalk(tx, walkId, now)
 
     if ((await countTakenSeats(tx, walkId, now)) + quantity > walk.capacity) {
       throw new CheckoutError(CHECKOUT_ERROR_CODE.capacityExceeded, HTTP_STATUS_CONFLICT)
@@ -122,10 +144,7 @@ async function createPendingOrderMultiType(
   const prisma = await getPrisma()
   return prisma.$transaction(async (tx) => {
     const now = new Date()
-
-    await tx.$executeRaw`SELECT id FROM "Walk" WHERE id = ${walkId} FOR UPDATE`
-
-    const [walk] = (await tx.walk.findMany({ where: { id: walkId } })) as WalkSnapshot[]
+    const walk = await lockPurchasableWalk(tx, walkId, now)
 
     const ticketTypes = await tx.ticketType.findMany({
       where: { id: { in: lineItems.map((li) => li.ticketTypeId) }, walkId },
