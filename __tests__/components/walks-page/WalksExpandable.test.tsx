@@ -32,9 +32,26 @@ const walk4 = makeWalk(4)
 const fiveWalks = [makeWalk(1), makeWalk(2), makeWalk(3), makeWalk(4), makeWalk(5)]
 
 describe('WalksExpandable — empty state', () => {
-  it('returns null when walks array is empty', () => {
-    const { container } = render(<WalksExpandable walks={[]} />)
-    expect(container.firstChild).toBeNull()
+  it('keeps the "Ближайшие" heading when there are no walks', () => {
+    render(<WalksExpandable walks={[]} />)
+    expect(screen.getByRole('heading', { name: 'Ближайшие' })).toBeInTheDocument()
+  })
+
+  it('shows the empty-state message when there are no walks', () => {
+    render(<WalksExpandable walks={[]} />)
+    expect(screen.getByText('Здесь появятся предстоящие прогулки')).toBeInTheDocument()
+  })
+
+  it('renders no table, rows or "Посмотреть все" button when there are no walks', () => {
+    render(<WalksExpandable walks={[]} />)
+    expect(screen.queryByTestId('walks-expandable-wrapper')).toBeNull()
+    expect(screen.queryAllByRole('link')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Посмотреть все' })).toBeNull()
+  })
+
+  it('does not show the empty-state message when walks exist', () => {
+    render(<WalksExpandable walks={[walk1]} />)
+    expect(screen.queryByText('Здесь появятся предстоящие прогулки')).toBeNull()
   })
 })
 
