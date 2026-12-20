@@ -17,6 +17,8 @@ const OTHER_LINKS = [
   { label: 'Книга',       href: ROUTES.book },
   { label: 'Сертификаты', href: ROUTES.certificates },
   { label: 'BirdID',      href: ROUTES.birdid },
+  { label: 'СМИ о нас',   href: ROUTES.media },
+  { label: 'Партнёры',    href: ROUTES.partners },
 ]
 
 const CONTACT_LINKS: { label: string; href: string; external?: true }[] = [

@@ -119,6 +119,25 @@ describe('Footer — «прочее» column', () => {
     const link = screen.getByRole('link', { name: 'BirdID' })
     expect(link).toHaveAttribute('href', '/birdid')
   })
+
+  it('renders link «СМИ о нас» → /media', () => {
+    render(<Footer />)
+    const link = screen.getByRole('link', { name: 'СМИ о нас' })
+    expect(link).toHaveAttribute('href', '/media')
+  })
+
+  it('renders link «Партнёры» → /partners', () => {
+    render(<Footer />)
+    const link = screen.getByRole('link', { name: 'Партнёры' })
+    expect(link).toHaveAttribute('href', '/partners')
+  })
+
+  it('lists «СМИ о нас» and «Партнёры» last in «ПРОЧЕЕ», after «BirdID»', () => {
+    render(<Footer />)
+    const names = screen.getAllByRole('link').map((l) => l.textContent)
+    const birdid = names.indexOf('BirdID')
+    expect(names.slice(birdid, birdid + 3)).toEqual(['BirdID', 'СМИ о нас', 'Партнёры'])
+  })
 })
 
 describe('Footer — «Контакты» column', () => {
