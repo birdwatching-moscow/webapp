@@ -70,6 +70,9 @@ async function reset(prisma: PrismaClient): Promise<void> {
   })
   await prisma.order.deleteMany({ where: { userId: { in: userIds } } })
 
+  // e2e-p4-login: reset tokens of accounts a test created (deleted with the seeded users below)
+  await prisma.passwordResetToken.deleteMany({ where: { user: testEmails } })
+
   await prisma.ticketType.deleteMany({ where: { OR: [{ walkId: { in: walkIds } }, p3Walk] } })
   await prisma.walk.deleteMany({
     where: { OR: [{ id: { in: walkIds } }, { slug: { in: walkSlugs } }, { title: { startsWith: P3_MARKER } }] },
@@ -94,7 +97,8 @@ async function reset(prisma: PrismaClient): Promise<void> {
 
   await prisma.teamMember.deleteMany({ where: { OR: [{ name: E2E_GUIDE_NAME }, { name: { startsWith: P3_MARKER } }] } })
 
-  await prisma.user.deleteMany({ where: { OR: [{ id: { in: userIds } }, { email: { in: userEmails } }] } })
+  // Also every account a test created under the test domain (a finished registration, a throwaway admin)
+  await prisma.user.deleteMany({ where: { OR: [{ id: { in: userIds } }, { email: { in: userEmails } }, testEmails] } })
 }
 
 export async function seed({ prisma, env }: SeedOptions): Promise<void> {

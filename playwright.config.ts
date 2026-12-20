@@ -17,6 +17,8 @@ const PURCHASE_TEST_TIMEOUT_MS = 60_000
 const API_TEST_TIMEOUT_MS = 90_000
 /** Admin forms are long to fill. */
 const ADMIN_EDIT_TEST_TIMEOUT_MS = 60_000
+/** e2e-p4-login: the longest test submits eleven passwords and waits for each answer. */
+const AUTH_EDGE_TEST_TIMEOUT_MS = 60_000
 
 export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'unset' }>({
   testDir: './e2e/tests',
@@ -86,6 +88,18 @@ export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'u
       // otherwise; every test gets its own X-Real-IP, so the auth rate limits never carry over.
       name: 'auth',
       testMatch: /tests\/auth\/.+\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
+    {
+      // e2e-p4-login: login edge cases (finished registration, resend, refused codes, blocked accounts,
+      // password reset, first admin password, sign-in limit). Changes its own P4_* rows (each restored by
+      // the one spec file that owns it) and throwaway accounts, so one test at a time per file. Guest with
+      // its own IP per test. Local only (needs the database).
+      name: 'auth-edge',
+      testMatch: /tests\/auth-edge\/.+\.spec\.ts$/,
+      fullyParallel: false,
+      timeout: AUTH_EDGE_TEST_TIMEOUT_MS,
       use: { ...devices['Desktop Chrome'], isolateIp: IS_LOCAL },
       dependencies: ['setup'],
     },

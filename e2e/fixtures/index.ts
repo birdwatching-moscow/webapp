@@ -16,6 +16,10 @@ import { ADMIN_STATE } from '../support/authStates'
 import { watchPage, type PageHealth } from '../support/pageHealth'
 import { CookieBanner } from '../pages/CookieBanner'
 import { cleanupTag, p3Name, p3Tag } from '../support/adminDb'
+import { ResetRequestPage } from '../pages/ResetRequestPage'
+import { ResetPasswordPage } from '../pages/ResetPasswordPage'
+import { uniqueEmail } from '../support/isolation'
+import { createTestUser, deleteAccountByEmail, type AccountRole } from '../support/authDb'
 
 let p3Counter = 0
 
@@ -43,7 +47,20 @@ type Fixtures = {
    * failure) its own rows are deleted. Seeded P3 rows are restored by the spec file that owns them.
    */
   p3: { tag: string; name(label: string): string }
+  resetRequestPage: ResetRequestPage
+  resetPasswordPage: ResetPasswordPage
+  /**
+   * auth-edge: throwaway accounts of this attempt. `email` only names one (for a registration the app
+   * creates); `createUser` inserts the row first. After the test (also a failure) every account named
+   * here is deleted, children first.
+   */
+  ownedAccounts: {
+    email(tag: string): string
+    createUser(options: { role: AccountRole; password?: string }): Promise<OwnedAccount>
+  }
 }
+
+type OwnedAccount = { id: string; email: string; name: string; role: AccountRole }
 
 type Options = {
   /** Give this test its own X-Real-IP, so per-IP rate limits never carry over between tests (local target only). */
@@ -85,6 +102,40 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     } finally {
       await cleanupTag(db, tag)
     }
+  },
+
+  ownedAccounts: async ({ db }, use) => {
+    const emails: string[] = []
+    const email = (tag: string) => {
+      const address = uniqueEmail(tag)
+      emails.push(address)
+      return address
+    }
+    try {
+      await use({
+        email,
+        createUser: async ({ role, password }) => {
+          const address = email(role.toLowerCase())
+          const name = `E2E Owned ${role}`
+          const id = await createTestUser(db, { email: address, name, role, password })
+          return { id, email: address, name, role }
+        },
+      })
+    } finally {
+      for (const address of emails) {
+        await deleteAccountByEmail(db, address).catch((error: unknown) => {
+          throw new Error(`Could not delete the test account ${address}: ${String(error)}`)
+        })
+      }
+    }
+  },
+
+  resetRequestPage: async ({ page }, use) => {
+    await use(new ResetRequestPage(page))
+  },
+
+  resetPasswordPage: async ({ page }, use) => {
+    await use(new ResetPasswordPage(page))
   },
 
   health: async ({ page, baseURL }, use) => {

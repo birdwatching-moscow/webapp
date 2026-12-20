@@ -55,9 +55,30 @@ export const P3_USER_ROLE = { id: uuid(505), email: 'e2e-p3-role@example.test', 
 /** e2e-p3b: the stale SUPERADMIN tries to change its role (refusals only; never the same row as users-roles). */
 export const P3_USER_REFUSAL = { id: uuid(506), email: 'e2e-p3-refusal@example.test', name: 'E2E P3 Refusal', role: 'USER' } as const
 
+// e2e-p4-login: login edge cases (auth-edge project). Each row is changed by exactly one spec file, which
+// restores it in beforeEach (e2e/support/authDb.ts restoreAccount).
+const p4Admin = (n: number, tag: string, name: string) =>
+  ({ id: uuid(n), email: `e2e-p4-${tag}@example.test`, name, role: 'ADMIN', password: E2E_ADMIN_PASSWORD, passwordResetRequired: false } as const)
+
+/** Blocked before it asks for a code (blocked-login). */
+export const P4_BLOCK_USER = { id: uuid(701), email: 'e2e-p4-block-user@example.test', name: 'E2E P4 Block User', role: 'USER' } as const
+/** Blocked before the code step (blocked-login). */
+export const P4_BLOCK_ADMIN_CODE = p4Admin(702, 'block-admin-code', 'E2E P4 Block Admin Code')
+/** Blocked between the code and the password step (blocked-login). */
+export const P4_BLOCK_ADMIN_PW = p4Admin(703, 'block-admin-pw', 'E2E P4 Block Admin Pw')
+/** Requests and uses reset links (password-reset). */
+export const P4_RESET_ADMIN = p4Admin(704, 'reset-admin', 'E2E P4 Reset Admin')
+/** Logs in after a reset (password-reset). */
+export const P4_RESET_ADMIN_LOGIN = p4Admin(705, 'reset-admin-login', 'E2E P4 Reset Login')
+/** An admin with no password yet: the code step leads to «Создайте пароль» (admin-password-step). */
+export const P4_FIRST_ADMIN = { id: uuid(706), email: 'e2e-p4-first-admin@example.test', name: 'E2E P4 First Admin', role: 'ADMIN' } as const
+/** The password a reset or a first login sets: latin, at least PASSWORD_MIN_LENGTH, not the seeded one. */
+export const P4_NEW_PASSWORD = 'E2e-P4-New-Password-0123456789'
+
 export const E2E_USERS = [
   E2E_USER, E2E_USER2, E2E_LOGIN_USER, E2E_ADMIN, E2E_ADMIN_RESET,
   P3_BUYER, E2E_SUPERADMIN, P3_STALE_SUPERADMIN, P3_USER_BLOCK, P3_USER_ROLE, P3_USER_REFUSAL,
+  P4_BLOCK_USER, P4_BLOCK_ADMIN_CODE, P4_BLOCK_ADMIN_PW, P4_RESET_ADMIN, P4_RESET_ADMIN_LOGIN, P4_FIRST_ADMIN,
 ] as const
 
 /** The code the login tests plant in place of the emailed one. */
