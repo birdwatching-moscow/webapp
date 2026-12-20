@@ -26,6 +26,9 @@ export interface Violation {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** axe's notation for a node inside a frame: the frame selector, then the selector within it. */
+const nodeTarget = (node: ViolationNode): string => node.target.join(' >>> ')
+
 const IMPACT_ORDER: Record<string, number> = {
   critical: 0,
   serious: 1,
@@ -40,7 +43,7 @@ export function formatViolations(violations: Violation[]): string {
   const lines: string[] = []
   for (const v of violations) {
     for (const node of v.nodes) {
-      const target = node.target[0] ?? '(unknown)'
+      const target = nodeTarget(node) || '(unknown)'
       const html = node.html.length > 80 ? node.html.slice(0, 80) : node.html
       lines.push(`${v.id} [${v.impact}] ${target} (${html}) - ${v.helpUrl}`)
     }
@@ -72,7 +75,7 @@ export function applyBaseline(
     .map(v => {
       if (v.impact === 'critical') return v
       const filteredNodes = v.nodes.filter(node => {
-        const target = node.target[0]
+        const target = nodeTarget(node)
         const idx = scanEntries.findIndex(
           (e, i) => !consumed.has(i) && e.rule === v.id && e.target === target,
         )
