@@ -14,6 +14,8 @@ test('shows on a first visit; «Принять» hides it for good', async ({ pa
   await expect(banner.rejectButton).toBeVisible()
   expect(await banner.stored()).toBeNull()
 
+  // e2e-p4-webkit SC3: nothing covers the button (on a phone the banner sits over the lower screen)
+  await banner.acceptButton.click({ trial: true })
   await banner.acceptButton.click()
   await expect(banner.text).toBeHidden()
   expect(await banner.stored()).toBe('accepted')
@@ -31,6 +33,7 @@ test('«Отказаться» hides it for good too', async ({ page }) => {
   await page.goto('/')
   const banner = new CookieBanner(page)
 
+  await banner.rejectButton.click({ trial: true })
   await banner.rejectButton.click()
   await expect(banner.text).toBeHidden()
   expect(await banner.stored()).toBe('rejected')

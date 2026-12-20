@@ -66,6 +66,17 @@ describe('playwright.yml: post-deploy smoke of staging (e2e-coverage SC15)', () 
   })
 })
 
+/** Every E2E job runs the app with the same CI-only values (none of them a secret). */
+const LOCAL_APP_ENV = [
+  ['DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/e2e'],
+  ['YOOKASSA_MODE', 'stub'],
+  ['YOOKASSA_VERIFY_IP', "'false'"],
+  ['APP_URL', 'http://localhost:3000'],
+  ['AUTH_URL', 'http://localhost:3000'],
+  ['NEXT_PUBLIC_APP_URL', 'http://localhost:3000'],
+  ['BASE_URL', 'http://localhost:3000'],
+]
+
 describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
   const e2e = () => job(workflow('ci.yml'), 'e2e')
 
@@ -91,15 +102,7 @@ describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
     expect(e2e()).not.toContain('secrets.')
   })
 
-  it.each([
-    ['DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/e2e'],
-    ['YOOKASSA_MODE', 'stub'],
-    ['YOOKASSA_VERIFY_IP', "'false'"],
-    ['APP_URL', 'http://localhost:3000'],
-    ['AUTH_URL', 'http://localhost:3000'],
-    ['NEXT_PUBLIC_APP_URL', 'http://localhost:3000'],
-    ['BASE_URL', 'http://localhost:3000'],
-  ])('sets %s for the local app', (name, value) => {
+  it.each(LOCAL_APP_ENV)('sets %s for the local app', (name, value) => {
     expect(e2e()).toContain(`${name}: ${value}`)
   })
 
@@ -130,8 +133,73 @@ describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
     expect(e2e()).not.toContain('next build')
   })
 
+  // e2e-p4-webkit SC10: the required check is untouched by the WebKit job
+  it('installs only Chromium, under its own cache key', () => {
+    expect(e2e()).toContain('run: pnpm exec playwright install --with-deps chromium\n')
+    expect(e2e()).toContain("key: playwright-${{ hashFiles('pnpm-lock.yaml') }}")
+  })
+
   it('uploads the report when it fails', () => {
     expect(e2e()).toMatch(/if: failure\(\)\n\s+uses: actions\/upload-artifact@v4/)
+  })
+})
+
+// e2e-p4-webkit SC9: Safari and iPhone run in their own parallel job, so a WebKit flake never blocks the
+// required check, and the two jobs never cancel each other or clash on the report artifact
+describe('ci.yml: E2E in WebKit, a separate job', () => {
+  const webkit = () => job(workflow('ci.yml'), 'e2e-webkit')
+  const e2eJob = () => job(workflow('ci.yml'), 'e2e')
+
+  it('is named E2E (WebKit)', () => {
+    expect(webkit()).toMatch(/\n {4}name: E2E \(WebKit\)\n/)
+  })
+
+  it('has its own Postgres service and uses no repository secrets', () => {
+    expect(webkit()).toMatch(/services:\n\s+postgres:\n\s+image: postgres:16-alpine/)
+    expect(webkit()).not.toContain('secrets.')
+  })
+
+  it.each(LOCAL_APP_ENV)('sets %s like the main E2E job', (name, value) => {
+    expect(webkit()).toContain(`${name}: ${value}`)
+  })
+
+  it('sets the same CI-only AUTH_SECRET as the main E2E job', () => {
+    const secret = (text: string) => /AUTH_SECRET: (ci-only-[\w-]{24,})/.exec(text)?.[1]
+    expect(secret(webkit())).toBeDefined()
+    expect(secret(webkit())).toBe(secret(e2eJob()))
+  })
+
+  it('installs Chromium (for setup) and WebKit, cached under its own key', () => {
+    expect(webkit()).toContain('run: pnpm exec playwright install --with-deps chromium webkit\n')
+    const key = /key: (playwright-[^\n]+)/.exec(webkit())?.[1]
+    expect(key).toBe("playwright-chromium-webkit-${{ hashFiles('pnpm-lock.yaml') }}")
+    expect(e2eJob()).not.toContain(key!)
+  })
+
+  it('has its own concurrency group, so it never cancels the main E2E job', () => {
+    expect(webkit()).toMatch(/concurrency:\n\s+group: e2e-webkit-\$\{\{ github\.ref \}\}\n\s+cancel-in-progress: true/)
+    expect(webkit()).toMatch(/timeout-minutes: 25\n/)
+  })
+
+  it('migrates, seeds twice, builds and runs exactly the four WebKit projects, in that order', () => {
+    const text = webkit()
+    const steps = [
+      'pnpm exec prisma migrate deploy',
+      'pnpm e2e:seed && pnpm e2e:seed',
+      'pnpm build',
+      'pnpm exec playwright test --project=safari-desktop --project=iphone --project=iphone-purchase --project=iphone-auth\n',
+    ]
+    let from = 0
+    for (const step of steps) {
+      const at = text.indexOf(step, from)
+      expect(at, step).toBeGreaterThan(-1)
+      from = at + step.length
+    }
+    expect(text).not.toContain('next build')
+  })
+
+  it('uploads its report under its own name when it fails', () => {
+    expect(webkit()).toMatch(/if: failure\(\)\n\s+uses: actions\/upload-artifact@v4\n\s+with:\n\s+name: e2e-webkit-report\n/)
   })
 })
 
