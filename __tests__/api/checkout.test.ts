@@ -30,6 +30,7 @@ import {
   JSON_HEADERS,
   HTTP_STATUS_BAD_REQUEST,
   HTTP_STATUS_CONFLICT,
+  HTTP_STATUS_NOT_FOUND,
   HTTP_STATUS_UNAUTHORIZED,
   HTTP_STATUS_TOO_MANY_REQUESTS,
   HTTP_STATUS_BAD_GATEWAY,
@@ -37,7 +38,12 @@ import {
 
 const SESSION = { user: { id: 'user-1', email: 'a@test.com', name: 'A', role: 'USER' } }
 const WALK_ID = '00000000-0000-4000-8000-000000000000'
-const WALK = { id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: 10 }
+const DAY_MS = 24 * 60 * 60 * 1000
+const FUTURE = new Date(Date.now() + DAY_MS)
+const PAST = new Date(Date.now() - DAY_MS)
+const WALK = {
+  id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: 10, status: 'ACTIVE', startsAt: FUTURE,
+}
 const ORDER = { id: 'order-1', totalKopecks: 150000, status: 'PENDING', yooKassaPaymentId: null }
 
 function makeRequest(body: Record<string, unknown> = { walkId: WALK_ID, quantity: 2, hasBinoculars: true }) {
@@ -118,6 +124,80 @@ describe('POST /api/checkout — capacity', () => {
     expect(res.status).toBe(HTTP_STATUS_CONFLICT)
     const body = await res.json()
     expect(body.code).toBe(CHECKOUT_ERROR_CODE.capacityExceeded)
+  })
+})
+
+describe('POST /api/checkout — walk availability', () => {
+  const MULTI_TYPE_BODY = {
+    walkId: WALK_ID,
+    hasBinoculars: false,
+    lineItems: [{ ticketTypeId: 1, quantity: 1 }],
+  }
+
+  beforeEach(() => {
+    txMock.ticketType.findMany.mockResolvedValue([{ id: 1, walkId: WALK_ID, name: 'Взрослый', priceKopecks: 150000 }])
+  })
+
+  it('returns 404 WALK_NOT_FOUND when the walk does not exist', async () => {
+    txMock.walk.findMany.mockResolvedValue([])
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(HTTP_STATUS_NOT_FOUND)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkNotFound)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 WALK_NOT_FOUND for a missing walk on the ticket-type path', async () => {
+    txMock.walk.findMany.mockResolvedValue([])
+    const res = await POST(makeRequest(MULTI_TYPE_BODY))
+    expect(res.status).toBe(HTTP_STATUS_NOT_FOUND)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkNotFound)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it.each(['DRAFT', 'DELETED'])('returns 404 WALK_NOT_FOUND for a %s walk', async (status) => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, status }])
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(HTTP_STATUS_NOT_FOUND)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkNotFound)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it.each(['CANCELLED', 'PAST'])('returns 409 WALK_UNAVAILABLE for a %s walk', async (status) => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, status }])
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(HTTP_STATUS_CONFLICT)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkUnavailable)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 WALK_UNAVAILABLE for an ACTIVE walk that has already started', async () => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, startsAt: PAST }])
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(HTTP_STATUS_CONFLICT)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkUnavailable)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 WALK_UNAVAILABLE for a cancelled walk on the ticket-type path', async () => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, status: 'CANCELLED' }])
+    const res = await POST(makeRequest(MULTI_TYPE_BODY))
+    expect(res.status).toBe(HTTP_STATUS_CONFLICT)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkUnavailable)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 WALK_UNAVAILABLE for a started walk on the ticket-type path', async () => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, startsAt: PAST }])
+    const res = await POST(makeRequest(MULTI_TYPE_BODY))
+    expect(res.status).toBe(HTTP_STATUS_CONFLICT)
+    expect((await res.json()).code).toBe(CHECKOUT_ERROR_CODE.walkUnavailable)
+    expect(txMock.order.create).not.toHaveBeenCalled()
+  })
+
+  it('never calls the payment provider for an unavailable walk', async () => {
+    txMock.walk.findMany.mockResolvedValue([{ ...WALK, status: 'DRAFT' }])
+    await POST(makeRequest())
+    expect(createPaymentMock).not.toHaveBeenCalled()
   })
 })
 

@@ -73,7 +73,11 @@ import { HTTP_METHOD, JSON_HEADERS, HTTP_STATUS_BAD_GATEWAY, HTTP_STATUS_CONFLIC
 
 const WALK_ID = '00000000-0000-4000-8000-000000000000'
 const CAPACITY = 10
-const WALK = { id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: CAPACITY }
+const WALK_STARTS_IN_MS = 24 * 60 * 60 * 1000
+const WALK = {
+  id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: CAPACITY,
+  status: 'ACTIVE', startsAt: new Date(Date.now() + WALK_STARTS_IN_MS),
+}
 const TYPES = [{ id: 1, walkId: WALK_ID, name: 'Взрослый', priceKopecks: 75000 }]
 const MINUTE = 60_000
 
