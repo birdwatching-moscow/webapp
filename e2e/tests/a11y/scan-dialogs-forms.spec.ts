@@ -1,5 +1,4 @@
 import { test, expect } from '../../fixtures'
-import { devices } from '@playwright/test'
 import { ADMIN_STATE, USER_STATE } from '../../support/authStates'
 import { WalkPage } from '../../pages/WalkPage'
 import { CheckoutModal } from '../../pages/CheckoutModal'

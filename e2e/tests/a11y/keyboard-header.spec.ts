@@ -21,12 +21,12 @@ test('Tab order through the header: logo → nav links → Войти', async ({
   // Nav links in order
   for (const label of SiteHeader.NAV_LABELS) {
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('link', { name: label, exact: true })).toBeFocused()
+    await expect(page.getByRole('banner').getByRole('link', { name: label, exact: true })).toBeFocused()
   }
 
   // «Войти» link
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeFocused()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Войти', exact: true })).toBeFocused()
 })
 
 test('Shift+Tab walks back through the header', async ({ page }) => {
@@ -36,12 +36,12 @@ test('Shift+Tab walks back through the header', async ({ page }) => {
   // Tab forward to «Войти»
   const totalTabs = 1 + SiteHeader.NAV_LABELS.length + 1
   for (let i = 0; i < totalTabs; i++) await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeFocused()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Войти', exact: true })).toBeFocused()
 
   // Shift+Tab back to last nav link
   await page.keyboard.press('Shift+Tab')
   await expect(
-    page.getByRole('link', { name: SiteHeader.NAV_LABELS[SiteHeader.NAV_LABELS.length - 1], exact: true }),
+    page.getByRole('banner').getByRole('link', { name: SiteHeader.NAV_LABELS[SiteHeader.NAV_LABELS.length - 1], exact: true }),
   ).toBeFocused()
 })
 
@@ -52,7 +52,7 @@ test('Enter on «Прогулки» navigates to /walks', async ({ page }) => {
   // Tab to logo, then to «Прогулки»
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('link', { name: 'Прогулки', exact: true })).toBeFocused()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Прогулки', exact: true })).toBeFocused()
 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL((url) => url.pathname === '/walks')

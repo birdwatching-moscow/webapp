@@ -2,9 +2,8 @@ import { test, expect } from '../../fixtures'
 import { USER_STATE } from '../../support/authStates'
 import { WalkPage } from '../../pages/WalkPage'
 import { LoginPage } from '../../pages/LoginPage'
-import { ADULT_TICKET, BUY_WALK, E2E_LOGIN_CODE } from '../../fixtures/seedData'
+import { BUY_WALK } from '../../fixtures/seedData'
 import { uniqueEmail } from '../../support/isolation'
-import { plantLoginCode } from '../../support/db'
 
 // e2e-p4-a11y SC11: quantity dropdown and OTP code boxes are keyboard-navigable.
 // Quantity dropdown ArrowDown+Enter FAILS TODAY (Finding 4): fix per Decision 4.
@@ -65,24 +64,25 @@ test.describe('quantity dropdown', () => {
 })
 
 test.describe('OTP code boxes', () => {
-  async function getToCodeStep(login: LoginPage, db: Parameters<typeof plantLoginCode>[0]) {
-    const email = uniqueEmail('a11y-otp')
+  // An unknown email goes through «Регистрация» first; a fresh one per test keeps the per-email limit clear.
+  async function getToCodeStep(login: LoginPage) {
     await login.goto()
-    await login.submitEmail(email)
-    await plantLoginCode(db, email, E2E_LOGIN_CODE)
-    await expect(login.code.heading).toBeVisible()
+    await login.submitEmail(uniqueEmail('a11y-otp'))
+    await login.nameInput.fill('E2E A11y')
+    await login.requestCodeButton.click()
+    await expect(login.code.heading).toHaveText('Введите код')
   }
 
-  test('typing a digit in box 1 moves focus to box 2', async ({ page, db }) => {
+  test('typing a digit in box 1 moves focus to box 2', async ({ page }) => {
     const login = new LoginPage(page)
-    await getToCodeStep(login, db)
+    await getToCodeStep(login)
     await login.code.digit(0).fill('1')
     await expect(login.code.digit(1)).toBeFocused()
   })
 
-  test('Backspace in an empty box 3 moves focus to box 2', async ({ page, db }) => {
+  test('Backspace in an empty box 3 moves focus to box 2', async ({ page }) => {
     const login = new LoginPage(page)
-    await getToCodeStep(login, db)
+    await getToCodeStep(login)
     await login.code.digit(0).fill('1')
     await login.code.digit(1).fill('2')
     await login.code.digit(2).focus()
@@ -90,9 +90,9 @@ test.describe('OTP code boxes', () => {
     await expect(login.code.digit(1)).toBeFocused()
   })
 
-  test('ArrowLeft and ArrowRight move between boxes', async ({ page, db }) => {
+  test('ArrowLeft and ArrowRight move between boxes', async ({ page }) => {
     const login = new LoginPage(page)
-    await getToCodeStep(login, db)
+    await getToCodeStep(login)
     await login.code.digit(1).focus()
     await page.keyboard.press('ArrowLeft')
     await expect(login.code.digit(0)).toBeFocused()
@@ -100,9 +100,9 @@ test.describe('OTP code boxes', () => {
     await expect(login.code.digit(1)).toBeFocused()
   })
 
-  test('pasting "12a3" fills 1,2,3 (letter dropped) and focuses box 4; no auth request sent', async ({ page, db }) => {
+  test('pasting "12a3" fills 1,2,3 (letter dropped) and focuses box 4; no auth request sent', async ({ page }) => {
     const login = new LoginPage(page)
-    await getToCodeStep(login, db)
+    await getToCodeStep(login)
 
     let apiCallCount = 0
     page.on('request', (req) => {

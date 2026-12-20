@@ -48,8 +48,12 @@ test('/birdid is clean', async ({ page }) => {
   await scrollAndScan(page, 'birdid')
 })
 
+// defaultBrowserType forces a new worker, which use() refuses inside a describe; the project is already Chromium.
+const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['Galaxy S8']
+const GALAXY_S8 = { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch }
+
 test.describe('mobile scans (Galaxy S8)', () => {
-  test.use({ ...devices['Galaxy S8'] })
+  test.use(GALAXY_S8)
 
   test('home is clean on mobile', async ({ page }) => {
     await page.goto('/')

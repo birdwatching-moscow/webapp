@@ -3,6 +3,8 @@ import { ADMIN_STATE } from '../../support/authStates'
 import { BUY_WALK, E2E_EXPEDITION } from '../../fixtures/seedData'
 import { A11Y_BASELINE } from '../../support/a11yBaseline'
 import { expectNoA11yViolations } from '../../support/a11y'
+import { AdminWalkForm } from '../../pages/AdminWalkForm'
+import { AdminExpeditionForm } from '../../pages/AdminExpeditionForm'
 
 // e2e-p4-a11y SC6: admin list pages, new-entry forms and seeded edit forms are clean under axe.
 // Unlabeled admin form fields are expected to dominate the red-phase result (Decision 2 baseline).
@@ -40,22 +42,22 @@ for (const { path, key } of NEW_PAGES) {
   test(`${path} is clean`, async ({ page }) => {
     const res = await page.goto(path)
     expect(res?.status()).toBe(200)
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // Walk and expedition forms have no h1; wait for hydration like the admin-edit page objects do.
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('main')).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expectNoA11yViolations(page, key, A11Y_BASELINE)
   })
 }
 
 test('admin walk edit page (first tab) is clean', async ({ page }) => {
-  await page.goto(`/admin/walks/${BUY_WALK.id}`)
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await new AdminWalkForm(page).goto(BUY_WALK.id)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expectNoA11yViolations(page, 'admin:walks:edit', A11Y_BASELINE)
 })
 
 test('admin expedition edit page (first tab) is clean', async ({ page }) => {
-  await page.goto(`/admin/expeditions/${E2E_EXPEDITION.id}`)
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await new AdminExpeditionForm(page).goto(E2E_EXPEDITION.id)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expectNoA11yViolations(page, 'admin:expeditions:edit', A11Y_BASELINE)
 })
