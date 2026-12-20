@@ -40,7 +40,7 @@ describe('HomePartners — logos', () => {
       ['/images/partners/birdid.png',       'Bird ID'],
       ['/images/partners/macaulay.png',     'Macaulay Library'],
       ['/images/partners/elements.png',     'Элементы'],
-      ['/images/partners/sopr.jpg',         'Союз охраны птиц России'],
+      ['/images/partners/sopr.png',         'Союз охраны птиц России'],
       ['/images/partners/astrkhanskiy.jpg', 'Астраханский государственный заповедник'],
     ])
   })
