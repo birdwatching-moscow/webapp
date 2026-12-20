@@ -53,6 +53,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   const [showResetConfirm, setShowResetConfirm] = useState(false)
 
   const titleId = useId()
+  const fieldId = useId()
 
   function toggleGuide(id: string) {
     setGuideIds(prev =>
@@ -195,8 +196,9 @@ export function ExpeditionNewForm({ guides }: Props) {
           <h2 className={styles.sectionTitle}>О поездке</h2>
           <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
             <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-              <label className={styles.label}>Заголовок</label>
+              <label className={styles.label} htmlFor={`${fieldId}-about-title`}>Заголовок</label>
               <input
+                id={`${fieldId}-about-title`}
                 className={styles.input}
                 value={aboutTitle}
                 onChange={e => setAboutTitle(e.target.value)}
@@ -204,8 +206,9 @@ export function ExpeditionNewForm({ guides }: Props) {
               />
             </div>
             <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-              <label className={styles.label}>Текст</label>
+              <label className={styles.label} htmlFor={`${fieldId}-about-text`}>Текст</label>
               <textarea
+                id={`${fieldId}-about-text`}
                 className={styles.textarea}
                 value={aboutText}
                 onChange={e => setAboutText(e.target.value)}
@@ -288,8 +291,9 @@ export function ExpeditionNewForm({ guides }: Props) {
               </div>
               <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={styles.label}>Заголовок</label>
+                  <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-title`}>Заголовок</label>
                   <input
+                    id={`${fieldId}-checklist-${i}-title`}
                     className={styles.input}
                     value={item.title}
                     onChange={e => updateChecklistItem(i, 'title', e.target.value)}
@@ -297,8 +301,9 @@ export function ExpeditionNewForm({ guides }: Props) {
                   />
                 </div>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={styles.label}>Текст</label>
+                  <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-text`}>Текст</label>
                   <textarea
+                    id={`${fieldId}-checklist-${i}-text`}
                     className={styles.textarea}
                     value={item.text}
                     onChange={e => updateChecklistItem(i, 'text', e.target.value)}

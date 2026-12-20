@@ -27,7 +27,7 @@ export const WalksExpandable = ({ walks }: WalksExpandableProps) => {
           data-testid="walks-expandable-wrapper"
           className={expanded ? styles.expanded : ''}
         >
-          <div className={tableStyles.table} role="list">
+          <div className={tableStyles.table}>
             <WalksTableHeader />
             {walks.map((walk, index) => (
               <WalkRow

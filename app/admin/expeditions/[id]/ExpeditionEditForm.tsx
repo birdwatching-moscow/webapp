@@ -133,6 +133,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
 
   const titleId    = useId()
   const spotsLeftId = useId()
+  const fieldId = useId()
   const requireAll   = expedition.status === EventStatus.ACTIVE
   const requirePhoto = expedition.status === EventStatus.ACTIVE
 
@@ -529,8 +530,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             <h2 className={styles.sectionTitle}>О поездке</h2>
             <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
               <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Заголовок</label>
+                <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-about-title`}>Заголовок</label>
                 <input
+                  id={`${fieldId}-about-title`}
                   className={styles.input}
                   value={aboutTitle}
                   onChange={e => { setAboutTitle(e.target.value); markDirty() }}
@@ -539,8 +541,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 />
               </div>
               <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Текст</label>
+                <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-about-text`}>Текст</label>
                 <textarea
+                  id={`${fieldId}-about-text`}
                   className={styles.textarea}
                   value={aboutText}
                   onChange={e => { setAboutText(e.target.value); markDirty() }}
@@ -620,8 +623,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 </div>
                 <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={styles.label}>Заголовок</label>
+                    <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-title`}>Заголовок</label>
                     <input
+                      id={`${fieldId}-checklist-${i}-title`}
                       className={styles.input}
                       value={item.title}
                       onChange={e => updateChecklistItem(i, 'title', e.target.value)}
@@ -630,8 +634,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     />
                   </div>
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={styles.label}>Текст</label>
+                    <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-text`}>Текст</label>
                     <textarea
+                      id={`${fieldId}-checklist-${i}-text`}
                       className={styles.textarea}
                       value={item.text}
                       onChange={e => updateChecklistItem(i, 'text', e.target.value)}
@@ -723,8 +728,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             <h2 className={styles.sectionTitle}>Места</h2>
             <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
               <div className={styles.field}>
-                <label className={styles.label}>Мест всего</label>
+                <label className={styles.label} htmlFor={`${fieldId}-total-spots`}>Мест всего</label>
                 <input
+                  id={`${fieldId}-total-spots`}
                   className={styles.input}
                   type="number"
                   value={totalSpots}
@@ -810,8 +816,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
               </div>
               <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Название дня</label>
+                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-title`}>Название дня</label>
                   <input
+                    id={`${fieldId}-day-${day.clientId}-title`}
                     className={styles.input}
                     value={day.title}
                     onChange={e => updateDay(day.clientId, 'title', e.target.value)}
@@ -820,8 +827,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                   />
                 </div>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Описание</label>
+                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-description`}>Описание</label>
                   <textarea
+                    id={`${fieldId}-day-${day.clientId}-description`}
                     className={styles.textarea}
                     value={day.description}
                     onChange={e => updateDay(day.clientId, 'description', e.target.value)}
@@ -842,8 +850,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 </div>
                 {day.photoUrl && (
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Подпись к фото</label>
+                    <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-credit`}>Подпись к фото</label>
                     <input
+                      id={`${fieldId}-day-${day.clientId}-credit`}
                       className={styles.input}
                       value={day.photoCredit}
                       onChange={e => updateDay(day.clientId, 'photoCredit', e.target.value)}

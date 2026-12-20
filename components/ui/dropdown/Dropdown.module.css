@@ -86,8 +86,14 @@
   font-size: var(--font-size-md);
 }
 
-.option:hover {
+.option:hover,
+.option:focus-visible {
   background: var(--color-border);
+}
+
+.option:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--stroke-focus));
 }
 
 .optionSelected {

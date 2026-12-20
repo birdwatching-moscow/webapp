@@ -7,6 +7,7 @@ import {
   NON_PUBLIC_ROUTES,
   STATIC_PUBLIC_PAGES,
 } from '@/e2e/support/publicPages'
+import { A11Y_SCANS } from '@/e2e/support/a11yScans'
 
 // e2e-p2 SC12: a new public page cannot be forgotten. Every page under app/(site) (outside the auth
 // group) is either smoke-tested, covered as a detail page, or explicitly listed as not public.
@@ -62,6 +63,24 @@ describe('public page coverage', () => {
     for (const { from, to } of LEGACY_REDIRECTS) {
       expect(routes, from).not.toContain(from)
       expect(STATIC_PUBLIC_PAGES.map((p) => p.path), to).toContain(to)
+    }
+  })
+})
+
+describe('a11y scan coverage (e2e-p4-a11y SC12)', () => {
+  it('every static public page has at least one scan in A11Y_SCANS', () => {
+    for (const page of STATIC_PUBLIC_PAGES) {
+      const covered = A11Y_SCANS.some(s => s.path === page.path)
+      expect(covered, `no a11y scan for static page ${page.path}`).toBe(true)
+    }
+  })
+
+  it('every detail page route has at least one scan in A11Y_SCANS', () => {
+    for (const route of DETAIL_PAGES) {
+      // Detail pages use real slugs (e.g. /walks/[slug] → /walks/e2e-…); match by path prefix
+      const basePath = route.replace('/[slug]', '')
+      const covered = A11Y_SCANS.some(s => s.path === route || s.path.startsWith(basePath + '/'))
+      expect(covered, `no a11y scan for detail page ${route}`).toBe(true)
     }
   })
 })

@@ -92,8 +92,9 @@ export function ImageUpload({ folder, value, onChange, disabled, required, targe
         role="button"
         tabIndex={disabled ? -1 : 0}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click() } }}
-        aria-label="Загрузить фото"
       >
+        {/* The name starts with the action and still contains the visible text (WCAG 2.5.3). */}
+        <span className={styles.srOnly}>Загрузить фото</span>
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
