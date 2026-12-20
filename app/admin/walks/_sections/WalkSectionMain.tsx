@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -24,6 +25,8 @@ export function WalkSectionMain({
   titlePlaceholder = 'Например: Утренний бёрдвотчинг в Коломенском',
   descriptionLabel = 'Описание',
 }: Props) {
+  const subtitleId = useId()
+  const descriptionId = useId()
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Основное</h2>
@@ -46,10 +49,11 @@ export function WalkSectionMain({
 
         {showSubtitle && (
           <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-            <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>
+            <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={subtitleId}>
               Подзаголовок
             </label>
             <input
+              id={subtitleId}
               className={styles.input}
               value={subtitle}
               onChange={e => onSubtitle(e.target.value)}
@@ -60,10 +64,11 @@ export function WalkSectionMain({
         )}
 
         <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-          <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>
+          <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={descriptionId}>
             {descriptionLabel}
           </label>
           <textarea
+            id={descriptionId}
             className={styles.textarea}
             value={description}
             onChange={e => onDescription(e.target.value)}

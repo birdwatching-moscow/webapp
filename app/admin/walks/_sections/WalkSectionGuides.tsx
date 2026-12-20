@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Guide } from './types'
 import styles from '../[id]/walk-edit.module.css'
 
@@ -31,6 +32,7 @@ type Props = SingleProps | MultiProps
 
 export function WalkSectionGuides(props: Props) {
   const isRequired = props.requireAll || props.requireGuide
+  const fieldId = useId()
 
   if (props.multi) {
     const { guides, guideIds, onGuideIds, disabled, maxGuides, sectionTitle, fieldLabel } = props
@@ -49,8 +51,8 @@ export function WalkSectionGuides(props: Props) {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>{sectionTitle ?? 'Гиды'}</h2>
         <div className={styles.guideField}>
-          <label className={`${styles.label} ${isRequired ? styles.required : ''}`}>{fieldLabel ?? 'Гиды'}</label>
-          <div className={styles.checkboxGroup}>
+          <label className={`${styles.label} ${isRequired ? styles.required : ''}`} id={fieldId}>{fieldLabel ?? 'Гиды'}</label>
+          <div className={styles.checkboxGroup} role="group" aria-labelledby={fieldId}>
             {guides.map(g => {
               const id = String(g.id)
               const checked = guideIds.includes(id)
@@ -78,8 +80,9 @@ export function WalkSectionGuides(props: Props) {
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Гид</h2>
       <div className={styles.guideField}>
-        <label className={`${styles.label} ${isRequired ? styles.required : ''}`}>Гид</label>
+        <label className={`${styles.label} ${isRequired ? styles.required : ''}`} htmlFor={fieldId}>Гид</label>
         <select
+          id={fieldId}
           className={styles.select}
           value={guideId}
           onChange={e => onGuideId(e.target.value)}
