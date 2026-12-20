@@ -34,6 +34,14 @@ If approved as proposed: **Fix** A1, A2, A5, A6 (24 nodes, 5 small files); **Bas
 
 Passing as specified: SC7 header (tab order, Shift+Tab, Enter, landmarks), SC8 focus indicators (all listed controls), SC11 OTP boxes (digit, Backspace, arrows, paste), every other scan (public pages, auth steps, checkout form and modal, admin lists except users, FAQ new, FAQ confirm).
 
+## Outcome (implemented 2026-12-20)
+
+- **Fixed:** A1, A2 (`WalksTable`, `WalksExpandable`, `WalkRow`); A3, A4 (labels tied to their fields with `useId`/`htmlFor` across the walk sections and the expedition new/edit forms; checkbox and difficulty groups get `role="group"` with `aria-labelledby`; the team profile select and URL get names); A5 (`ImageUpload`: visually hidden "Загрузить фото" replaces the `aria-label`, so the name contains the visible text); A6 (`PrivateHighlights` list is focusable and named); K1 (`Header`: `aria-expanded`, `aria-controls`, overlay `role="dialog"` named «Меню», `useFocusTrap`); K2 (`Modal` uses `useFocusTrap` instead of its own trap, which restores focus); K3 (`Dropdown`: roving focus over options, arrows/Home/End/Enter/Space, focus back to the trigger).
+- **Baselined:** 20 entries (A7: 10, A8: 1, A9: 3, A10: 6); `A11Y_BASELINE_CEILING = 20`, now written in `__tests__/e2e/a11yBaseline.test.ts` as the spec requires (it had been in the data file).
+- **Change from the approved table, A8:** the users scan now loads `/admin/users?q=e2e-buyer@example.test`. The unfiltered list is newest-first and `admin-edit` changes roles, so in CI the seven `nth-child` row targets would have shifted and gone stale. A single seeded USER row still shows the same badge, so A8 is 1 entry instead of 7.
+- **Q2:** `formatViolations` and `applyBaseline` join the target parts with ` >>> ` (test-first, commit `c13dac5`).
+- `pnpm exec playwright test --project=a11y`: 90 passed.
+
 ## Questions for the owner
 
 - **Q1 (A3, A4):** Critical issues can't be baselined, yet the spec planned to baseline the admin form labels. Choose one: (a) fix them in this PR (label associations across the walk, expedition and team forms; the spec listed "rewriting the admin forms" as out of scope, but `htmlFor`/`id` isn't a rewrite); (b) allow critical baseline entries for these 20 nodes only; (c) move the four admin form scans to a follow-up spec. Recommendation: (a).

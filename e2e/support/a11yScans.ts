@@ -55,7 +55,7 @@ export const A11Y_SCANS: ScanSpec[] = [
   // ── Admin list pages ──────────────────────────────────────────────────────
   { key: 'admin:walks', path: '/admin/walks' },
   { key: 'admin:orders', path: '/admin/orders' },
-  { key: 'admin:users', path: '/admin/users' },
+  { key: 'admin:users', path: '/admin/users?q=e2e-buyer@example.test', state: 'one seeded USER row' },
   { key: 'admin:requests', path: '/admin/requests' },
   { key: 'admin:expeditions', path: '/admin/expeditions' },
   { key: 'admin:faq', path: '/admin/faq' },

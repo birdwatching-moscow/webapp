@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { A11Y_BASELINE, A11Y_BASELINE_CEILING } from '@/e2e/support/a11yBaseline'
+import { A11Y_BASELINE } from '@/e2e/support/a11yBaseline'
 import { A11Y_SCANS } from '@/e2e/support/a11yScans'
 
 // e2e-p4-a11y SC2: the baseline data satisfies the structural rules; the fixme guard is at 0.
 
 /** How many test.fixme() calls are allowed in the a11y spec directory. Raise only with approval. */
+// Approved baseline size (red-phase triage, 2026-12-20). Raising it needs the owner's approval in a PR.
+const A11Y_BASELINE_CEILING = 20
 const A11Y_FIXME_CEILING = 0
 
 const A11Y_DIR = join(process.cwd(), 'e2e', 'tests', 'a11y')

@@ -14,7 +14,8 @@ test.use({ storageState: ADMIN_STATE })
 const LIST_PAGES: { path: string; heading: string; key: string }[] = [
   { path: '/admin/walks', heading: 'Прогулки', key: 'admin:walks' },
   { path: '/admin/orders', heading: 'Покупки', key: 'admin:orders' },
-  { path: '/admin/users', heading: 'Пользователи', key: 'admin:users' },
+  // Filtered to one seeded USER: admin-edit changes roles and the list is newest-first, so row positions drift.
+  { path: '/admin/users?q=e2e-buyer@example.test', heading: 'Пользователи', key: 'admin:users' },
   { path: '/admin/requests', heading: 'Заявки', key: 'admin:requests' },
   { path: '/admin/expeditions', heading: 'Экспедиции', key: 'admin:expeditions' },
   { path: '/admin/faq', heading: 'FAQ', key: 'admin:faq' },
