@@ -25,13 +25,14 @@
   line-height: 24px;
 }
 
-/* Mobile: one logo per row */
+/* Mobile: one logo per row, column centred horizontally */
 .grid {
   list-style: none;
   margin: 0;
   padding: 0 0 var(--space-8);
   display: grid;
   grid-template-columns: minmax(0, 306px);
+  justify-content: center;
   gap: var(--space-6);
 }
 

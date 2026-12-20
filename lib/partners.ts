@@ -19,7 +19,7 @@ export const PARTNERS: readonly Partner[] = [
   { src: '/images/partners/birdid.png',        alt: 'Bird ID',                 inset: 'birdid' },
   { src: '/images/partners/macaulay.png',      alt: 'Macaulay Library' },
   { src: '/images/partners/elements.png',      alt: 'Элементы' },
-  { src: '/images/partners/sopr.jpg',          alt: 'Союз охраны птиц России', inset: 'sopr' },
+  { src: '/images/partners/sopr.png',        alt: 'Союз охраны птиц России', inset: 'sopr' },
   { src: '/images/partners/astrkhanskiy.jpg',  alt: 'Астраханский государственный заповедник' },
   { src: '/images/partners/inaturalist.png',   alt: 'iNaturalist' },
   { src: '/images/partners/pechora.png',       alt: 'Печоро-Илычский заповедник' },
