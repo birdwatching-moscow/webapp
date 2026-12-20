@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import PartnersPage, { metadata } from '@/app/(site)/partners/page'
@@ -10,8 +12,28 @@ vi.mock('next/image', () => ({
   ),
 }))
 
+const PARTNERS_DIR = path.join(process.cwd(), 'public', 'images', 'partners')
+const IMAGE_FILE = /\.(png|jpe?g|webp|svg)$/i
+
 const logoSources = (root: HTMLElement) =>
   within(root).getAllByRole('img').map((img) => [img.getAttribute('src'), img.getAttribute('alt')])
+
+const ALL_LOGOS = [
+  ['/images/partners/biofak.png',        'Биологический факультет МГУ'],
+  ['/images/partners/leica.png',         'Leica'],
+  ['/images/partners/pg.png',            'Парк Горького'],
+  ['/images/partners/birdid.png',        'Bird ID'],
+  ['/images/partners/macaulay.png',      'Macaulay Library'],
+  ['/images/partners/elements.png',      'Элементы'],
+  ['/images/partners/sopr.jpg',          'Союз охраны птиц России'],
+  ['/images/partners/astrkhanskiy.jpg',  'Астраханский государственный заповедник'],
+  ['/images/partners/inaturalist.png',   'iNaturalist'],
+  ['/images/partners/pechora.png',       'Печоро-Илычский заповедник'],
+  ['/images/partners/polistovskiy.jpg',  'Полистовский заповедник'],
+  ['/images/partners/stopokno.png',      'Целая птица.рф'],
+  ['/images/partners/tamron.png',        'Tamron'],
+  ['/images/partners/pervozdannaya.png', 'Первозданная Россия'],
+]
 
 describe('Partners page', () => {
   it('renders the «Друзья и партнёры проекта» heading', () => {
@@ -32,38 +54,37 @@ describe('Partners page', () => {
 })
 
 describe('Partners page — logos', () => {
-  it('renders all 8 partner logos with src and alt', () => {
+  it('renders every partner logo, in order, with src and alt', () => {
     render(<PartnersPage />)
-    expect(screen.getAllByRole('img')).toHaveLength(8)
-    expect(screen.getByAltText('Биологический факультет МГУ')).toHaveAttribute('src', '/images/partners/biofak.png')
-    expect(screen.getByAltText('Leica')).toHaveAttribute('src', '/images/partners/leica.png')
-    expect(screen.getByAltText('Парк Горького')).toHaveAttribute('src', '/images/partners/pg.png')
-    expect(screen.getByAltText('Bird ID')).toHaveAttribute('src', '/images/partners/birdid.png')
-    expect(screen.getByAltText('Macaulay Library')).toHaveAttribute('src', '/images/partners/macaulay.png')
-    expect(screen.getByAltText('Monticola')).toHaveAttribute('src', '/images/partners/monticola.png')
-    expect(screen.getByAltText('Элементы')).toHaveAttribute('src', '/images/partners/elements.png')
-    expect(screen.getByAltText('Союз охраны птиц России')).toHaveAttribute('src', '/images/partners/sopr.png')
+    expect(logoSources(document.body)).toEqual(ALL_LOGOS)
   })
 
-  it('shows the same logos, in the same order, as the home page section', () => {
+  it('shows every image file in public/images/partners, and nothing else', () => {
+    const files = readdirSync(PARTNERS_DIR).filter((f) => IMAGE_FILE.test(f)).map((f) => `/images/partners/${f}`)
+    render(<PartnersPage />)
+    const shown = logoSources(document.body).map(([src]) => src)
+    expect([...shown].sort()).toEqual([...files].sort())
+  })
+
+  it('starts with the same 8 logos the home page section shows', () => {
     const page = render(<PartnersPage />)
     const pageLogos = logoSources(page.container)
     page.unmount()
 
     const home = render(<HomePartners />)
-    expect(pageLogos).toEqual(logoSources(home.container))
+    expect(pageLogos.slice(0, 8)).toEqual(logoSources(home.container))
   })
 
   it('renders the logos as a list, one item per logo', () => {
     render(<PartnersPage />)
     const list = screen.getByRole('list', { name: 'Партнёры проекта' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(8)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(ALL_LOGOS.length)
   })
 
   it('each logo link opens in a new tab', () => {
     render(<PartnersPage />)
     const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(8)
+    expect(links).toHaveLength(ALL_LOGOS.length)
     links.forEach((link) => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')
