@@ -11,6 +11,8 @@ export const CHECKOUT_LABELS = {
   form: {
     noTickets: 'Выберите хотя бы один билет!',
     capacityExceeded: 'К сожалению, места закончились.',
+    walkNotFound: 'Эта прогулка недоступна для покупки.',
+    walkUnavailable: 'Продажа билетов на эту прогулку закрыта.',
     createOrderFailed: 'Не удалось создать заказ. Попробуйте позже.',
     networkError: 'Ошибка соединения. Попробуйте ещё раз.',
     redirecting: 'Перенаправление…',

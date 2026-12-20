@@ -17,6 +17,13 @@ const L = CHECKOUT_LABELS.form
 
 const MAX_QTY = 10
 
+/** Checkout errors the buyer can act on: the modal closes and the form explains. */
+const FORM_ERROR_MESSAGES: Partial<Record<string, string>> = {
+  [CHECKOUT_ERROR_CODE.capacityExceeded]: L.capacityExceeded,
+  [CHECKOUT_ERROR_CODE.walkNotFound]: L.walkNotFound,
+  [CHECKOUT_ERROR_CODE.walkUnavailable]: L.walkUnavailable,
+}
+
 type TicketTypeItem = {
   id: number
   name: string
@@ -96,9 +103,10 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
     if (res.status === 401) { window.location.href = ROUTES.login; return null }
     const data = await res.json() as { orderId?: string; confirmationToken?: string; confirmationUrl?: string; code?: string }
     if (!res.ok || (!data.confirmationToken && !data.confirmationUrl)) {
-      if (data.code === CHECKOUT_ERROR_CODE.capacityExceeded) {
+      const message = data.code ? FORM_ERROR_MESSAGES[data.code] : undefined
+      if (message) {
         setModalOpen(false)
-        setError(L.capacityExceeded)
+        setError(message)
       }
       // For other server errors: return null so CheckoutModal shows widget error state
       return null
