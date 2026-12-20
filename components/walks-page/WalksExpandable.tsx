@@ -16,7 +16,15 @@ export interface WalksExpandableProps {
 export const WalksExpandable = ({ walks }: WalksExpandableProps) => {
   const [expanded, setExpanded] = useState(false)
 
-  if (walks.length === 0) return null
+  if (walks.length === 0) {
+    return (
+      <section data-testid="walks-table" className={tableStyles.section}>
+        <NearestSection showMoreButton={false}>
+          <p className={`text-body ${styles.empty}`}>Здесь появятся предстоящие прогулки</p>
+        </NearestSection>
+      </section>
+    )
+  }
 
   const hasExtra = walks.length > 3
 
