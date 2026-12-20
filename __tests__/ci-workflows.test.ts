@@ -114,8 +114,9 @@ describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
       'pnpm e2e:seed',
       'pnpm e2e:seed',
       'pnpm build',
-      // e2e-p1 adds auth, admin and forms; e2e-p2 adds pages and mobile; e2e-p3 adds admin-edit; e2e-p4-a11y adds a11y
-      'pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin --project=forms --project=pages --project=mobile --project=admin-edit --project=a11y\n',
+      // e2e-p1 adds auth, admin and forms; e2e-p2 adds pages and mobile; e2e-p3 adds admin-edit; e2e-p4-a11y adds a11y;
+      // e2e-p4-login adds auth-edge
+      'pnpm exec playwright test --project=smoke --project=api --project=purchase --project=auth --project=admin --project=forms --project=pages --project=mobile --project=admin-edit --project=a11y --project=auth-edge\n',
     ]
     let from = 0
     for (const step of steps) {
@@ -131,5 +132,23 @@ describe("ci.yml: E2E against the PR's own app (e2e-coverage SC14)", () => {
 
   it('uploads the report when it fails', () => {
     expect(e2e()).toMatch(/if: failure\(\)\n\s+uses: actions\/upload-artifact@v4/)
+  })
+})
+
+// e2e-p4-login SC12: the login edge cases change seeded rows, so their project runs one test at a time per file
+describe('playwright.config.ts: the auth-edge project', () => {
+  const config = readFileSync(join(process.cwd(), 'playwright.config.ts'), 'utf8').replace(/\r\n/g, '\n')
+  const project = (): string => {
+    const start = config.indexOf("name: 'auth-edge'")
+    expect(start, 'auth-edge project').toBeGreaterThan(-1)
+    return config.slice(start, config.indexOf('\n    },', start))
+  }
+
+  it('matches only tests/auth-edge, one test at a time, with its own IP per test', () => {
+    const block = project()
+    expect(block).toContain(String.raw`testMatch: /tests\/auth-edge\/.+\.spec\.ts$/`)
+    expect(block).toContain('fullyParallel: false')
+    expect(block).toContain('isolateIp: IS_LOCAL')
+    expect(block).toContain("dependencies: ['setup']")
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assertTestDatabase, plantLoginCode, requestCount } from '@/e2e/support/db'
+import { assertTestDatabase, loginCodeRows, plantExpiredLoginCode, plantLoginCode, requestCount } from '@/e2e/support/db'
 import { hashLoginCode } from '@/lib/login-code'
 import { LOGIN_CODE_TTL_MS } from '@/lib/constants'
 import { recordingPrisma } from '../perf/helpers/recordingPrisma'
@@ -25,6 +25,37 @@ describe('plantLoginCode', () => {
         expiresAt: new Date(NOW.getTime() + LOGIN_CODE_TTL_MS),
       },
     })
+  })
+})
+
+// e2e-p4-login SC11: an expired code is a real row whose expiresAt has passed (the app is not told)
+describe('plantExpiredLoginCode', () => {
+  it("replaces the email's unused codes with the code's hash, already expired", async () => {
+    const { prisma, calls } = recordingPrisma()
+    const before = Date.now()
+
+    await plantExpiredLoginCode(prisma as never, EMAIL, '1234')
+
+    expect(calls.map(c => `${c.model}.${c.method}`)).toEqual(['loginCode.deleteMany', 'loginCode.create'])
+    const data = calls[1].args.data as { email: string; codeHash: string; attempts: number; expiresAt: Date }
+    expect(data.email).toBe(EMAIL)
+    expect(data.codeHash).toBe(hashLoginCode('1234'))
+    expect(data.attempts).toBe(0)
+    expect(data.expiresAt.getTime()).toBeLessThan(before)
+  })
+})
+
+describe('loginCodeRows', () => {
+  it("reads every code row of the email, with attempts and times", async () => {
+    const queries: { sql: string; params: unknown[] }[] = []
+    const row = { codeHash: 'h', attempts: 2, usedAt: null, expiresAt: NOW }
+    const db = { query: async (sql: string, params: unknown[] = []) => { queries.push({ sql, params }); return { rows: [row] } } }
+
+    expect(await loginCodeRows(db as never, EMAIL)).toEqual([row])
+    expect(queries).toHaveLength(1)
+    expect(queries[0].sql).toMatch(/FROM "LoginCode"/)
+    expect(queries[0].sql).toMatch(/"attempts"|attempts/)
+    expect(queries[0].params).toEqual([EMAIL])
   })
 })
 
