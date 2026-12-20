@@ -28,7 +28,10 @@ const openMenu = async (header: SiteHeader) => {
   await expect(header.closeMenuButton).toBeVisible()
 }
 
-test('the menu opens and closes by button, Escape and keyboard, and locks the page behind it', async ({ page }) => {
+test('the menu opens and closes by button, Escape and keyboard, and locks the page behind it', async ({ page, browserName, isMobile }) => {
+  // Playwright has no wheel (and no touch scroll) in mobile WebKit: there the lock is checked by the
+  // computed style only, and a real iPhone check stays manual (docs, E2E section)
+  const canWheel = !(browserName === 'webkit' && isMobile)
   await page.goto('/')
   const header = new SiteHeader(page)
 
@@ -40,13 +43,15 @@ test('the menu opens and closes by button, Escape and keyboard, and locks the pa
     await expect(header.overlayNav.getByRole('link', { name: label, exact: true }), label).toBeVisible()
   }
   expect(await bodyOverflow(page), 'the page behind the open menu must not scroll').toBe('hidden')
-  expect(await wheelScroll(page), 'a scroll with the menu open must not move the page').toBe(0)
+  if (canWheel) expect(await wheelScroll(page), 'a scroll with the menu open must not move the page').toBe(0)
 
   await header.closeMenuButton.click()
   await expect(header.closeMenuButton).toHaveCount(0)
   expect(await bodyOverflow(page)).not.toBe('hidden')
-  await expect.poll(() => wheelScroll(page), { message: 'with the menu closed the page scrolls again' }).toBeGreaterThan(0)
-  await page.evaluate(() => window.scrollTo(0, 0))
+  if (canWheel) {
+    await expect.poll(() => wheelScroll(page), { message: 'with the menu closed the page scrolls again' }).toBeGreaterThan(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
 
   await openMenu(header)
   await page.keyboard.press('Escape')

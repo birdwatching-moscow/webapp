@@ -8,12 +8,12 @@ import { join } from 'node:path'
 const workflow = (name: string) =>
   readFileSync(join(process.cwd(), '.github', 'workflows', name), 'utf8').replace(/\r\n/g, '\n')
 
-/** One job's block, up to the next top-level job. */
+/** One job's block, up to the next top-level job (job ids may hold digits: e2e, e2e-webkit). */
 const job = (text: string, name: string): string => {
   const start = text.indexOf(`\n  ${name}:\n`)
   expect(start, `job ${name}`).toBeGreaterThan(-1)
   const rest = text.slice(start + 1)
-  const next = rest.slice(1).search(/\n {2}[a-z-]+:\n/)
+  const next = rest.slice(1).search(/\n {2}[a-z0-9-]+:\n/)
   return next === -1 ? rest : rest.slice(0, next + 1)
 }
 
