@@ -146,3 +146,96 @@ jobs:
           name: e2e-report
           path: playwright-report/
           retention-days: 7
+
+  # e2e-p4-webkit: Safari and iPhone (Playwright WebKit) on the PR's own app, beside the required E2E job so a
+  # WebKit flake never blocks a merge. Not required yet: promote it in branch protection after about 10
+  # consecutive green PR runs with no retry-only passes. Same CI-only env as e2e; keep the name, no path filters.
+  e2e-webkit:
+    name: E2E (WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    concurrency:
+      group: e2e-webkit-${{ github.ref }}
+      cancel-in-progress: true
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
+      AUTH_SECRET: ci-only-e2e-auth-secret-not-used-anywhere-else
+      AUTH_URL: http://localhost:3000
+      APP_URL: http://localhost:3000
+      BASE_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      YOOKASSA_MODE: stub
+      YOOKASSA_VERIFY_IP: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v4
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-webkit-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browsers
+        # Chromium too: the setup project (saved sessions) runs in the default browser
+        run: pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Generate Prisma client
+        run: pnpm exec prisma generate
+
+      - name: Migrate database
+        run: pnpm exec prisma migrate deploy
+
+      # Twice: the second run proves the seed resets its own data
+      - name: Seed E2E data
+        run: pnpm e2e:seed && pnpm e2e:seed
+
+      - name: Build
+        run: pnpm build
+        env:
+          NODE_ENV: production
+
+      # Playwright starts the app (pnpm start) through webServer in playwright.config.ts
+      - name: Run E2E tests
+        run: pnpm exec playwright test --project=safari-desktop --project=iphone --project=iphone-purchase --project=iphone-auth
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-webkit-report
+          path: playwright-report/
+          retention-days: 7

@@ -151,5 +151,39 @@ export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'u
       use: { ...devices['Desktop Chrome'], cookieConsent: 'accepted', isolateIp: IS_LOCAL },
       dependencies: ['setup'],
     },
+
+    // e2e-p4-webkit: Safari and iPhone, in WebKit. They rerun existing specs (no copies) and run in their
+    // own CI job, "E2E (WebKit)". Local only. Playwright WebKit is not iOS Safari: no address bar, safe
+    // areas, software keyboard or autofill UI.
+    {
+      // Desktop layout in WebKit: read-only smoke, banner unset like `smoke`
+      name: 'safari-desktop',
+      testMatch: /smoke\/(public-pages|site-links|cookie-banner)\.spec\.ts$/,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      // A current iPhone width (390 px); the 360 px worst case is Galaxy S8 in `mobile`. site-links is left
+      // out: it asserts the desktop nav, hidden at this width by design (mobile/header-menu covers it).
+      name: 'iphone',
+      testMatch: [/smoke\/(public-pages|cookie-banner)\.spec\.ts$/, /tests\/mobile\/.+\.spec\.ts$/],
+      use: { ...devices['iPhone 13'], cookieConsent: 'accepted' },
+      dependencies: ['setup'],
+    },
+    {
+      // After `purchase`, never beside it: both buy on the buy walk and share the checkout limit
+      name: 'iphone-purchase',
+      testMatch: /tests\/purchase\/purchase\.spec\.ts$/,
+      fullyParallel: false,
+      timeout: PURCHASE_TEST_TIMEOUT_MS,
+      use: { ...devices['iPhone 13'], storageState: USER_STATE, isolateIp: IS_LOCAL },
+      dependencies: ['setup', 'purchase'],
+    },
+    {
+      // The code step on a phone: the real code login and the OTP box attributes and autofill
+      name: 'iphone-auth',
+      testMatch: /tests\/auth\/(code-login|otp-input)\.spec\.ts$/,
+      use: { ...devices['iPhone 13'], isolateIp: IS_LOCAL },
+      dependencies: ['setup'],
+    },
   ],
 })
