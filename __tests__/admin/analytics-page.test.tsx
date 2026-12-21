@@ -80,25 +80,17 @@ beforeEach(() => {
   getAnalyticsMock.mockResolvedValue(emptyData())
 })
 
-describe('/admin/analytics — layout and filter (SC-19)', () => {
-  it('renders the heading, all eight sections and a GET filter form', async () => {
+describe('/admin/analytics — layout (SC-19)', () => {
+  it('renders the heading and all eight sections', async () => {
     await renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Аналитика' })).toBeInTheDocument()
     for (const name of SECTIONS) expect(section(name)).toBeInTheDocument()
-
-    const form = screen.getByRole('button', { name: 'Показать' }).closest('form')
-    expect(form).toHaveAttribute('method', 'get')
-    expect(screen.getByLabelText('С')).toHaveAttribute('name', 'from')
-    expect(screen.getByLabelText('По')).toHaveAttribute('name', 'to')
-    expect(screen.getByLabelText('Шаг')).toHaveAttribute('name', 'granularity')
   })
 
-  it('passes the parsed range to getAnalytics and fills the form with it', async () => {
+  it('passes the parsed range to getAnalytics', async () => {
     await renderPage({ from: '2026-12-01', to: '2026-12-31', granularity: 'month' })
     const [range] = getAnalyticsMock.mock.calls[0]
     expect(range).toMatchObject({ from: '2026-12-01', to: '2026-12-31', granularity: 'month' })
-    expect(screen.getByLabelText('С')).toHaveValue('2026-12-01')
-    expect(screen.getByLabelText('Шаг')).toHaveValue('month')
   })
 
   it('tells the admin when the range in the address was invalid and replaced', async () => {
@@ -107,34 +99,65 @@ describe('/admin/analytics — layout and filter (SC-19)', () => {
   })
 })
 
-describe('/admin/analytics — «За всё время» in the filter (SC-22)', () => {
-  const allTimeLink = () => screen.getByRole('link', { name: 'За всё время' })
+describe('/admin/analytics — filter panel (SC-22, SC-23)', () => {
+  const group = (name: string) => screen.getByRole('group', { name })
+  const link = (name: string) => screen.getByRole('link', { name })
+  const customDates = () => screen.getByText('Свои даты').closest('details') as HTMLDetailsElement
 
-  it('links to ?period=all and is not current on a normal range', async () => {
+  it('period presets and step are one-click links in labelled groups; the current ones are marked', async () => {
     await renderPage()
-    expect(allTimeLink()).toHaveAttribute('href', '/admin/analytics?period=all')
-    expect(allTimeLink()).not.toHaveAttribute('aria-current')
-    expect(screen.queryByText('Показано за всё время')).not.toBeInTheDocument()
-    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as HTMLFormElement
-    expect(form.querySelector('input[name="period"]')).toBeNull()
+    for (const name of ['7 дней', '30 дней', '90 дней', '12 месяцев', 'Всё время']) {
+      expect(within(group('Период')).getByRole('link', { name })).toBeInTheDocument()
+    }
+    expect(within(group('Шаг')).getByRole('link', { name: 'По неделям' })).toHaveAttribute('aria-current', 'true')
+    expect(link('30 дней')).toHaveAttribute('aria-current', 'true')
+    expect(link('Всё время')).not.toHaveAttribute('aria-current')
+    expect(link('Всё время')).toHaveAttribute('href', '/admin/analytics?period=all')
   })
 
-  it('with period=all: current, empty dates, monthly step, a note, and the all-time range is queried', async () => {
+  it('shows what is on screen: dates and step', async () => {
+    await renderPage({ from: '2026-12-01', to: '2026-12-31', granularity: 'week' })
+    expect(screen.getByText('Показано: 1 дек – 31 дек 2026, по неделям')).toBeInTheDocument()
+  })
+
+  it('all time: «Всё время» current, monthly step, status line, all-time range queried', async () => {
     await renderPage({ period: 'all' })
-    expect(allTimeLink()).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByLabelText('С')).toHaveValue('')
-    expect(screen.getByLabelText('По')).toHaveValue('')
-    expect(screen.getByLabelText('Шаг')).toHaveValue('month')
-    expect(screen.getByText('Показано за всё время')).toBeInTheDocument()
-    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as HTMLFormElement
-    expect(form.querySelector('input[type="hidden"][name="period"]')).toHaveValue('all')
+    expect(link('Всё время')).toHaveAttribute('aria-current', 'true')
+    expect(link('По месяцам')).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByText('Показано: всё время, по месяцам')).toBeInTheDocument()
     const [range] = getAnalyticsMock.mock.calls[0]
     expect(range).toMatchObject({ allTime: true, from: null })
     expect(range.fromUtc.toISOString()).toBe('1970-01-01T00:00:00.000Z')
   })
 
-  it('has no separate «За период» / «За всё время» zone headings', async () => {
+  it('«Свои даты» is a closed <details> on a preset, with a GET form of filled dates, the step and «Показать»', async () => {
     await renderPage()
+    expect(customDates().open).toBe(false)
+    const form = within(customDates()).getByRole('button', { name: 'Показать' }).closest('form') as HTMLFormElement
+    expect(form).toHaveAttribute('method', 'get')
+    expect(within(form).getByLabelText('С')).toHaveAttribute('name', 'from')
+    expect((within(form).getByLabelText('С') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect((within(form).getByLabelText('По') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(form.querySelector('input[type="hidden"][name="granularity"]')).toHaveValue('week')
+    expect(form.querySelector('input[name="period"]')).toBeNull()
+  })
+
+  it('«Свои даты» opens by itself for a custom range and shows those dates', async () => {
+    await renderPage({ from: '2026-12-01', to: '2026-12-31', granularity: 'month' })
+    expect(customDates().open).toBe(true)
+    expect(within(customDates()).getByLabelText('С')).toHaveValue('2026-12-01')
+    expect(within(customDates()).getByLabelText('По')).toHaveValue('2026-12-31')
+  })
+
+  it('in all-time mode the date inputs are filled (no empty «dd----yyyy»)', async () => {
+    await renderPage({ period: 'all' })
+    expect((within(customDates()).getByLabelText('С') as HTMLInputElement).value).not.toBe('')
+    expect((within(customDates()).getByLabelText('По') as HTMLInputElement).value).not.toBe('')
+  })
+
+  it('has no step <select> and no separate zone headings', async () => {
+    await renderPage()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /^За период/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'За всё время' })).not.toBeInTheDocument()
   })
