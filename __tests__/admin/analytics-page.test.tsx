@@ -180,30 +180,44 @@ describe('/admin/analytics — «Как считается» in every section (S
   })
 })
 
-describe('/admin/analytics — period and all-time zones (SC-21)', () => {
-  const before = (a: Element, b: Element) =>
-    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+describe('/admin/analytics — all-time strip first, then the period (SC-21)', () => {
+  const before = (x: Element, y: Element) =>
+    Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const periodHeading = () => screen.getByRole('heading', { level: 2, name: /^За период/ })
 
-  it('«За период» comes before the filter and the 7 period sections; «За всё время» after them, then repeat buyers', async () => {
+  it('order: «За всё время», its note, repeat buyers, then «За период», the filter and the 7 period sections', async () => {
     await renderPage()
-    const period = screen.getByRole('heading', { level: 2, name: 'За период' })
     const allTime = screen.getByRole('heading', { level: 2, name: 'За всё время' })
+    const note = screen.getByText(/не зависит от выбранного периода/i)
+    const period = periodHeading()
     const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as Element
 
+    expect(before(allTime, note)).toBe(true)
+    expect(before(note, section(ALL_TIME_SECTION))).toBe(true)
+    expect(before(section(ALL_TIME_SECTION), period)).toBe(true)
     expect(before(period, form)).toBe(true)
     for (const name of SECTIONS.filter(n => n !== ALL_TIME_SECTION)) {
       expect(before(form, section(name)), name).toBe(true)
-      expect(before(section(name), allTime), name).toBe(true)
     }
-    expect(before(allTime, section(ALL_TIME_SECTION))).toBe(true)
   })
 
-  it('says the period filter does not apply to the all-time zone', async () => {
+  it('the period heading names the dates and the step', async () => {
+    await renderPage({ from: '2026-12-01', to: '2026-12-31', granularity: 'week' })
+    expect(periodHeading()).toHaveTextContent('За период: 1 дек – 31 дек 2026, по неделям')
+  })
+
+  it('names the monthly step too', async () => {
+    await renderPage({ from: '2025-12-01', to: '2026-01-31', granularity: 'month' })
+    expect(periodHeading()).toHaveTextContent('За период: 1 дек 2025 – 31 янв 2026, по месяцам')
+  })
+
+  it('the all-time zone is styled apart from the period zone', async () => {
     await renderPage()
-    const note = screen.getByText(/не зависит от выбранного периода/i)
-    const allTime = screen.getByRole('heading', { level: 2, name: 'За всё время' })
-    expect(before(allTime, note)).toBe(true)
-    expect(before(note, section(ALL_TIME_SECTION))).toBe(true)
+    const allTimeZone = screen.getByRole('heading', { level: 2, name: 'За всё время' }).parentElement as Element
+    const periodZone = periodHeading().parentElement as Element
+    expect(allTimeZone.contains(section(ALL_TIME_SECTION))).toBe(true)
+    expect(allTimeZone.className).not.toBe('')
+    expect(allTimeZone.className).not.toBe(periodZone.className)
   })
 })
 
