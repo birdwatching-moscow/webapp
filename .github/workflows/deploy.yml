@@ -30,7 +30,8 @@ jobs:
             pnpm exec prisma migrate deploy
             # Build aside: the live site keeps serving the old .next until the swap right before the restart
             rm -rf .next-build
-            NEXT_DIST_DIR=.next-build pnpm build
+            # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
+            NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
             rm -rf .next-prev
             if [ -d .next ]; then mv .next .next-prev; fi
             mv .next-build .next
@@ -59,7 +60,8 @@ jobs:
             pnpm exec prisma migrate deploy
             # Build aside: the live site keeps serving the old .next until the swap right before the restart
             rm -rf .next-build
-            NEXT_DIST_DIR=.next-build pnpm build
+            # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
+            NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
             rm -rf .next-prev
             if [ -d .next ]; then mv .next .next-prev; fi
             mv .next-build .next
