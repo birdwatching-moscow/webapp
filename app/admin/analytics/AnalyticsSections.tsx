@@ -8,6 +8,7 @@ import { RepeatSection } from './RepeatSection'
 import { LeadTimeSection } from './LeadTimeSection'
 import { RequestsSection } from './RequestsSection'
 import { SignupsSection } from './SignupsSection'
+import { SourcesSection } from './SourcesSection'
 import styles from './analytics.module.css'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
   now: Date
 }
 
-/** The eight metric blocks; streamed inside the page's Suspense so the filter never waits for the queries. */
+/** The nine metric blocks; streamed inside the page's Suspense so the filter never waits for the queries. */
 export const AnalyticsSections = async ({ range, now }: Props) => {
   const data = await getAnalytics(range, now)
 
@@ -29,6 +30,7 @@ export const AnalyticsSections = async ({ range, now }: Props) => {
       <LeadTimeSection leadTime={data.leadTime} />
       <RequestsSection requests={data.requests} />
       <SignupsSection signups={data.signups} granularity={range.granularity} />
+      <SourcesSection sources={data.sources} />
     </div>
   )
 }
