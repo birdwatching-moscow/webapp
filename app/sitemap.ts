@@ -21,6 +21,8 @@ const staticRoutes: MetadataRoute.Sitemap = [
   { url: `${BASE_URL}/private-consultations`,        priority: 0.6,  changeFrequency: 'monthly' },
   { url: `${BASE_URL}/private-lectures`,             priority: 0.6,  changeFrequency: 'monthly' },
   { url: `${BASE_URL}/private`,                      priority: 0.6,  changeFrequency: 'monthly' },
+  { url: `${BASE_URL}/certificates`,                 priority: 0.6,  changeFrequency: 'monthly' },
+  { url: `${BASE_URL}/book`,                         priority: 0.5,  changeFrequency: 'monthly' },
   { url: `${BASE_URL}/oferta`,                       priority: 0.3,  changeFrequency: 'yearly'  },
 ]
 
