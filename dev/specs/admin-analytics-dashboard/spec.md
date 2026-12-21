@@ -64,6 +64,7 @@
 - [x] SC-21: All time: `parseAnalyticsParams({ period: 'all' })` gives `allTime: true`, `from: null`, `fromUtc` = 1970-01-01T00:00Z, `toUtcExclusive` = tomorrow 00:00 MSK, granularity `month`, `adjusted: false`; with `period=all`, blank dates keep all time and `granularity=week` is kept, while a valid `from`/`to` pair gives that range with `allTime: false`; an unknown `period` value falls back to the default range with `adjusted: true`; blank `from`/`to` give the default range with `adjusted: false`. A non-all-time range has `allTime: false`.
 - [x] SC-22: With `period=all`, «Всё время» and «По месяцам» are current, the status line reads «Показано: всё время, по месяцам», the «Свои даты» inputs are filled (never empty), and `getAnalytics` receives the all-time range. The page has no step `<select>` and no «За период» / «За всё время» zone headings.
 - [x] SC-23: `buildFilterLinks(range, today)` returns period links «7 дней», «30 дней», «90 дней», «12 месяцев» (e.g. today 2026-12-21 → `from` 2026-12-15, 2026-11-22, 2026-09-23, 2025-12-22, `to` 2026-12-21, current `granularity` kept) and «Всё время» → `/admin/analytics?period=all`; exactly the matching preset is current (default page → «30 дней»; all time → «Всё время»); a range matching no preset (including 30 days not ending today) has none current and `isCustom: true`; step links keep the dates (or `period=all`) and mark the current step. `formatRangeLabel('2026-12-01', '2026-12-31')` = «1 дек – 31 дек 2026», `formatRangeLabel('2025-12-01', '2026-01-31')` = «1 дек 2025 – 31 янв 2026».
+- [ ] SC-24: Loading state: the page shell (heading, filter panel) renders without waiting for `getAnalytics`; the 8 sections are an async `AnalyticsSections` inside one `<Suspense>` whose fallback is `AnalyticsLoading` and whose `key` is `listKey(searchParams)` (changes with period or step, same for the same params in any order), so the fallback shows on every in-page switch, not only on first open. `AnalyticsLoading` shows the visible text «Считаем цифры за выбранный период…» in a `role="status"` element and placeholder blocks under `aria-busy="true"`.
 - [x] SC-P1: `pnpm test:run`, `pnpm typecheck`, `pnpm lint` exit 0; failing tests committed first as `test: ...`.
 
 ## Edge cases
@@ -111,6 +112,7 @@
 | 6, 14, 16, 19, 20, 22, 23 | `__tests__/admin/analytics-page.test.tsx` |
 | 17 | `__tests__/admin/analytics-nav.test.tsx` |
 | 18 | existing layout test, additive case |
+| 24 | `__tests__/admin/analytics-streaming.test.tsx` |
 | P1 | command exit codes |
 
 ## Decisions (Gate 1, approved by the human 2026-12-21)
