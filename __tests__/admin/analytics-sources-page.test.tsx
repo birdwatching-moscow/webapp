@@ -75,6 +75,27 @@ describe('«Откуда покупатели» (SC-20)', () => {
     expect(s.getByText('ещё 3')).toBeInTheDocument()
   })
 
+  it('campaign rows show their share of all revenue for the period', async () => {
+    getAnalyticsMock.mockResolvedValue(data({
+      ...FULL,
+      campaigns: [{ campaign: 'dekabr', channel: 'Telegram', orders: 2, kopecks: 330_000 }],
+      campaignsTotal: 1,
+    }))
+    await renderPage()
+    const row = within(section()).getByText('dekabr').closest('tr')!
+    expect(row).toHaveTextContent('30%')
+  })
+
+  it('one table with one header row: column headings are not repeated for campaigns', async () => {
+    await renderPage()
+    const s = within(section())
+    expect(s.getAllByRole('table')).toHaveLength(1)
+    for (const name of ['Заказов', 'Выручка', 'Доля']) {
+      expect(s.getAllByRole('columnheader', { name })).toHaveLength(1)
+    }
+    expect(s.getByRole('columnheader', { name: 'По кампаниям' })).toBeInTheDocument()
+  })
+
   it('«Как считается» states the rules', async () => {
     await renderPage()
     const summary = within(section()).getByText('Как считается')
