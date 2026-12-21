@@ -117,12 +117,12 @@ describe('«Откуда покупатели» (SC-20)', () => {
   })
 })
 
-describe('«Откуда покупатели» is the 9th, last block (SC-21)', () => {
+describe('«Откуда покупатели» is the last block (SC-21)', () => {
   it('comes right after «Новые пользователи»', async () => {
     await renderPage()
     const names = screen.getAllByRole('region').map(r => r.getAttribute('aria-labelledby'))
       .map(id => document.getElementById(id ?? '')?.textContent)
-    expect(names).toHaveLength(9)
+    expect(names).toHaveLength(10) // walk-sell-out-speed adds a block (approved by the owner)
     expect(names.slice(-2)).toEqual(['Новые пользователи', TITLE])
   })
 })
