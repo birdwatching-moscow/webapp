@@ -1,4 +1,7 @@
-/* Mobile-first: one column; wider screens get a two-column grid and an inline filter. */
+/*
+ * Mobile-first. Sections stay in one column at every width: their heights depend on the data
+ * (one row of figures vs. up to 50 table rows), so any multi-column layout leaves empty space.
+ */
 
 .page {
   display: flex;
@@ -117,18 +120,17 @@
 }
 
 .empty {
-  padding: var(--space-6) var(--space-4);
-  text-align: center;
   color: var(--color-muted-foreground);
   font-size: var(--font-size-sm);
 }
 
 /* Headline figures */
 
+/* Figures sit side by side at their own width and wrap, instead of spreading across the card */
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
 }
 
 .stat {
@@ -210,13 +212,5 @@
   /* Beats the Button's own .fullWidth regardless of stylesheet order */
   .filter .submit {
     width: auto;
-  }
-}
-
-@media (min-width: 1248px) {
-  /* start: a short card keeps its own height instead of stretching to its taller row neighbour */
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
   }
 }
