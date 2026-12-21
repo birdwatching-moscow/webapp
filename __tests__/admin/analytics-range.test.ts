@@ -64,9 +64,14 @@ describe('parseAnalyticsParams — all time (SC-21)', () => {
     expect(r.toUtcExclusive.toISOString()).toBe('2026-12-21T21:00:00.000Z')
   })
 
-  it('ignores from/to, keeps an explicit granularity', () => {
-    const r = parseAnalyticsParams({ period: 'all', from: '2026-12-01', to: '2026-12-10', granularity: 'week' }, NOW)
+  it('blank dates keep all time and the chosen step (step changed in all-time mode)', () => {
+    const r = parseAnalyticsParams({ period: 'all', from: '', to: '', granularity: 'week' }, NOW)
     expect(r).toMatchObject({ allTime: true, from: null, granularity: 'week', adjusted: false })
+  })
+
+  it('entered dates win over period=all (dates + «Показать» leave all time)', () => {
+    const r = parseAnalyticsParams({ period: 'all', from: '2026-12-01', to: '2026-12-10', granularity: 'week' }, NOW)
+    expect(r).toMatchObject({ allTime: false, from: '2026-12-01', to: '2026-12-10', granularity: 'week', adjusted: false })
   })
 
   it('an unknown period value falls back to the default range, adjusted', () => {

@@ -115,6 +115,8 @@ describe('/admin/analytics — «За всё время» in the filter (SC-22)'
     expect(allTimeLink()).toHaveAttribute('href', '/admin/analytics?period=all')
     expect(allTimeLink()).not.toHaveAttribute('aria-current')
     expect(screen.queryByText('Показано за всё время')).not.toBeInTheDocument()
+    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as HTMLFormElement
+    expect(form.querySelector('input[name="period"]')).toBeNull()
   })
 
   it('with period=all: current, empty dates, monthly step, a note, and the all-time range is queried', async () => {
@@ -124,6 +126,8 @@ describe('/admin/analytics — «За всё время» in the filter (SC-22)'
     expect(screen.getByLabelText('По')).toHaveValue('')
     expect(screen.getByLabelText('Шаг')).toHaveValue('month')
     expect(screen.getByText('Показано за всё время')).toBeInTheDocument()
+    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as HTMLFormElement
+    expect(form.querySelector('input[type="hidden"][name="period"]')).toHaveValue('all')
     const [range] = getAnalyticsMock.mock.calls[0]
     expect(range).toMatchObject({ allTime: true, from: null })
     expect(range.fromUtc.toISOString()).toBe('1970-01-01T00:00:00.000Z')
