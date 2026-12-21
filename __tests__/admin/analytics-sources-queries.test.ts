@@ -7,6 +7,8 @@ const { prismaMock } = vi.hoisted(() => ({
     walk: { findMany: vi.fn() },
     request: { groupBy: vi.fn() },
     user: { findMany: vi.fn() },
+    // visitor-conversion: mock-only addition, the read path now also groups SourceVisit rows
+    sourceVisit: { groupBy: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _min: { day: null } }) },
     $queryRaw: vi.fn(),
     $queryRawUnsafe: vi.fn(),
   },
