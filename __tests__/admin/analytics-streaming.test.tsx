@@ -14,7 +14,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: {} }))
 import AnalyticsPage from '@/app/admin/analytics/page'
 import { AnalyticsSections } from '@/app/admin/analytics/AnalyticsSections'
 import { AnalyticsLoading, LOADING_TEXT } from '@/app/admin/analytics/AnalyticsLoading'
-import { FilterChips } from '@/app/admin/analytics/FilterChips'
+import { AnalyticsFilter } from '@/app/admin/analytics/AnalyticsFilter'
 
 const SHELL_TIMEOUT_MS = 1000
 const NEVER = () => new Promise<never>(() => {})
@@ -41,7 +41,7 @@ describe('analytics — the filter shows at once, the figures stream in (SC-24)'
   it('the shell renders the heading and filter without waiting for the data', async () => {
     const tree = await shell({ period: 'all' })
     expect(findAll(tree, ofType('h1')).map(h => textOf(h.el))).toContain('Аналитика')
-    expect(findAll(tree, ofType(FilterChips)).length).toBeGreaterThan(0)
+    expect(findAll(tree, ofType(AnalyticsFilter))).toHaveLength(1)
     expect(getAnalyticsMock).not.toHaveBeenCalled()
   })
 
