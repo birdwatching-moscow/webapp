@@ -23,6 +23,7 @@ const data = (sources: AnalyticsData['sources']): AnalyticsData => ({
   revenue: { totalKopecks: 0, orderCount: 0, byBucket: [], needsReview: { count: 0, kopecks: 0 }, missingPaidAt: 0 },
   walkRevenue: { rows: [], total: 0 },
   fill: { rows: [], total: 0 },
+  sellOut: { rows: [], total: 0, soldOutCount: 0, medianDays: null }, // walk-sell-out-speed: fixture only
   abandonment: { paid: 0, notPaid: 0, inProgress: 0, rate: null },
   ticketMix: { types: [], totalUnits: 0, binocularShare: null, binocularUnits: 0 },
   repeat: { buyers: 0, repeat: 0, share: null, medianGapDays: null },
@@ -116,12 +117,12 @@ describe('«Откуда покупатели» (SC-20)', () => {
   })
 })
 
-describe('«Откуда покупатели» is the 9th, last block (SC-21)', () => {
+describe('«Откуда покупатели» is the last block (SC-21)', () => {
   it('comes right after «Новые пользователи»', async () => {
     await renderPage()
     const names = screen.getAllByRole('region').map(r => r.getAttribute('aria-labelledby'))
       .map(id => document.getElementById(id ?? '')?.textContent)
-    expect(names).toHaveLength(9)
+    expect(names).toHaveLength(10) // walk-sell-out-speed adds a block (approved by the owner)
     expect(names.slice(-2)).toEqual(['Новые пользователи', TITLE])
   })
 })

@@ -34,6 +34,32 @@ export interface FillRow {
   rate: number | null
 }
 
+/** How fast one walk sold out (walk-sell-out-speed). Shares may exceed 1 (oversell). */
+export interface SellOutRow {
+  walkId: string
+  title: string
+  /** ISO instant, serialisable across the server/client boundary. */
+  startsAt: string
+  capacity: number
+  /** Paid seats (dated or not) ≥ capacity > 0. */
+  soldOut: boolean
+  /** Whole Moscow days from the payment that filled the walk to its start; null = not sold out or moment unknown. */
+  daysBeforeStart: number | null
+  /** Share of capacity paid by the end of the 7th / 1st Moscow day before the start; null = mark not reached or capacity 0. */
+  shareAt7: number | null
+  shareAt1: number | null
+}
+
+export interface SellOutResult {
+  /** Newest start first, capped at TABLE_ROW_LIMIT. */
+  rows: SellOutRow[]
+  /** All walks in the set; the summary counts all of them. */
+  total: number
+  soldOutCount: number
+  /** Median days before start over sold-out walks with a known moment. */
+  medianDays: number | null
+}
+
 export interface AbandonmentResult {
   paid: number
   notPaid: number
@@ -96,6 +122,7 @@ export interface AnalyticsData {
   revenue: RevenueResult & { missingPaidAt: number }
   walkRevenue: { rows: WalkRevenueRow[]; total: number }
   fill: { rows: FillRow[]; total: number }
+  sellOut: SellOutResult
   abandonment: AbandonmentResult
   ticketMix: TicketMixResult
   repeat: RepeatResult

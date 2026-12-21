@@ -50,6 +50,8 @@ const emptyData = (): AnalyticsData => ({
   },
   requests: { total: 0, byType: ALL_TYPES.map(type => ({ type, count: 0 })) },
   signups: { total: 0, byBucket: [] },
+  // walk-sell-out-speed: additive fixture field only
+  sellOut: { rows: [], total: 0, soldOutCount: 0, medianDays: null },
   // order-source-tracking: the 9th block's data; additive fixture field only
   sources: { channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0, countingStartedOn: null },
 })

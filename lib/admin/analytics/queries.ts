@@ -6,6 +6,7 @@ import {
   computeLeadTime,
   computeRepeat,
   computeRevenue,
+  computeSellOut,
   computeTicketMix,
   countRequestsByType,
   fillRate,
@@ -77,12 +78,13 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
 
   const buyerIds = [...new Set(paidOrders.map(o => o.userId))]
 
-  const [seatGroups, history] = await Promise.all([
+  const walkIds = walks.map(w => w.id)
+  const [seatGroups, history, datedSeats] = await Promise.all([
     walks.length === 0
       ? Promise.resolve([])
       : prisma.orderItem.groupBy({
         by: ['walkId'],
-        where: { walkId: { in: walks.map(w => w.id) }, order: { status: 'PAID' } },
+        where: { walkId: { in: walkIds }, order: { status: 'PAID' } },
         _sum: { quantity: true },
       }),
     buyerIds.length === 0
@@ -90,6 +92,13 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
       : prisma.order.findMany({
         where: { status: 'PAID', userId: { in: buyerIds }, paidAt: { not: null } },
         select: { userId: true, paidAt: true },
+      }),
+    // Sell-out timing: every paid seat of the selected walks with its payment time, one query for all walks
+    walks.length === 0
+      ? Promise.resolve([])
+      : prisma.orderItem.findMany({
+        where: { walkId: { in: walkIds }, order: { status: 'PAID', paidAt: { not: null } } },
+        select: { walkId: true, quantity: true, order: { select: { paidAt: true } } },
       }),
   ])
 
@@ -123,6 +132,12 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
     revenue: { ...computeRevenue(paidOrders, range.granularity), missingPaidAt },
     walkRevenue: { rows: walkRows.slice(0, TABLE_ROW_LIMIT), total: walkRows.length },
     fill: { rows: fillRows.slice(0, TABLE_ROW_LIMIT), total: fillRows.length },
+    sellOut: computeSellOut(
+      walks,
+      sold,
+      datedSeats.flatMap(d => (d.order.paidAt ? [{ walkId: d.walkId, quantity: d.quantity, paidAt: d.order.paidAt }] : [])),
+      now,
+    ),
     abandonment: computeAbandonment(createdOrders, now),
     ticketMix: computeTicketMix(paidItems),
     repeat: computeRepeat(buyerIds, paidHistory),
