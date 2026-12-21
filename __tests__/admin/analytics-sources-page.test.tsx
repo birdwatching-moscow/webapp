@@ -56,14 +56,16 @@ beforeEach(() => {
 })
 
 describe('«Откуда покупатели» (SC-20)', () => {
-  it('shows channels with orders, revenue and share, and the unknown count', async () => {
+  it('shows channels with orders, revenue and share; no separate unknown-count line', async () => {
     await renderPage()
     const s = within(section())
     expect(s.getByRole('heading', { level: 2, name: TITLE })).toBeInTheDocument()
     expect(s.getByRole('cell', { name: 'Telegram' })).toBeInTheDocument()
     expect(s.getByText('55%')).toBeInTheDocument()
     expect(s.getAllByText(/6\s000 ₽/).length).toBeGreaterThan(0)
-    expect(s.getByText(/без источника: 2/i)).toBeInTheDocument()
+    // Changed at the human's request: the «Заказов без источника» line was removed (the unknown row already shows it).
+    expect(s.queryByText(/без источника/i)).toBeNull()
+    expect(s.getByRole('cell', { name: 'Прямой заход / неизвестно' })).toBeInTheDocument()
   })
 
   it('campaign sub-table shows 20 rows and «ещё 3»', async () => {

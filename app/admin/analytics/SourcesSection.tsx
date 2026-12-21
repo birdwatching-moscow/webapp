@@ -9,7 +9,6 @@ export const SourcesSection = ({ sources: s }: { sources: SourcesResult }) => {
   const hiddenCampaigns = s.campaignsTotal - s.campaigns.length
   return (
     <AnalyticsSection id="sources" title="Откуда покупатели" isEmpty={s.orders === 0}>
-      <p className={styles.note}>{`Заказов без источника: ${s.unknownOrders}`}</p>
       <div className={styles.tableWrapper}>
         <table className={styles.table}>
           <thead>
