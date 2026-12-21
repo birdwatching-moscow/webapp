@@ -1,9 +1,30 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
+import { attributionCookieFor } from '@/lib/attribution/capture'
+import { ATTRIBUTION_COOKIE_MAX_AGE_SECONDS, ATTRIBUTION_COOKIE_NAME } from '@/lib/attribution/constants'
 import { safeRedirect } from '@/utils/safeRedirect'
 import { isAdmin } from '@/lib/auth/permissions'
 import { ROUTES } from '@/utils/routes'
 import { ADMIN_PATH_PREFIX, AUTH_PAGE_PATHS, CALLBACK_URL_PARAM, LOGIN_PATH, PROTECTED_PATH_PREFIXES, RETURN_URL_PARAM } from '@/lib/constants'
+
+/**
+ * First-touch order source (order-source-tracking): remember the visitor's UTM marks / foreign referrer
+ * host in a first-party cookie, read back at checkout. Only on page responses that pass every guard above.
+ */
+const setAttributionCookie = (
+  req: { method?: string; nextUrl: URL; headers: Headers },
+  response: NextResponse,
+): void => {
+  const value = attributionCookieFor({ method: req.method, url: req.nextUrl, headers: req.headers })
+  if (value === null) return
+  response.cookies.set(ATTRIBUTION_COOKIE_NAME, value, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: ATTRIBUTION_COOKIE_MAX_AGE_SECONDS,
+    secure: process.env.NODE_ENV === 'production',
+  })
+}
 
 export default auth((req) => {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
@@ -51,6 +72,7 @@ export default auth((req) => {
 
   const response = NextResponse.next({ request: { headers: requestHeaders } })
   response.headers.set('content-security-policy', csp)
+  setAttributionCookie(req, response)
 
   return response
 })

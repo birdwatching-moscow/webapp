@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { readAttribution, type Attribution } from '@/lib/attribution/capture'
 import { auth } from '@/lib/auth'
 import { enforceRateLimit } from '@/lib/api/withRateLimit'
 import { createPayment } from '@/lib/payments/yookassa'
@@ -96,7 +97,8 @@ async function createPendingOrder(
   userId: string,
   walkId: string,
   quantity: number,
-  hasBinoculars: boolean
+  hasBinoculars: boolean,
+  attribution: Attribution,
 ): Promise<{ order: CreatedOrder; lineItems: OrderLineItem[] }> {
   const prisma = await getPrisma()
   return prisma.$transaction(async (tx) => {
@@ -116,6 +118,7 @@ async function createPendingOrder(
         status: 'PENDING',
         totalKopecks,
         expiresAt,
+        ...attribution,
         orderItems: {
           create: [{ walkId, quantity, unitPriceKopecks: walk.priceKopecks, hasBinoculars }],
         },
@@ -140,6 +143,7 @@ async function createPendingOrderMultiType(
   walkId: string,
   lineItems: { ticketTypeId: number; quantity: number }[],
   hasBinoculars: boolean,
+  attribution: Attribution,
 ): Promise<{ order: CreatedOrder; lineItems: OrderLineItem[] }> {
   const prisma = await getPrisma()
   return prisma.$transaction(async (tx) => {
@@ -178,6 +182,7 @@ async function createPendingOrderMultiType(
         status: 'PENDING',
         totalKopecks,
         expiresAt,
+        ...attribution,
         orderItems: {
           create: resolvedItems,
         },
@@ -225,14 +230,16 @@ export async function POST(req: Request): Promise<NextResponse> {
   if (!parsed.success) return parsed.response
 
   const { walkId, quantity, lineItems: reqLineItems, hasBinoculars } = parsed.data
+  // First-touch source from the bw_src cookie; a missing or broken cookie gives four nulls, never an error
+  const attribution = readAttribution(req.headers.get('cookie'))
 
   let order: CreatedOrder
   let lineItems: OrderLineItem[]
   try {
     if (reqLineItems && reqLineItems.length > 0) {
-      ;({ order, lineItems } = await createPendingOrderMultiType(userId, walkId, reqLineItems, hasBinoculars))
+      ;({ order, lineItems } = await createPendingOrderMultiType(userId, walkId, reqLineItems, hasBinoculars, attribution))
     } else {
-      ;({ order, lineItems } = await createPendingOrder(userId, walkId, quantity!, hasBinoculars))
+      ;({ order, lineItems } = await createPendingOrder(userId, walkId, quantity!, hasBinoculars, attribution))
     }
   } catch (error) {
     if (error instanceof CheckoutError) {

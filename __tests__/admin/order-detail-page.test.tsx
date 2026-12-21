@@ -163,10 +163,11 @@ describe('/admin/orders/[id] — data access (SC-13)', () => {
     const { where, select } = prismaMock.order.findUnique.mock.calls[0][0]
     expect(where).toEqual({ id: UUID })
     // Changed with human OK (resolve-payment-issues SC-14): three resolution fields added.
+    // Changed with human OK (order-source-tracking SC-22): four source fields added.
     expect(Object.keys(select).sort()).toEqual([
-      '_count', 'createdAt', 'expiresAt', 'id', 'orderItems', 'paidAt', 'paymentIssue',
+      '_count', 'campaign', 'createdAt', 'expiresAt', 'id', 'medium', 'orderItems', 'paidAt', 'paymentIssue',
       'paymentIssueResolution', 'paymentIssueResolvedAt', 'paymentIssueResolvedBy',
-      'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
+      'referrerHost', 'source', 'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
     ])
     expect(select.paymentIssueResolvedBy).toEqual({ select: { name: true } })
     expect(Object.keys(select.user.select).sort()).toEqual(['deletedAt', 'email', 'id', 'name', 'role'])

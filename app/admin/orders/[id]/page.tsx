@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
+import { resolveChannel } from '@/lib/attribution/channels'
 import { isOrderId } from '@/lib/admin/orderLookup'
 import { isPaymentIssueOpen } from '@/lib/admin/paymentIssue'
 import { ResolveIssueForm } from './ResolveIssueForm'
@@ -44,6 +45,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       paymentIssue: true,
       paymentIssueResolvedAt: true,
       paymentIssueResolution: true,
+      source: true,
+      medium: true,
+      campaign: true,
+      referrerHost: true,
       paymentIssueResolvedBy: { select: { name: true } },
       _count: { select: { tickets: true } },
       orderItems: {
@@ -65,6 +70,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const buyerName = buyer.name || buyer.email
   // /admin/users/[id] only opens active USER accounts
   const buyerHasPage = buyer.role === 'USER' && buyer.deletedAt == null
+  // The recorded marks behind the channel name, rendered as plain text
+  const sourceDetails = [
+    order.source && `utm_source: ${order.source}`,
+    order.medium && `utm_medium: ${order.medium}`,
+    order.campaign && `utm_campaign: ${order.campaign}`,
+    order.referrerHost && `сайт: ${order.referrerHost}`,
+  ].filter(Boolean).join(', ')
 
   return (
     <div className={s.page}>
@@ -105,6 +117,10 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <span className={styles.idValue}>{order.yooKassaPaymentId ?? NO_VALUE}</span>
         </Field>
         <Field label="Билетов">{order._count.tickets}</Field>
+        <Field label="Источник">
+          {resolveChannel(order)}
+          {sourceDetails && ` (${sourceDetails})`}
+        </Field>
       </dl>
 
       <h2 className={users.sectionTitle}>Покупатель</h2>

@@ -69,6 +69,18 @@ export interface RequestsResult {
   byType: { type: RequestType; count: number }[]
 }
 
+export interface SourcesResult {
+  /** By channel, revenue desc; `share` of revenue, null when the total is 0. */
+  channels: { label: string; orders: number; kopecks: number; share: number | null }[]
+  /** Top campaigns by revenue (same name from two channels = two rows). */
+  campaigns: { campaign: string; channel: string; orders: number; kopecks: number }[]
+  campaignsTotal: number
+  totalKopecks: number
+  /** Orders with nothing recorded. */
+  unknownOrders: number
+  orders: number
+}
+
 export interface AnalyticsData {
   revenue: RevenueResult & { missingPaidAt: number }
   walkRevenue: { rows: WalkRevenueRow[]; total: number }
@@ -79,4 +91,5 @@ export interface AnalyticsData {
   leadTime: LeadTimeResult
   requests: RequestsResult
   signups: { total: number; byBucket: BucketValue[] }
+  sources: SourcesResult
 }

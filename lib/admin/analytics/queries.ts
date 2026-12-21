@@ -14,6 +14,7 @@ import {
 } from './compute'
 
 import { TABLE_ROW_LIMIT } from './constants'
+import { computeSources } from './sources'
 
 export { TABLE_ROW_LIMIT }
 
@@ -26,7 +27,7 @@ const FILL_STATUSES = ['ACTIVE', 'PAST'] as const
 export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()): Promise<AnalyticsData> {
   const inRange = { gte: range.fromUtc, lt: range.toUtcExclusive }
 
-  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users] = await Promise.all([
+  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users, sourceOrders] = await Promise.all([
     prisma.order.findMany({
       where: { status: 'PAID', paidAt: inRange },
       select: { userId: true, totalKopecks: true, paidAt: true, paymentIssue: true, paymentIssueResolvedAt: true },
@@ -53,6 +54,11 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
     prisma.user.findMany({
       where: { role: 'USER', deletedAt: null, createdAt: inRange },
       select: { createdAt: true },
+    }),
+    // Source per paid order: no user fields, the report never ties a channel to a person
+    prisma.order.findMany({
+      where: { status: 'PAID', paidAt: inRange },
+      select: { source: true, medium: true, campaign: true, referrerHost: true, totalKopecks: true },
     }),
   ])
 
@@ -113,5 +119,6 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
       total: users.length,
       byBucket: sumByBucket(users.map(u => ({ at: u.createdAt, value: 1 })), range.granularity),
     },
+    sources: computeSources(sourceOrders),
   }
 }

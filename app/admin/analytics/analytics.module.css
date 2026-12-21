@@ -147,6 +147,12 @@
 }
 
 .section {
+  /* «Как считается» sits on the heading's line, top right: both share this line box */
+  --section-title-line-height: 1.75rem;
+  /* Room kept free at the end of the heading for the summary */
+  --explain-summary-width: 9rem;
+
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -159,6 +165,8 @@
 .sectionTitle {
   font-size: var(--font-size-lg);
   font-weight: 600;
+  line-height: var(--section-title-line-height);
+  padding-inline-end: var(--explain-summary-width);
 }
 
 .subTitle {
@@ -172,7 +180,16 @@
   color: var(--color-muted-foreground);
 }
 
+/* Closed, the details box is empty (its summary is lifted onto the heading line): take back its flex gap */
+.explain:not([open]) {
+  margin-top: calc(var(--space-3) * -1);
+}
+
 .explainSummary {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  line-height: var(--section-title-line-height);
   cursor: pointer;
   width: fit-content;
   color: var(--color-primary);
@@ -184,7 +201,6 @@
 }
 
 .explainText {
-  margin-top: var(--space-2);
   line-height: 1.5;
 }
 
@@ -322,4 +338,12 @@
   .customForm .submit {
     width: auto;
   }
+}
+
+/* Separator row inside a table («По кампаниям»): a sub-heading, not a column header row */
+.groupRow {
+  padding-top: var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: start;
 }

@@ -260,6 +260,12 @@ model Order {
   paymentIssueResolvedAt   DateTime?   @db.Timestamptz
   paymentIssueResolvedById String?
   paymentIssueResolution   String?     @db.VarChar(500)
+  // First recorded source of the buyer (bw_src cookie, order-source-tracking). Sanitised to [a-z0-9_.-];
+  // caps mirror lib/attribution/constants.ts FIELD_MAX_LENGTH. NULL = unknown / direct.
+  source                   String?     @db.VarChar(40)
+  medium                   String?     @db.VarChar(40)
+  campaign                 String?     @db.VarChar(60)
+  referrerHost             String?     @db.VarChar(100)
   createdAt                DateTime    @default(now()) @db.Timestamptz
   updatedAt                DateTime    @updatedAt @db.Timestamptz
 
