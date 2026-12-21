@@ -55,3 +55,31 @@ describe('parseAnalyticsParams — invalid input falls back (SC-1)', () => {
     expect(r).toMatchObject({ from: '2026-12-01', to: '2026-12-10', granularity: 'week', adjusted: true })
   })
 })
+
+describe('parseAnalyticsParams — all time (SC-21)', () => {
+  it('period=all spans from 1970 to the end of today (Moscow), monthly by default', () => {
+    const r = parseAnalyticsParams({ period: 'all' }, NOW)
+    expect(r).toMatchObject({ allTime: true, from: null, to: '2026-12-21', granularity: 'month', adjusted: false })
+    expect(r.fromUtc.toISOString()).toBe('1970-01-01T00:00:00.000Z')
+    expect(r.toUtcExclusive.toISOString()).toBe('2026-12-21T21:00:00.000Z')
+  })
+
+  it('ignores from/to, keeps an explicit granularity', () => {
+    const r = parseAnalyticsParams({ period: 'all', from: '2026-12-01', to: '2026-12-10', granularity: 'week' }, NOW)
+    expect(r).toMatchObject({ allTime: true, from: null, granularity: 'week', adjusted: false })
+  })
+
+  it('an unknown period value falls back to the default range, adjusted', () => {
+    const r = parseAnalyticsParams({ period: 'forever' }, NOW)
+    expect(r).toMatchObject({ allTime: false, from: '2026-11-22', to: '2026-12-21', adjusted: true })
+  })
+
+  it('blank from/to (form sent with empty dates) → default range, not adjusted', () => {
+    const r = parseAnalyticsParams({ from: '', to: '', granularity: 'month' }, NOW)
+    expect(r).toMatchObject({ allTime: false, from: '2026-11-22', to: '2026-12-21', granularity: 'month', adjusted: false })
+  })
+
+  it('a normal range is not all-time', () => {
+    expect(parseAnalyticsParams({}, NOW).allTime).toBe(false)
+  })
+})

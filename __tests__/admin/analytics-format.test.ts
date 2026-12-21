@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPercent, formatBucketLabel, formatDays, formatRangeLabel, NO_VALUE } from '@/lib/admin/analytics/format'
+import { formatPercent, formatBucketLabel, formatDays, NO_VALUE } from '@/lib/admin/analytics/format'
 
 describe('analytics format', () => {
   it('formatPercent rounds to a whole percent; null → «—»', () => {
@@ -25,11 +25,5 @@ describe('analytics format', () => {
     expect(formatDays(4)).toBe('4 дн.')
     expect(formatDays(0)).toBe('0 дн.')
     expect(formatDays(null)).toBe('—')
-  })
-
-  it('formatRangeLabel: one year shown once; different years on both ends (SC-21)', () => {
-    expect(formatRangeLabel('2026-12-01', '2026-12-31')).toBe('1 дек – 31 дек 2026')
-    expect(formatRangeLabel('2025-12-01', '2026-01-31')).toBe('1 дек 2025 – 31 янв 2026')
-    expect(formatRangeLabel('2026-05-04', '2026-05-04')).toBe('4 мая – 4 мая 2026')
   })
 })

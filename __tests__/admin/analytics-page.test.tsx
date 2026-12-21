@@ -34,8 +34,6 @@ const SECTIONS = [
 ] as const
 
 const EMPTY_TEXT = 'Нет данных за выбранный период'
-const ALL_TIME_EMPTY_TEXT = 'Пока нет оплаченных заказов'
-const ALL_TIME_SECTION = 'Повторные покупатели'
 
 const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 
@@ -109,13 +107,41 @@ describe('/admin/analytics — layout and filter (SC-19)', () => {
   })
 })
 
+describe('/admin/analytics — «За всё время» in the filter (SC-22)', () => {
+  const allTimeLink = () => screen.getByRole('link', { name: 'За всё время' })
+
+  it('links to ?period=all and is not current on a normal range', async () => {
+    await renderPage()
+    expect(allTimeLink()).toHaveAttribute('href', '/admin/analytics?period=all')
+    expect(allTimeLink()).not.toHaveAttribute('aria-current')
+    expect(screen.queryByText('Показано за всё время')).not.toBeInTheDocument()
+  })
+
+  it('with period=all: current, empty dates, monthly step, a note, and the all-time range is queried', async () => {
+    await renderPage({ period: 'all' })
+    expect(allTimeLink()).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByLabelText('С')).toHaveValue('')
+    expect(screen.getByLabelText('По')).toHaveValue('')
+    expect(screen.getByLabelText('Шаг')).toHaveValue('month')
+    expect(screen.getByText('Показано за всё время')).toBeInTheDocument()
+    const [range] = getAnalyticsMock.mock.calls[0]
+    expect(range).toMatchObject({ allTime: true, from: null })
+    expect(range.fromUtc.toISOString()).toBe('1970-01-01T00:00:00.000Z')
+  })
+
+  it('has no separate «За период» / «За всё время» zone headings', async () => {
+    await renderPage()
+    expect(screen.queryByRole('heading', { name: /^За период/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'За всё время' })).not.toBeInTheDocument()
+  })
+})
+
 describe('/admin/analytics — empty state (SC-14)', () => {
   it('every section shows its heading and the empty text; no NaN or Infinity', async () => {
     await renderPage()
     for (const name of SECTIONS) {
-      expect(within(section(name)).getByRole('heading', { level: 3, name })).toBeInTheDocument()
-      const emptyText = name === ALL_TIME_SECTION ? ALL_TIME_EMPTY_TEXT : EMPTY_TEXT
-      expect(within(section(name)).getByText(emptyText)).toBeInTheDocument()
+      expect(within(section(name)).getByRole('heading', { level: 2, name })).toBeInTheDocument()
+      expect(within(section(name)).getByText(EMPTY_TEXT)).toBeInTheDocument()
     }
     expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/)
   })
@@ -161,7 +187,7 @@ describe('/admin/analytics — «Как считается» in every section (S
     'Заполняемость прогулок': [/оплаченных заказов/i, /вместимост/i],
     'Незавершённые заказы': [/по дате создания/i, /время на оплату ещё не вышло/i],
     'Типы билетов и бинокли': [/бинокл/i],
-    'Повторные покупатели': [/медиан/i, /за всё время/i],
+    'Повторные покупатели': [/медиан/i],
     'За сколько дней покупают': [/от оплаты до начала прогулки/i],
     'Заявки по типам': [/в любом статусе/i],
     'Новые пользователи': [/сотрудник/i, /удалённ/i],
@@ -177,47 +203,6 @@ describe('/admin/analytics — «Как считается» in every section (S
     const text = (details?.textContent ?? '').replace('Как считается', '').trim()
     expect(text.length).toBeGreaterThan(0)
     for (const fact of KEY_FACTS[name]) expect(text).toMatch(fact)
-  })
-})
-
-describe('/admin/analytics — all-time strip first, then the period (SC-21)', () => {
-  const before = (x: Element, y: Element) =>
-    Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
-  const periodHeading = () => screen.getByRole('heading', { level: 2, name: /^За период/ })
-
-  it('order: «За всё время», its note, repeat buyers, then «За период», the filter and the 7 period sections', async () => {
-    await renderPage()
-    const allTime = screen.getByRole('heading', { level: 2, name: 'За всё время' })
-    const note = screen.getByText(/не зависит от выбранного периода/i)
-    const period = periodHeading()
-    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as Element
-
-    expect(before(allTime, note)).toBe(true)
-    expect(before(note, section(ALL_TIME_SECTION))).toBe(true)
-    expect(before(section(ALL_TIME_SECTION), period)).toBe(true)
-    expect(before(period, form)).toBe(true)
-    for (const name of SECTIONS.filter(n => n !== ALL_TIME_SECTION)) {
-      expect(before(form, section(name)), name).toBe(true)
-    }
-  })
-
-  it('the period heading names the dates and the step', async () => {
-    await renderPage({ from: '2026-12-01', to: '2026-12-31', granularity: 'week' })
-    expect(periodHeading()).toHaveTextContent('За период: 1 дек – 31 дек 2026, по неделям')
-  })
-
-  it('names the monthly step too', async () => {
-    await renderPage({ from: '2025-12-01', to: '2026-01-31', granularity: 'month' })
-    expect(periodHeading()).toHaveTextContent('За период: 1 дек 2025 – 31 янв 2026, по месяцам')
-  })
-
-  it('the all-time zone is styled apart from the period zone', async () => {
-    await renderPage()
-    const allTimeZone = screen.getByRole('heading', { level: 2, name: 'За всё время' }).parentElement as Element
-    const periodZone = periodHeading().parentElement as Element
-    expect(allTimeZone.contains(section(ALL_TIME_SECTION))).toBe(true)
-    expect(allTimeZone.className).not.toBe('')
-    expect(allTimeZone.className).not.toBe(periodZone.className)
   })
 })
 

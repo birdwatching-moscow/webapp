@@ -24,16 +24,12 @@ const msk = (local: string) => new Date(`${local}+03:00`)
 
 type Args = { where?: Record<string, unknown>; select?: Record<string, unknown> }
 
-/** The all-time repeat-customer query: every PAID order that has a payment date, no range. */
-const isHistory = (where: Record<string, unknown> = {}) =>
-  JSON.stringify(where.paidAt) === JSON.stringify({ not: null })
-
 /** order.findMany is used three ways; answer each by its `where`. */
 const orderFindMany = (data: { paid?: unknown[]; created?: unknown[]; history?: unknown[] }) =>
   (args: Args) => {
     const where = args.where ?? {}
     if ('createdAt' in where) return Promise.resolve(data.created ?? [])
-    if (isHistory(where)) return Promise.resolve(data.history ?? [])
+    if ('userId' in where) return Promise.resolve(data.history ?? [])
     return Promise.resolve(data.paid ?? [])
   }
 
@@ -53,7 +49,7 @@ beforeEach(() => {
 describe('getAnalytics — revenue (SC-2, SC-4)', () => {
   it('queries only PAID orders with paidAt in range', async () => {
     await getAnalytics(RANGE, NOW)
-    const paidCall = callsOf(prismaMock.order.findMany).find(a => a.where && !('createdAt' in a.where) && !isHistory(a.where))
+    const paidCall = callsOf(prismaMock.order.findMany).find(a => a.where && !('createdAt' in a.where) && !('userId' in a.where))
     expect(paidCall?.where).toEqual({ status: 'PAID', paidAt: IN_RANGE })
   })
 
@@ -165,29 +161,25 @@ describe('getAnalytics — abandonment (SC-8)', () => {
   })
 })
 
-describe('getAnalytics — repeat customers, all time (SC-10)', () => {
-  const HISTORY = [
-    { userId: 'u1', paidAt: msk('2025-06-01T12:00:00') },
-    { userId: 'u1', paidAt: msk('2025-06-11T12:00:00') },
-    { userId: 'u1', paidAt: msk('2025-06-12T12:00:00') },
-    { userId: 'u2', paidAt: msk('2025-07-15T12:00:00') },
-    { userId: 'u3', paidAt: msk('2026-12-15T12:00:00') },
-  ]
-
-  it('reads every PAID order with a payment date, with no date filter', async () => {
-    prismaMock.order.findMany.mockImplementation(orderFindMany({ history: HISTORY }))
+describe('getAnalytics — repeat customers (SC-10)', () => {
+  it('loads the full PAID history of in-range buyers only', async () => {
+    prismaMock.order.findMany.mockImplementation(orderFindMany({
+      paid: [
+        { userId: 'u1', totalKopecks: 1, paidAt: msk('2026-12-11T12:00:00'), paymentIssue: null, paymentIssueResolvedAt: null },
+        { userId: 'u1', totalKopecks: 1, paidAt: msk('2026-12-12T12:00:00'), paymentIssue: null, paymentIssueResolvedAt: null },
+        { userId: 'u2', totalKopecks: 1, paidAt: msk('2026-12-15T12:00:00'), paymentIssue: null, paymentIssueResolvedAt: null },
+      ],
+      history: [
+        { userId: 'u1', paidAt: msk('2026-12-01T12:00:00') },
+        { userId: 'u1', paidAt: msk('2026-12-11T12:00:00') },
+        { userId: 'u1', paidAt: msk('2026-12-12T12:00:00') },
+        { userId: 'u2', paidAt: msk('2026-12-15T12:00:00') },
+      ],
+    }))
     const data = await getAnalytics(RANGE, NOW)
-    const historyCall = callsOf(prismaMock.order.findMany).find(a => isHistory(a.where))
-    expect(historyCall).toEqual({ where: { status: 'PAID', paidAt: { not: null } }, select: { userId: true, paidAt: true } })
-    // u1 is repeat (gaps 10 and 1 → median 6) although none of their orders is in the range; u2, u3 are not
-    expect(data.repeat).toEqual({ buyers: 3, repeat: 1, share: 1 / 3, medianGapDays: 6 })
-  })
-
-  it('gives the same result for any selected range', async () => {
-    prismaMock.order.findMany.mockImplementation(orderFindMany({ history: HISTORY }))
-    const other = parseAnalyticsParams({ from: '2026-01-01', to: '2026-01-07' }, NOW)
-    const [a, b] = [await getAnalytics(RANGE, NOW), await getAnalytics(other, NOW)]
-    expect(b.repeat).toEqual(a.repeat)
+    const historyCall = callsOf(prismaMock.order.findMany).find(a => a.where && 'userId' in a.where)
+    expect(historyCall?.where).toEqual({ status: 'PAID', userId: { in: ['u1', 'u2'] }, paidAt: { not: null } })
+    expect(data.repeat).toEqual({ buyers: 2, repeat: 1, share: 0.5, medianGapDays: 6 })
   })
 })
 
