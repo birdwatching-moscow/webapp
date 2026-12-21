@@ -268,6 +268,48 @@ describe('expedition edit form — save', () => {
     expect(pushMock).not.toHaveBeenCalled()
   })
 
+  // Everything publishing requires, so the «Опубликовать» button is enabled.
+  const publishableExpedition = {
+    ...expedition,
+    durationDays: 2,
+    aboutTitle: 'О поездке',
+    aboutText: 'Байкал зимой',
+    difficulty: 2,
+    galleryItems: [{ url: 'https://example.com/nerpa.jpg', info: 'Нерпа' }],
+    checklistItems: [{ title: 'Одежда', text: 'Тёплая' }],
+    includedItems: ['Проживание'],
+    excludedItems: ['Перелёт'],
+    days: [
+      { clientId: 'd1', dayNumber: 1, title: 'Приезд', description: 'Заселение', photoUrl: 'https://example.com/d1.jpg', photoCredit: 'Фото: Иван' },
+      { clientId: 'd2', dayNumber: 2, title: 'Отъезд', description: 'Домой', photoUrl: 'https://example.com/d2.jpg', photoCredit: 'Фото: Иван' },
+    ],
+  } as unknown as ExpeditionProps['expedition']
+
+  it('page from an older deploy: publishing tells the admin to reload the page', async () => {
+    expeditionActions.publishExpedition.mockRejectedValue(staleError())
+    render(<ExpeditionEditForm expedition={publishableExpedition} guides={GUIDES as ExpeditionProps['guides']} />)
+    click('Опубликовать')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+  })
+
+  it('page from an older deploy: cancelling tells the admin to reload the page', async () => {
+    expeditionActions.cancelExpedition.mockRejectedValue(staleError())
+    const active = { ...expedition, status: 'ACTIVE' } as unknown as ExpeditionProps['expedition']
+    render(<ExpeditionEditForm expedition={active} guides={GUIDES as ExpeditionProps['guides']} />)
+    click('Отменить экспедицию')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отменить экспедицию' }))
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('page from an older deploy: reactivating tells the admin to reload the page', async () => {
+    expeditionActions.reactivateExpedition.mockRejectedValue(staleError())
+    const cancelled = { ...expedition, status: 'CANCELLED' } as unknown as ExpeditionProps['expedition']
+    render(<ExpeditionEditForm expedition={cancelled} guides={GUIDES as ExpeditionProps['guides']} />)
+    click('Вернуть в активные')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+  })
+
   it('page from an older deploy: creating tells the admin to reload the page', async () => {
     expeditionActions.createExpedition.mockRejectedValue(staleError())
     const { container } = render(<ExpeditionNewForm guides={GUIDES as ExpeditionProps['guides']} />)
