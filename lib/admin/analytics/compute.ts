@@ -2,6 +2,7 @@ import type { OrderStatus } from '@/generated/prisma/client'
 import { effectiveOrderStatus } from '@/lib/admin/userPurchases'
 import { RequestType } from '@/lib/enums'
 import { moscowDayDiff } from '@/lib/moscowTime'
+import { TABLE_ROW_LIMIT } from './constants'
 import type {
   AbandonmentResult,
   BucketValue,
@@ -11,6 +12,8 @@ import type {
   RepeatResult,
   RequestsResult,
   RevenueResult,
+  SellOutResult,
+  SellOutRow,
   TicketMixResult,
 } from '@/types/analytics'
 
@@ -110,6 +113,80 @@ export const computeAbandonment = (
 
 /** Sold seats / capacity; may exceed 1 (oversell). Capacity 0 → null. */
 export const fillRate = (sold: number, capacity: number): number | null => ratio(sold, capacity)
+
+/** Moscow calendar days before the start at which the sell-out shares are taken. */
+export const SELL_OUT_MARK_DAYS = { week: 7, day: 1 } as const
+
+interface SellOutWalk {
+  id: string
+  title: string
+  startsAt: Date
+  capacity: number
+}
+
+interface DatedSeats {
+  walkId: string
+  quantity: number
+  paidAt: Date
+}
+
+const sellOutRow = (w: SellOutWalk, paidSeats: number, dated: DatedSeats[], now: Date): SellOutRow => {
+  const base = { walkId: w.id, title: w.title, startsAt: w.startsAt.toISOString(), capacity: w.capacity }
+  if (w.capacity <= 0) return { ...base, soldOut: false, daysBeforeStart: null, shareAt7: null, shareAt1: null }
+
+  const sorted = [...dated].sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime())
+  let cumulative = 0
+  let soldOutAt: Date | null = null
+  for (const s of sorted) {
+    cumulative += s.quantity
+    if (cumulative >= w.capacity) {
+      soldOutAt = s.paidAt
+      break
+    }
+  }
+
+  const soldOut = paidSeats >= w.capacity
+  const untilStart = moscowDayDiff(now, w.startsAt)
+  const shareAt = (days: number): number | null => {
+    if (untilStart >= days) return null // the closing day of the mark has not passed yet
+    const seats = dated.reduce((sum, s) => (moscowDayDiff(s.paidAt, w.startsAt) >= days ? sum + s.quantity : sum), 0)
+    return seats / w.capacity
+  }
+
+  return {
+    ...base,
+    soldOut,
+    daysBeforeStart: soldOut && soldOutAt ? Math.max(0, moscowDayDiff(soldOutAt, w.startsAt)) : null,
+    shareAt7: shareAt(SELL_OUT_MARK_DAYS.week),
+    shareAt1: shareAt(SELL_OUT_MARK_DAYS.day),
+  }
+}
+
+/**
+ * How fast walks sold out. `paidSeats` = all paid seats per walk (dated or not, as in the fill block);
+ * `dated` = paid items with a payment time, used for the moment and the shares. Summary over all walks, rows capped.
+ */
+export const computeSellOut = (
+  walks: SellOutWalk[],
+  paidSeats: Map<string, number>,
+  dated: DatedSeats[],
+  now: Date,
+): SellOutResult => {
+  const byWalk = new Map<string, DatedSeats[]>()
+  for (const d of dated) byWalk.set(d.walkId, [...(byWalk.get(d.walkId) ?? []), d])
+
+  const rows = [...walks]
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime())
+    .map(w => sellOutRow(w, paidSeats.get(w.id) ?? 0, byWalk.get(w.id) ?? [], now))
+  const soldOut = rows.filter(r => r.soldOut)
+
+  return {
+    rows: rows.slice(0, TABLE_ROW_LIMIT),
+    total: rows.length,
+    soldOutCount: soldOut.length,
+    medianDays: median(soldOut.flatMap(r => (r.daysBeforeStart === null ? [] : [r.daysBeforeStart]))),
+  }
+}
 
 export const computeTicketMix = (
   items: { ticketTypeName: string | null; quantity: number; hasBinoculars: boolean | null }[],

@@ -2,6 +2,7 @@ import { getAnalytics } from '@/lib/admin/analytics/queries'
 import type { AnalyticsRange } from '@/lib/admin/analytics/range'
 import { RevenueSection } from './RevenueSection'
 import { FillSection } from './FillSection'
+import { SellOutSection } from './SellOutSection'
 import { AbandonmentSection } from './AbandonmentSection'
 import { TicketMixSection } from './TicketMixSection'
 import { RepeatSection } from './RepeatSection'
@@ -16,7 +17,7 @@ interface Props {
   now: Date
 }
 
-/** The nine metric blocks; streamed inside the page's Suspense so the filter never waits for the queries. */
+/** The ten metric blocks; streamed inside the page's Suspense so the filter never waits for the queries. */
 export const AnalyticsSections = async ({ range, now }: Props) => {
   const data = await getAnalytics(range, now)
 
@@ -24,6 +25,7 @@ export const AnalyticsSections = async ({ range, now }: Props) => {
     <div className={styles.grid}>
       <RevenueSection revenue={data.revenue} walkRevenue={data.walkRevenue} granularity={range.granularity} />
       <FillSection fill={data.fill} />
+      <SellOutSection sellOut={data.sellOut} />
       <AbandonmentSection abandonment={data.abandonment} />
       <TicketMixSection ticketMix={data.ticketMix} />
       <RepeatSection repeat={data.repeat} />
