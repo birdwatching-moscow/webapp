@@ -33,3 +33,14 @@ export const formatRangeLabel = (from: string, to: string): string => {
 }
 
 export const formatDays = (days: number | null): string => (days === null ? NO_VALUE : `${days} дн.`)
+
+const CONVERSION_DECIMALS = 1
+
+/** «1,0%», «0,3%», «250,0%»: one decimal, since conversion is usually a few percent; null → «—». */
+export const formatConversion = (rate: number | null): string =>
+  rate === null || !Number.isFinite(rate)
+    ? NO_VALUE
+    : `${(rate * PERCENT).toFixed(CONVERSION_DECIMALS).replace('.', ',')}%`
+
+/** «21 дек 2026». */
+export const formatDayLabel = (date: string): string => `${dayMonth(date)} ${date.slice(0, 4)}`

@@ -1,6 +1,7 @@
 /**
- * Local preview data for «Откуда покупатели» (order-source-tracking): writes sample sources onto the
- * existing PAID orders, cycling through SAMPLES; every UNKNOWN_EVERY-th order is left without a source.
+ * Local preview data for «Откуда покупатели» (order-source-tracking, visitor-conversion): writes sample
+ * sources onto the existing PAID orders, cycling through SAMPLES (every UNKNOWN_EVERY-th order is left
+ * without a source), and sample visitor counts for the last VISIT_DAYS days (re-running adds nothing new).
  * Run: pnpm exec tsx --env-file=.env.local scripts/seed-order-sources.ts
  * Local DB only — refuses any DATABASE_URL that is not on localhost.
  */
@@ -28,10 +29,28 @@ const SAMPLES: Sample[] = [
   { source: null, medium: null, campaign: null, referrerHost: 't.me' },
 ]
 
+const VISIT_DAYS = 10
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+
+/** Visitors per day for each sample key (index in SAMPLES); keys not listed get no visits. */
+const DAILY_VISITORS: [sampleIndex: number, perDay: number][] = [[0, 30], [1, 8], [2, 12], [3, 5], [4, 3], [5, 2], [6, 6]]
+
+const seedVisits = async () => {
+  const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate())
+  const rows = Array.from({ length: VISIT_DAYS }, (_, d) => new Date(today - d * MS_PER_DAY)).flatMap(day =>
+    DAILY_VISITORS.map(([i, count]) => {
+      const { source, medium, campaign, referrerHost } = SAMPLES[i]
+      return { day, source: source ?? '', medium: medium ?? '', campaign: campaign ?? '', referrerHost: referrerHost ?? '', count }
+    }))
+  const { count } = await prisma.sourceVisit.createMany({ data: rows, skipDuplicates: true })
+  console.log(`Added ${count} visitor rows for the last ${VISIT_DAYS} days.`)
+}
+
 const NONE: Sample = { source: null, medium: null, campaign: null, referrerHost: null }
 
 async function main() {
   const orders = await prisma.order.findMany({ where: { status: 'PAID' }, select: { id: true }, orderBy: { createdAt: 'asc' } })
+  await seedVisits()
   if (orders.length === 0) {
     console.log('No PAID orders to tag — buy a ticket locally first (or run scripts/sell-out-walk.ts).')
     return

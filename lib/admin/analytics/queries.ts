@@ -19,6 +19,11 @@ import { computeSources } from './sources'
 export { TABLE_ROW_LIMIT }
 
 const FILL_STATUSES = ['ACTIVE', 'PAST'] as const
+const ISO_DATE_LENGTH = 10
+
+/** A `YYYY-MM-DD` Moscow calendar date as the value of a `@db.Date` column (UTC midnight). */
+const calendarDay = (date: string) => new Date(`${date}T00:00:00Z`)
+const isoDate = (day: Date) => day.toISOString().slice(0, ISO_DATE_LENGTH)
 
 /**
  * All dashboard metrics for one range. Each query selects only the fields its metric needs;
@@ -27,7 +32,8 @@ const FILL_STATUSES = ['ACTIVE', 'PAST'] as const
 export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()): Promise<AnalyticsData> {
   const inRange = { gte: range.fromUtc, lt: range.toUtcExclusive }
 
-  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users, sourceOrders] = await Promise.all([
+  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users, sourceOrders, visitGroups, firstVisit] =
+    await Promise.all([
     prisma.order.findMany({
       where: { status: 'PAID', paidAt: inRange },
       select: { userId: true, totalKopecks: true, paidAt: true, paymentIssue: true, paymentIssueResolvedAt: true },
@@ -60,6 +66,13 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
       where: { status: 'PAID', paidAt: inRange },
       select: { source: true, medium: true, campaign: true, referrerHost: true, totalKopecks: true },
     }),
+    // Counted first visits per source in the range's Moscow days (all time: no day bound)
+    prisma.sourceVisit.groupBy({
+      by: ['source', 'medium', 'campaign', 'referrerHost'],
+      where: range.from === null ? {} : { day: { gte: calendarDay(range.from), lte: calendarDay(range.to) } },
+      _sum: { count: true },
+    }),
+    prisma.sourceVisit.aggregate({ _min: { day: true } }),
   ])
 
   const buyerIds = [...new Set(paidOrders.map(o => o.userId))]
@@ -119,6 +132,15 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
       total: users.length,
       byBucket: sumByBucket(users.map(u => ({ at: u.createdAt, value: 1 })), range.granularity),
     },
-    sources: computeSources(sourceOrders),
+    sources: {
+      ...computeSources(sourceOrders, visitGroups.map(g => ({
+        source: g.source || null,
+        medium: g.medium || null,
+        campaign: g.campaign || null,
+        referrerHost: g.referrerHost || null,
+        visitors: g._sum.count ?? 0,
+      }))),
+      countingStartedOn: firstVisit._min.day ? isoDate(firstVisit._min.day) : null,
+    },
   }
 }

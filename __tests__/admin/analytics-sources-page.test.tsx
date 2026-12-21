@@ -16,7 +16,7 @@ import { resolveServerTree } from './helpers/resolveServerTree'
 const TITLE = 'Откуда покупатели'
 const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 const EMPTY_SOURCES: AnalyticsData['sources'] = {
-  channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0,
+  channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0, countingStartedOn: null,
 }
 
 const data = (sources: AnalyticsData['sources']): AnalyticsData => ({
@@ -37,12 +37,14 @@ const FULL: AnalyticsData['sources'] = {
   totalKopecks: 1_100_000,
   unknownOrders: 2,
   channels: [
-    { label: 'Telegram', orders: 3, kopecks: 600_000, share: 6 / 11 },
-    { label: 'ВКонтакте', orders: 1, kopecks: 400_000, share: 4 / 11 },
-    { label: 'Прямой заход / неизвестно', orders: 2, kopecks: 100_000, share: 1 / 11 },
+    // visitor-conversion: fixture-only additions (visitors, conversion, countingStartedOn)
+    { label: 'Telegram', orders: 3, kopecks: 600_000, share: 6 / 11, visitors: 0, conversion: null },
+    { label: 'ВКонтакте', orders: 1, kopecks: 400_000, share: 4 / 11, visitors: 0, conversion: null },
+    { label: 'Прямой заход / неизвестно', orders: 2, kopecks: 100_000, share: 1 / 11, visitors: null, conversion: null },
   ],
-  campaigns: Array.from({ length: 20 }, (_, i) => ({ campaign: `camp-${i}`, channel: 'Telegram', orders: 1, kopecks: 1000 })),
+  campaigns: Array.from({ length: 20 }, (_, i) => ({ campaign: `camp-${i}`, channel: 'Telegram', orders: 1, kopecks: 1000, visitors: 0, conversion: null })),
   campaignsTotal: 23,
+  countingStartedOn: null,
 }
 
 const renderPage = async () =>
@@ -78,7 +80,7 @@ describe('«Откуда покупатели» (SC-20)', () => {
   it('campaign rows show their share of all revenue for the period', async () => {
     getAnalyticsMock.mockResolvedValue(data({
       ...FULL,
-      campaigns: [{ campaign: 'dekabr', channel: 'Telegram', orders: 2, kopecks: 330_000 }],
+      campaigns: [{ campaign: 'dekabr', channel: 'Telegram', orders: 2, kopecks: 330_000, visitors: 0, conversion: null }],
       campaignsTotal: 1,
     }))
     await renderPage()

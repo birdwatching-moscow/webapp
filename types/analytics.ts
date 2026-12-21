@@ -69,16 +69,27 @@ export interface RequestsResult {
   byType: { type: RequestType; count: number }[]
 }
 
+/**
+ * New first-touch visitors and paid orders ÷ visitors. `visitors: null` = not counted (no source recorded,
+ * the unknown row); `conversion: null` when visitors is 0 or null. Conversion may exceed 1.
+ */
+export interface VisitorFigures {
+  visitors: number | null
+  conversion: number | null
+}
+
 export interface SourcesResult {
-  /** By channel, revenue desc; `share` of revenue, null when the total is 0. */
-  channels: { label: string; orders: number; kopecks: number; share: number | null }[]
+  /** By channel: revenue, then visitors, then orders desc; `share` of revenue, null when the total is 0. */
+  channels: ({ label: string; orders: number; kopecks: number; share: number | null } & VisitorFigures)[]
   /** Top campaigns by revenue (same name from two channels = two rows). */
-  campaigns: { campaign: string; channel: string; orders: number; kopecks: number }[]
+  campaigns: ({ campaign: string; channel: string; orders: number; kopecks: number } & VisitorFigures)[]
   campaignsTotal: number
   totalKopecks: number
   /** Orders with nothing recorded. */
   unknownOrders: number
   orders: number
+  /** Earliest Moscow day with any counted visit (`YYYY-MM-DD`), null when none yet. */
+  countingStartedOn: string | null
 }
 
 export interface AnalyticsData {

@@ -51,7 +51,7 @@ const emptyData = (): AnalyticsData => ({
   requests: { total: 0, byType: ALL_TYPES.map(type => ({ type, count: 0 })) },
   signups: { total: 0, byBucket: [] },
   // order-source-tracking: the 9th block's data; additive fixture field only
-  sources: { channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0 },
+  sources: { channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0, countingStartedOn: null },
 })
 
 const fullData = (): AnalyticsData => ({

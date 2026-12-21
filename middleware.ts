@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { attributionCookieFor } from '@/lib/attribution/capture'
+import { attributionCookieFor, parseAttribution } from '@/lib/attribution/capture'
+import { recordVisit } from '@/lib/attribution/visits'
+import { getClientIp } from '@/lib/clientIp'
 import { ATTRIBUTION_COOKIE_MAX_AGE_SECONDS, ATTRIBUTION_COOKIE_NAME } from '@/lib/attribution/constants'
 import { safeRedirect } from '@/utils/safeRedirect'
 import { isAdmin } from '@/lib/auth/permissions'
@@ -24,6 +26,20 @@ const setAttributionCookie = (
     maxAge: ATTRIBUTION_COOKIE_MAX_AGE_SECONDS,
     secure: process.env.NODE_ENV === 'production',
   })
+  countVisit(value, req.headers)
+}
+
+/**
+ * visitor-conversion: +1 visitor for this source, exactly when the cookie is first written.
+ * Fire-and-forget — never awaited, and no failure of it can reach the response.
+ */
+const countVisit = (cookieValue: string, headers: Headers): void => {
+  try {
+    const attribution = parseAttribution(cookieValue)
+    if (attribution) void recordVisit(attribution, getClientIp({ headers })).catch(() => {})
+  } catch {
+    // recordVisit logs its own failures; a synchronous throw must not break the page either
+  }
 }
 
 export default auth((req) => {

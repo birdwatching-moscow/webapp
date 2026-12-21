@@ -65,3 +65,15 @@ export const CHANNELS: { label: string; aliases: readonly string[]; hosts: reado
     hostLabels: ['yandex', 'google'],
   },
 ]
+
+const MS_PER_HOUR = 60 * 60 * 1000
+
+/** Counted first visits per client IP per hour (visitor-conversion D-1); over it the cookie is still set. */
+export const VISIT_RATE_LIMIT = { maxRequests: 30, windowMs: MS_PER_HOUR } as const
+
+/** Distinct (source, medium, campaign, referrerHost) keys per Moscow day before new keys overflow (D-2). */
+export const MAX_VISIT_ROWS_PER_DAY = 500
+
+/** Overflow bucket: "(" is outside UTM_VALUE_PATTERN, so no real mark can equal it. */
+export const OVERFLOW_SOURCE = '(other)'
+export const OVERFLOW_CHANNEL_LABEL = 'Прочие метки'
