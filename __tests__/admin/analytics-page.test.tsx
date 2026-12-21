@@ -34,6 +34,8 @@ const SECTIONS = [
 ] as const
 
 const EMPTY_TEXT = 'Нет данных за выбранный период'
+const ALL_TIME_EMPTY_TEXT = 'Пока нет оплаченных заказов'
+const ALL_TIME_SECTION = 'Повторные покупатели'
 
 const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 
@@ -111,8 +113,9 @@ describe('/admin/analytics — empty state (SC-14)', () => {
   it('every section shows its heading and the empty text; no NaN or Infinity', async () => {
     await renderPage()
     for (const name of SECTIONS) {
-      expect(within(section(name)).getByRole('heading', { level: 2, name })).toBeInTheDocument()
-      expect(within(section(name)).getByText(EMPTY_TEXT)).toBeInTheDocument()
+      expect(within(section(name)).getByRole('heading', { level: 3, name })).toBeInTheDocument()
+      const emptyText = name === ALL_TIME_SECTION ? ALL_TIME_EMPTY_TEXT : EMPTY_TEXT
+      expect(within(section(name)).getByText(emptyText)).toBeInTheDocument()
     }
     expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/)
   })
@@ -158,7 +161,7 @@ describe('/admin/analytics — «Как считается» in every section (S
     'Заполняемость прогулок': [/оплаченных заказов/i, /вместимост/i],
     'Незавершённые заказы': [/по дате создания/i, /время на оплату ещё не вышло/i],
     'Типы билетов и бинокли': [/бинокл/i],
-    'Повторные покупатели': [/медиан/i],
+    'Повторные покупатели': [/медиан/i, /за всё время/i],
     'За сколько дней покупают': [/от оплаты до начала прогулки/i],
     'Заявки по типам': [/в любом статусе/i],
     'Новые пользователи': [/сотрудник/i, /удалённ/i],
@@ -174,6 +177,33 @@ describe('/admin/analytics — «Как считается» in every section (S
     const text = (details?.textContent ?? '').replace('Как считается', '').trim()
     expect(text.length).toBeGreaterThan(0)
     for (const fact of KEY_FACTS[name]) expect(text).toMatch(fact)
+  })
+})
+
+describe('/admin/analytics — period and all-time zones (SC-21)', () => {
+  const before = (a: Element, b: Element) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('«За период» comes before the filter and the 7 period sections; «За всё время» after them, then repeat buyers', async () => {
+    await renderPage()
+    const period = screen.getByRole('heading', { level: 2, name: 'За период' })
+    const allTime = screen.getByRole('heading', { level: 2, name: 'За всё время' })
+    const form = screen.getByRole('button', { name: 'Показать' }).closest('form') as Element
+
+    expect(before(period, form)).toBe(true)
+    for (const name of SECTIONS.filter(n => n !== ALL_TIME_SECTION)) {
+      expect(before(form, section(name)), name).toBe(true)
+      expect(before(section(name), allTime), name).toBe(true)
+    }
+    expect(before(allTime, section(ALL_TIME_SECTION))).toBe(true)
+  })
+
+  it('says the period filter does not apply to the all-time zone', async () => {
+    await renderPage()
+    const note = screen.getByText(/не зависит от выбранного периода/i)
+    const allTime = screen.getByRole('heading', { level: 2, name: 'За всё время' })
+    expect(before(allTime, note)).toBe(true)
+    expect(before(note, section(ALL_TIME_SECTION))).toBe(true)
   })
 })
 
