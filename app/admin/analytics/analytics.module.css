@@ -339,3 +339,11 @@
     width: auto;
   }
 }
+
+/* Separator row inside a table («По кампаниям»): a sub-heading, not a column header row */
+.groupRow {
+  padding-top: var(--space-4);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: start;
+}

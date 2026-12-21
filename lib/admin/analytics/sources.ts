@@ -15,6 +15,10 @@ export interface SourceOrder {
 
 interface Tally { orders: number; kopecks: number }
 
+/** Part of the period's revenue; null when there is no revenue (shown as «—»). */
+export const revenueShare = (kopecks: number, totalKopecks: number): number | null =>
+  totalKopecks > 0 ? kopecks / totalKopecks : null
+
 const byRevenueThenOrders = <T extends Tally>(key: (row: T) => string) => (a: T, b: T) =>
   b.kopecks - a.kopecks || b.orders - a.orders || key(a).localeCompare(key(b), 'ru')
 
@@ -43,7 +47,7 @@ export const computeSources = (orders: SourceOrder[]): SourcesResult => {
   const channelRows = [...channels].map(([label, t]) => ({
     label,
     ...t,
-    share: totalKopecks > 0 ? t.kopecks / totalKopecks : null,
+    share: revenueShare(t.kopecks, totalKopecks),
   })).sort(byRevenueThenOrders(r => r.label))
 
   const campaignRows = [...campaigns.values()]
