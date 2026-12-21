@@ -47,6 +47,7 @@ export const ROUTES = {
     requests:       '/admin/requests',
     users:          '/admin/users',
     orders:         '/admin/orders',
+    analytics:      '/admin/analytics',
     help:           '/admin/help',
     alerts:         '/admin/alerts',
     faq:            '/admin/faq',
