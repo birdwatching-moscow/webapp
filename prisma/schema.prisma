@@ -406,3 +406,18 @@ model AlertRecipient {
 
   createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 }
+
+// New first-touch visitors per Moscow day and source (visitor-conversion). Aggregate only: no IP, user,
+// cookie or user agent. '' = absent (NULLs would be distinct in the unique key). Written by
+// lib/attribution/visits.ts with one atomic INSERT … ON CONFLICT; caps mirror FIELD_MAX_LENGTH.
+model SourceVisit {
+  id           Int      @id @default(autoincrement())
+  day          DateTime @db.Date
+  source       String   @default("") @db.VarChar(40)
+  medium       String   @default("") @db.VarChar(40)
+  campaign     String   @default("") @db.VarChar(60)
+  referrerHost String   @default("") @db.VarChar(100)
+  count        Int      @default(0)
+
+  @@unique([day, source, medium, campaign, referrerHost])
+}

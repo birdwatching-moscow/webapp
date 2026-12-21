@@ -1,4 +1,4 @@
-import { CHANNELS, UNKNOWN_CHANNEL_LABEL } from './constants'
+import { CHANNELS, OVERFLOW_CHANNEL_LABEL, OVERFLOW_SOURCE, UNKNOWN_CHANNEL_LABEL } from './constants'
 
 /** Leading labels that don't change which site it is (`www.google.com`, `m.vk.com`). */
 const NEUTRAL_HOST_PREFIXES = ['www.', 'm.'] as const
@@ -22,6 +22,7 @@ const channelForHost = (host: string): string | null => {
  * anything else is shown as it was recorded; nothing recorded → «Прямой заход / неизвестно».
  */
 export const resolveChannel = ({ source, referrerHost }: { source: string | null; referrerHost: string | null }): string => {
+  if (source === OVERFLOW_SOURCE) return OVERFLOW_CHANNEL_LABEL
   if (source) return CHANNELS.find(c => c.aliases.includes(source))?.label ?? source
   if (referrerHost) return channelForHost(referrerHost) ?? referrerHost
   return UNKNOWN_CHANNEL_LABEL

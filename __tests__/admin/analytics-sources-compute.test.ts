@@ -59,7 +59,8 @@ describe('computeSources — campaigns (SC-19)', () => {
     const r = computeSources([...rows, order({ source: 'vk', totalKopecks: 999_999 })])
     expect(r.campaigns).toHaveLength(20)
     expect(r.campaignsTotal).toBe(25)
-    expect(r.campaigns[0]).toEqual({ campaign: 'c24', channel: 'Telegram', orders: 1, kopecks: 1024 })
+    // Changed with human OK (visitor-conversion): rows now carry visitors and conversion.
+    expect(r.campaigns[0]).toEqual({ campaign: 'c24', channel: 'Telegram', orders: 1, kopecks: 1024, visitors: 0, conversion: null })
     expect(r.campaigns.some(c => c.channel === 'ВКонтакте')).toBe(false)
   })
 
