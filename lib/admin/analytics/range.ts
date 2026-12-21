@@ -43,7 +43,11 @@ const dayMs = (date: string) => Date.parse(`${date}T00:00:00Z`)
 const isoOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const moscowStart = (date: string) => new Date(dayMs(date) - MOSCOW_OFFSET_MS)
 
-const moscowToday = (now: Date) => isoOf(now.getTime() + MOSCOW_OFFSET_MS)
+/** Today's Moscow calendar date, `YYYY-MM-DD`. */
+export const moscowToday = (now: Date = new Date()) => isoOf(now.getTime() + MOSCOW_OFFSET_MS)
+
+/** `YYYY-MM-DD` shifted by whole days (negative = earlier). */
+export const addDays = (date: string, days: number) => isoOf(dayMs(date) + days * MS_PER_DAY)
 
 const validRange = (from: unknown, to: unknown): { from: string; to: string } | null => {
   const f = isoDate.safeParse(from)

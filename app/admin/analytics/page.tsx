@@ -1,5 +1,5 @@
 import { getAnalytics } from '@/lib/admin/analytics/queries'
-import { parseAnalyticsParams, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS } from '@/lib/admin/analytics/range'
+import { parseAnalyticsParams, moscowToday, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS } from '@/lib/admin/analytics/range'
 import type { RawParams } from '../_shared/listUtils'
 import { AnalyticsFilter } from './AnalyticsFilter'
 import { RevenueSection } from './RevenueSection'
@@ -14,8 +14,9 @@ import styles from './analytics.module.css'
 
 /** Access: the admin layout's guard (ADMIN and SUPERADMIN). Figures are computed per request. */
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<RawParams> }) {
-  const range = parseAnalyticsParams(await searchParams)
-  const data = await getAnalytics(range)
+  const now = new Date()
+  const range = parseAnalyticsParams(await searchParams, now)
+  const data = await getAnalytics(range, now)
 
   return (
     <div className={styles.page}>
@@ -24,8 +25,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         Все цифры — по московскому времени, из данных сайта. В каждом блоке есть пояснение «Как считается».
       </p>
 
-      <AnalyticsFilter range={range} />
-      {range.allTime && <p className={styles.note}>Показано за всё время</p>}
+      <AnalyticsFilter range={range} today={moscowToday(now)} />
       {range.adjusted && (
         <p className={styles.warning}>
           {`Период указан неверно (даты, их порядок, больше ${MAX_RANGE_DAYS} дней или шаг) — неверное заменено значением по умолчанию: последние ${DEFAULT_RANGE_DAYS} дней, по неделям.`}

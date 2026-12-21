@@ -42,6 +42,75 @@
   background: color-mix(in srgb, var(--color-border) 30%, transparent);
 }
 
+/* «Период» / «Шаг»: label above a wrapping row of chips on mobile, beside it on wider screens */
+.chipRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.chip:hover {
+  border-color: var(--color-primary);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.chip[aria-current='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-background);
+}
+
+.custom {
+  font-size: var(--font-size-sm);
+}
+
+.customSummary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--color-primary);
+}
+
+.customSummary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.customForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.status {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -202,43 +271,23 @@
   width: 64px;
 }
 
-/* «За всё время»: a secondary button-link, filled when active */
-.allTime {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--size-control-sm);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-sm);
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.allTime:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-}
-
-.allTime:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.allTime[aria-current='true'] {
-  background: var(--color-primary);
-  color: var(--color-background);
-}
-
 @media (min-width: 768px) {
-  .filter {
+  .chipRow {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .chipRow > .label {
+    min-width: 64px;
+  }
+
+  .customForm {
     flex-direction: row;
     align-items: flex-end;
-    flex-wrap: wrap;
   }
 
   /* Beats the Button's own .fullWidth regardless of stylesheet order */
-  .filter .submit {
+  .customForm .submit {
     width: auto;
   }
 }
