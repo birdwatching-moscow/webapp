@@ -1,22 +1,20 @@
-import { getAnalytics } from '@/lib/admin/analytics/queries'
+import { Suspense } from 'react'
 import { parseAnalyticsParams, moscowToday, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS } from '@/lib/admin/analytics/range'
-import type { RawParams } from '../_shared/listUtils'
+import { listKey, type RawParams } from '../_shared/listUtils'
 import { AnalyticsFilter } from './AnalyticsFilter'
-import { RevenueSection } from './RevenueSection'
-import { FillSection } from './FillSection'
-import { AbandonmentSection } from './AbandonmentSection'
-import { TicketMixSection } from './TicketMixSection'
-import { RepeatSection } from './RepeatSection'
-import { LeadTimeSection } from './LeadTimeSection'
-import { RequestsSection } from './RequestsSection'
-import { SignupsSection } from './SignupsSection'
+import { AnalyticsLoading } from './AnalyticsLoading'
+import { AnalyticsSections } from './AnalyticsSections'
 import styles from './analytics.module.css'
 
-/** Access: the admin layout's guard (ADMIN and SUPERADMIN). Figures are computed per request. */
+/**
+ * Access: the admin layout's guard (ADMIN and SUPERADMIN). Figures are computed per request.
+ * Shell: the filter renders at once; the figures stream in a Suspense keyed by the params, because a
+ * search-params-only navigation would otherwise keep the old figures on screen with no loading sign.
+ */
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<RawParams> }) {
+  const params = await searchParams
   const now = new Date()
-  const range = parseAnalyticsParams(await searchParams, now)
-  const data = await getAnalytics(range, now)
+  const range = parseAnalyticsParams(params, now)
 
   return (
     <div className={styles.page}>
@@ -32,16 +30,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </p>
       )}
 
-      <div className={styles.grid}>
-        <RevenueSection revenue={data.revenue} walkRevenue={data.walkRevenue} granularity={range.granularity} />
-        <FillSection fill={data.fill} />
-        <AbandonmentSection abandonment={data.abandonment} />
-        <TicketMixSection ticketMix={data.ticketMix} />
-        <RepeatSection repeat={data.repeat} />
-        <LeadTimeSection leadTime={data.leadTime} />
-        <RequestsSection requests={data.requests} />
-        <SignupsSection signups={data.signups} granularity={range.granularity} />
-      </div>
+      <Suspense key={listKey(params)} fallback={<AnalyticsLoading />}>
+        <AnalyticsSections range={range} now={now} />
+      </Suspense>
     </div>
   )
 }

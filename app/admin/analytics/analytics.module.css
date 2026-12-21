@@ -271,6 +271,38 @@
   width: 64px;
 }
 
+/* Loading state: only opacity is animated */
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.loadingText {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+
+.placeholder {
+  height: 160px;
+  border-radius: var(--radius-lg);
+  background: var(--color-border);
+  animation: analytics-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes analytics-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placeholder {
+    animation: none;
+  }
+}
+
 @media (min-width: 768px) {
   .chipRow {
     flex-direction: row;
