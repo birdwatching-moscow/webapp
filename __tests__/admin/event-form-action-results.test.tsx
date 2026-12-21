@@ -37,6 +37,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/walks/_actions', () => walkActions)
 vi.mock('@/app/admin/expeditions/_actions', () => expeditionActions)
 
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error'
+import { STALE_PAGE_MESSAGE } from '@/utils/actionErrorMessage'
 import { WalkEditForm } from '@/app/admin/walks/[id]/WalkEditForm'
 import { WalkNewForm } from '@/app/admin/walks/new/WalkNewForm'
 import { ExpeditionEditForm } from '@/app/admin/expeditions/[id]/ExpeditionEditForm'
@@ -152,6 +154,58 @@ describe('new walk form', () => {
     fillAndCreate()
     expect(await screen.findByText('Недостаточно прав')).toBeInTheDocument()
     expect(pushMock).not.toHaveBeenCalled()
+  })
+})
+
+// A tab opened before a deploy calls Server Action IDs the new build no longer has.
+describe('walk forms — page from an older deploy', () => {
+  const staleError = () => new UnrecognizedActionError('Server Action "abc" was not found on the server.')
+
+  it('new walk form: creating tells the admin to reload the page', async () => {
+    walkActions.createWalkFull.mockRejectedValue(staleError())
+    const { container } = render(<WalkNewForm guides={GUIDES} />)
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Утки' } })
+    fireEvent.change(container.querySelector('input[type="datetime-local"]') as HTMLInputElement, { target: { value: '2030-06-01T09:00' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+    click('Создать черновик')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('edit form: saving tells the admin to reload the page', async () => {
+    walkActions.updateWalkFull.mockRejectedValue(staleError())
+    renderWalk('ACTIVE')
+    editTitle()
+    click('Сохранить')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('edit form: publishing tells the admin to reload the page', async () => {
+    walkActions.publishWalk.mockRejectedValue(staleError())
+    renderWalk('DRAFT')
+    click('Опубликовать')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+  })
+
+  it('edit form: deleting tells the admin to reload the page', async () => {
+    walkActions.deleteWalk.mockRejectedValue(staleError())
+    renderWalk('DRAFT')
+    click('Удалить черновик')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }))
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('new walk form: other unexpected errors keep the generic message', async () => {
+    walkActions.createWalkFull.mockRejectedValue(new Error(SERVER_RENDER_ERROR))
+    const { container } = render(<WalkNewForm guides={GUIDES} />)
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Утки' } })
+    fireEvent.change(container.querySelector('input[type="datetime-local"]') as HTMLInputElement, { target: { value: '2030-06-01T09:00' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+    click('Создать черновик')
+    expect(await screen.findByText('Ошибка при создании')).toBeInTheDocument()
+    expect(screen.queryByText(STALE_PAGE_MESSAGE)).toBeNull()
   })
 })
 
