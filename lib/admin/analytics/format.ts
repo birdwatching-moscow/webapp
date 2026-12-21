@@ -20,16 +20,4 @@ export const formatBucketLabel = (bucket: string, granularity: Granularity): str
     : `${MONTHS_NOMINATIVE[month - 1]} ${year}`
 }
 
-const dayMonth = (date: string) => {
-  const [, month, day] = date.split('-').map(Number)
-  return `${day} ${MONTHS_GENITIVE[month - 1]}`
-}
-
-/** «1 дек – 31 дек 2026»; when the years differ, both are shown: «1 дек 2025 – 31 янв 2026». */
-export const formatRangeLabel = (from: string, to: string): string => {
-  const [fromYear, toYear] = [from.slice(0, 4), to.slice(0, 4)]
-  const start = fromYear === toYear ? dayMonth(from) : `${dayMonth(from)} ${fromYear}`
-  return `${start} – ${dayMonth(to)} ${toYear}`
-}
-
 export const formatDays = (days: number | null): string => (days === null ? NO_VALUE : `${days} дн.`)

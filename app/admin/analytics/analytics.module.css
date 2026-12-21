@@ -16,42 +16,6 @@
   line-height: 28px;
 }
 
-.zoneTitle {
-  font-size: var(--font-size-xl);
-  font-weight: 600;
-}
-
-/* Zones: the all-time strip is tinted and borderless inside, so it never reads as one more period block */
-
-.allTimeZone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  border-left: 4px solid var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-background));
-}
-
-.allTimeTitle {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-primary);
-}
-
-.allTimeZone .section {
-  padding: 0;
-  border: none;
-}
-
-.periodZone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
 .note {
   font-size: var(--font-size-sm);
   color: var(--color-muted-foreground);
@@ -236,6 +200,34 @@
 
 .meter {
   width: 64px;
+}
+
+/* «За всё время»: a secondary button-link, filled when active */
+.allTime {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--size-control-sm);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.allTime:hover {
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.allTime:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.allTime[aria-current='true'] {
+  background: var(--color-primary);
+  color: var(--color-background);
 }
 
 @media (min-width: 768px) {

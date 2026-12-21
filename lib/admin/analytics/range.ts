@@ -6,15 +6,22 @@ type RawParams = Record<string, string | string[] | undefined>
 export const DEFAULT_RANGE_DAYS = 30
 export const MAX_RANGE_DAYS = 366
 export const DEFAULT_GRANULARITY: Granularity = 'week'
+/** Weeks over several years make tables too long, so «За всё время» defaults to months. */
+export const ALL_TIME_GRANULARITY: Granularity = 'month'
+/** `?period=all` selects all time. */
+export const ALL_TIME_PERIOD = 'all'
+/** Earlier than any order the site can have. */
+const ALL_TIME_START = new Date(0)
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 /** Moscow has been on UTC+3 all year round since 2014. */
 const MOSCOW_OFFSET_MS = 3 * 60 * 60 * 1000
 
 export interface AnalyticsRange {
-  /** Inclusive Moscow calendar dates, `YYYY-MM-DD`. */
-  from: string
+  /** Inclusive Moscow calendar dates, `YYYY-MM-DD`; `from` is null for all time. */
+  from: string | null
   to: string
+  allTime: boolean
   granularity: Granularity
   /** `from` 00:00 MSK. */
   fromUtc: Date
@@ -46,25 +53,45 @@ const validRange = (from: unknown, to: unknown): { from: string; to: string } | 
   return days >= 1 && days <= MAX_RANGE_DAYS ? { from: f.data, to: t.data } : null
 }
 
+/** Absent, or sent blank by the form (all-time mode leaves the date inputs empty). */
+const isBlank = (v: RawParams[string]) => v === undefined || v === ''
+
+const endOfMoscowDay = (date: string) => new Date(moscowStart(date).getTime() + MS_PER_DAY)
+
 export const parseAnalyticsParams = (raw: RawParams, now: Date = new Date()): AnalyticsRange => {
   let adjusted = false
-
-  let range = validRange(raw.from, raw.to)
-  if (!range) {
-    if (raw.from !== undefined || raw.to !== undefined) adjusted = true
-    const to = moscowToday(now)
-    range = { from: isoOf(dayMs(to) - (DEFAULT_RANGE_DAYS - 1) * MS_PER_DAY), to }
-  }
+  const today = moscowToday(now)
 
   const g = granularitySchema.safeParse(raw.granularity)
   if (!g.success && raw.granularity !== undefined) adjusted = true
-  const granularity = g.success ? g.data : DEFAULT_GRANULARITY
+
+  // Dates the admin actually entered win over period=all (dates + «Показать» leave all time)
+  const entered = validRange(raw.from, raw.to)
+  if (raw.period === ALL_TIME_PERIOD && !entered) {
+    return {
+      from: null,
+      to: today,
+      allTime: true,
+      granularity: g.success ? g.data : ALL_TIME_GRANULARITY,
+      fromUtc: ALL_TIME_START,
+      toUtcExclusive: endOfMoscowDay(today),
+      adjusted,
+    }
+  }
+  if (raw.period !== undefined && raw.period !== ALL_TIME_PERIOD) adjusted = true
+
+  let range = entered
+  if (!range) {
+    if (!isBlank(raw.from) || !isBlank(raw.to)) adjusted = true
+    range = { from: isoOf(dayMs(today) - (DEFAULT_RANGE_DAYS - 1) * MS_PER_DAY), to: today }
+  }
 
   return {
     ...range,
-    granularity,
+    allTime: false,
+    granularity: g.success ? g.data : DEFAULT_GRANULARITY,
     fromUtc: moscowStart(range.from),
-    toUtcExclusive: new Date(moscowStart(range.to).getTime() + MS_PER_DAY),
+    toUtcExclusive: endOfMoscowDay(range.to),
     adjusted,
   }
 }

@@ -35,10 +35,10 @@ export const RevenueSection = ({ revenue, walkRevenue, granularity }: Props) => 
       Здесь только продажи прогулок: экспедиции и BirdID через сайт не продаются, их заявки — в блоке «Заявки по типам».
     </p>
 
-    <h4 className={styles.subTitle}>По периодам</h4>
+    <h3 className={styles.subTitle}>По периодам</h3>
     <BucketTable rows={revenue.byBucket} granularity={granularity} valueLabel="Выручка" kind="money" />
 
-    <h4 className={styles.subTitle}>По прогулкам</h4>
+    <h3 className={styles.subTitle}>По прогулкам</h3>
     <div className={styles.tableWrapper}>
       <table className={styles.table}>
         <thead>
