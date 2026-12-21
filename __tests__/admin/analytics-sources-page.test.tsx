@@ -23,6 +23,7 @@ const data = (sources: AnalyticsData['sources']): AnalyticsData => ({
   revenue: { totalKopecks: 0, orderCount: 0, byBucket: [], needsReview: { count: 0, kopecks: 0 }, missingPaidAt: 0 },
   walkRevenue: { rows: [], total: 0 },
   fill: { rows: [], total: 0 },
+  sellOut: { rows: [], total: 0, soldOutCount: 0, medianDays: null }, // walk-sell-out-speed: fixture only
   abandonment: { paid: 0, notPaid: 0, inProgress: 0, rate: null },
   ticketMix: { types: [], totalUnits: 0, binocularShare: null, binocularUnits: 0 },
   repeat: { buyers: 0, repeat: 0, share: null, medianGapDays: null },
