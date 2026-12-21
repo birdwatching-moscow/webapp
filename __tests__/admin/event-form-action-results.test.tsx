@@ -27,6 +27,7 @@ const { pushMock, refreshMock, walkActions, expeditionActions } = vi.hoisted(() 
     deleteExpedition: vi.fn(),
     reactivateExpedition: vi.fn(),
     copyExpedition: vi.fn(),
+    createExpedition: vi.fn(),
   },
 }))
 
@@ -42,6 +43,9 @@ import { STALE_PAGE_MESSAGE } from '@/utils/actionErrorMessage'
 import { WalkEditForm } from '@/app/admin/walks/[id]/WalkEditForm'
 import { WalkNewForm } from '@/app/admin/walks/new/WalkNewForm'
 import { ExpeditionEditForm } from '@/app/admin/expeditions/[id]/ExpeditionEditForm'
+import { ExpeditionNewForm } from '@/app/admin/expeditions/new/ExpeditionNewForm'
+import { CopyWalkButton } from '@/app/admin/walks/[id]/CopyWalkButton'
+import { CopyExpeditionButton } from '@/app/admin/expeditions/[id]/CopyExpeditionButton'
 
 type WalkProps = ComponentProps<typeof WalkEditForm>
 type ExpeditionProps = ComponentProps<typeof ExpeditionEditForm>
@@ -241,5 +245,76 @@ describe('expedition edit form — save', () => {
     click('Сохранить')
     expect(await screen.findByText('Галерея: не более 3 изображений.')).toBeInTheDocument()
     expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  // A tab opened before a deploy calls Server Action IDs the new build no longer has.
+  const staleError = () => new UnrecognizedActionError('Server Action "abc" was not found on the server.')
+
+  it('page from an older deploy: saving tells the admin to reload the page', async () => {
+    expeditionActions.updateExpedition.mockRejectedValue(staleError())
+    render(<ExpeditionEditForm expedition={expedition} guides={GUIDES as ExpeditionProps['guides']} />)
+    editTitle()
+    click('Сохранить')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('page from an older deploy: deleting tells the admin to reload the page', async () => {
+    expeditionActions.deleteExpedition.mockRejectedValue(staleError())
+    render(<ExpeditionEditForm expedition={expedition} guides={GUIDES as ExpeditionProps['guides']} />)
+    click('Удалить черновик')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }))
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('page from an older deploy: creating tells the admin to reload the page', async () => {
+    expeditionActions.createExpedition.mockRejectedValue(staleError())
+    const { container } = render(<ExpeditionNewForm guides={GUIDES as ExpeditionProps['guides']} />)
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Байкал' } })
+    const startsAt = container.querySelector('input[type="datetime-local"], input[type="date"]') as HTMLInputElement
+    fireEvent.change(startsAt, { target: { value: startsAt.type === 'date' ? '2030-06-01' : '2030-06-01T09:00' } })
+    click('Создать черновик')
+    expect(await screen.findByText(STALE_PAGE_MESSAGE)).toBeInTheDocument()
+    expect(pushMock).not.toHaveBeenCalled()
+  })
+
+  it('new expedition form: other unexpected errors keep the generic message', async () => {
+    expeditionActions.createExpedition.mockRejectedValue(new Error(SERVER_RENDER_ERROR))
+    const { container } = render(<ExpeditionNewForm guides={GUIDES as ExpeditionProps['guides']} />)
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Байкал' } })
+    const startsAt = container.querySelector('input[type="datetime-local"], input[type="date"]') as HTMLInputElement
+    fireEvent.change(startsAt, { target: { value: startsAt.type === 'date' ? '2030-06-01' : '2030-06-01T09:00' } })
+    click('Создать черновик')
+    expect(await screen.findByText('Ошибка при создании')).toBeInTheDocument()
+    expect(screen.queryByText(STALE_PAGE_MESSAGE)).toBeNull()
+  })
+})
+
+describe('copy buttons — page from an older deploy', () => {
+  const staleError = () => new UnrecognizedActionError('Server Action "abc" was not found on the server.')
+
+  it('copy walk tells the admin to reload the page', async () => {
+    walkActions.copyWalk.mockRejectedValue(staleError())
+    const onError = vi.fn()
+    render(<CopyWalkButton walkId="walk-1" onError={onError} onSuccess={vi.fn()} />)
+    click('Копировать')
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(STALE_PAGE_MESSAGE))
+  })
+
+  it('copy walk keeps the generic message for other errors', async () => {
+    walkActions.copyWalk.mockRejectedValue(new Error(SERVER_RENDER_ERROR))
+    const onError = vi.fn()
+    render(<CopyWalkButton walkId="walk-1" onError={onError} onSuccess={vi.fn()} />)
+    click('Копировать')
+    await waitFor(() => expect(onError).toHaveBeenCalledWith('Ошибка при копировании'))
+  })
+
+  it('copy expedition tells the admin to reload the page', async () => {
+    expeditionActions.copyExpedition.mockRejectedValue(staleError())
+    const onError = vi.fn()
+    render(<CopyExpeditionButton expeditionId="exp-1" onError={onError} onSuccess={vi.fn()} />)
+    click('Копировать')
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(STALE_PAGE_MESSAGE))
   })
 })
