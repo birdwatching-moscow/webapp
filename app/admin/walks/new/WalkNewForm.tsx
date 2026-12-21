@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/buttons/Button'
 import { createWalkFull } from '@/app/admin/walks/_actions'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey } from '@/app/admin/walks/_sections/types'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
@@ -84,8 +85,8 @@ export function WalkNewForm({ guides }: Props) {
         const result = await createWalkFull(buildPayload())
         if (!result.ok) { setError(result.error); return }
         router.push(`/admin/walks/${result.id}`)
-      } catch {
-        setError('Ошибка при создании')
+      } catch (err) {
+        setError(actionErrorMessage(err, 'Ошибка при создании'))
       }
     })
   }

@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/modal/Modal'
 import { updateWalkFull, publishWalk, cancelWalk, deleteWalk, reactivateWalk } from '@/app/admin/walks/_actions'
 import { CopyWalkButton } from './CopyWalkButton'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { formatTicketDateTime } from '@/utils/formatWalkDate'
 import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
@@ -222,8 +223,8 @@ export function WalkEditForm({ walk, guides }: Props) {
         if (!result.ok) { showError(result.error); return }
         setIsDirty(false)
         router.push(walksListHref())
-      } catch {
-        showError('Ошибка при сохранении')
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Ошибка при сохранении'))
       }
     })
   }
@@ -243,8 +244,8 @@ export function WalkEditForm({ walk, guides }: Props) {
         if (!result.ok) { showError(`Прогулка не опубликована: ${result.error}`); return }
         setPublishSuccess(true)
         router.refresh()
-      } catch {
-        showError('Прогулка не опубликована: неизвестная ошибка')
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Прогулка не опубликована: неизвестная ошибка'))
       }
     })
   }
@@ -257,8 +258,8 @@ export function WalkEditForm({ walk, guides }: Props) {
         const result = action === 'cancel' ? await cancelWalk(walk.id) : await deleteWalk(walk.id)
         if (!result.ok) { showError(result.error); return }
         router.push(ROUTES.admin.walks)
-      } catch {
-        showError(UNEXPECTED_ERROR)
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
@@ -270,8 +271,8 @@ export function WalkEditForm({ walk, guides }: Props) {
         const result = await reactivateWalk(walk.id)
         if (!result.ok) { showError(result.error); return }
         router.refresh()
-      } catch {
-        showError(UNEXPECTED_ERROR)
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
