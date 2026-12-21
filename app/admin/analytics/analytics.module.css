@@ -16,6 +16,12 @@
   line-height: 28px;
 }
 
+.zoneTitle {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  margin-top: var(--space-3);
+}
+
 .note {
   font-size: var(--font-size-sm);
   color: var(--color-muted-foreground);

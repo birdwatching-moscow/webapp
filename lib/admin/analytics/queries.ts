@@ -26,10 +26,10 @@ const FILL_STATUSES = ['ACTIVE', 'PAST'] as const
 export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()): Promise<AnalyticsData> {
   const inRange = { gte: range.fromUtc, lt: range.toUtcExclusive }
 
-  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users] = await Promise.all([
+  const [paidOrders, missingPaidAt, paidItems, createdOrders, walks, requestGroups, users, history] = await Promise.all([
     prisma.order.findMany({
       where: { status: 'PAID', paidAt: inRange },
-      select: { userId: true, totalKopecks: true, paidAt: true, paymentIssue: true, paymentIssueResolvedAt: true },
+      select: { totalKopecks: true, paidAt: true, paymentIssue: true, paymentIssueResolvedAt: true },
     }),
     prisma.order.count({ where: { status: 'PAID', paidAt: null, createdAt: inRange } }),
     prisma.orderItem.findMany({
@@ -54,25 +54,20 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
       where: { role: 'USER', deletedAt: null, createdAt: inRange },
       select: { createdAt: true },
     }),
+    // Repeat customers are all-time: every paid order ever, not limited to the range
+    prisma.order.findMany({
+      where: { status: 'PAID', paidAt: { not: null } },
+      select: { userId: true, paidAt: true },
+    }),
   ])
 
-  const buyerIds = [...new Set(paidOrders.map(o => o.userId))]
-
-  const [seatGroups, history] = await Promise.all([
-    walks.length === 0
-      ? Promise.resolve([])
-      : prisma.orderItem.groupBy({
-        by: ['walkId'],
-        where: { walkId: { in: walks.map(w => w.id) }, order: { status: 'PAID' } },
-        _sum: { quantity: true },
-      }),
-    buyerIds.length === 0
-      ? Promise.resolve([])
-      : prisma.order.findMany({
-        where: { status: 'PAID', userId: { in: buyerIds }, paidAt: { not: null } },
-        select: { userId: true, paidAt: true },
-      }),
-  ])
+  const seatGroups = walks.length === 0
+    ? []
+    : await prisma.orderItem.groupBy({
+      by: ['walkId'],
+      where: { walkId: { in: walks.map(w => w.id) }, order: { status: 'PAID' } },
+      _sum: { quantity: true },
+    })
 
   // Per-walk revenue, with title and status from the items themselves
   const walkInfo = new Map(paidItems.map(i => [i.walkId, i.walk]))
@@ -106,7 +101,7 @@ export async function getAnalytics(range: AnalyticsRange, now: Date = new Date()
     fill: { rows: fillRows.slice(0, TABLE_ROW_LIMIT), total: fillRows.length },
     abandonment: computeAbandonment(createdOrders, now),
     ticketMix: computeTicketMix(paidItems),
-    repeat: computeRepeat(buyerIds, paidHistory),
+    repeat: computeRepeat([...new Set(paidHistory.map(h => h.userId))], paidHistory),
     leadTime: computeLeadTime(leadItems),
     requests: countRequestsByType(requestGroups.map(g => ({ type: g.type, count: g._count._all }))),
     signups: {

@@ -24,6 +24,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         Все цифры — по московскому времени, из данных сайта. В каждом блоке есть пояснение «Как считается».
       </p>
 
+      <h2 className={styles.zoneTitle}>За период</h2>
       <AnalyticsFilter range={range} />
       {range.adjusted && (
         <p className={styles.warning}>
@@ -36,10 +37,15 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <FillSection fill={data.fill} />
         <AbandonmentSection abandonment={data.abandonment} />
         <TicketMixSection ticketMix={data.ticketMix} />
-        <RepeatSection repeat={data.repeat} />
         <LeadTimeSection leadTime={data.leadTime} />
         <RequestsSection requests={data.requests} />
         <SignupsSection signups={data.signups} granularity={range.granularity} />
+      </div>
+
+      <h2 className={styles.zoneTitle}>За всё время</h2>
+      <p className={styles.note}>Не зависит от выбранного периода: считается по всем оплаченным заказам.</p>
+      <div className={styles.grid}>
+        <RepeatSection repeat={data.repeat} />
       </div>
     </div>
   )
