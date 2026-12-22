@@ -13,6 +13,8 @@ import { ActionError, runAction } from '@/lib/admin/actionResult'
 import type { ActionResult } from '@/types/actionResult'
 
 const WALK_NOT_FOUND = 'Прогулка не найдена'
+const PUBLISH_NEEDS_GUIDE = 'Нельзя опубликовать: не выбран гид'
+const ACTIVE_WALK_NEEDS_GUIDE = 'У опубликованной прогулки должен быть гид'
 
 export type TicketTypeInput = {
   name: string
@@ -30,7 +32,8 @@ export type UpdateWalkFullData = {
   location: string
   coverPhotoUrl: string
   coverPhotoCredit?: string
-  guideId: number
+  /** Null only for drafts: an active walk must keep its guide. */
+  guideId: number | null
   ticketTypes: TicketTypeInput[]
   reminderDaysBefore?: number
   ticketDateTime?: string
@@ -51,6 +54,10 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
       const soldTickets = await tx.ticket.count({ where: { walkId: id } })
       const capacityError = capacityBelowSoldError(capacity, soldTickets)
       if (capacityError) throw new ActionError(capacityError)
+      if (data.guideId === null) {
+        const current = await tx.walk.findFirst({ where: { id }, select: { status: true } })
+        if (current?.status === EventStatus.ACTIVE) throw new ActionError(ACTIVE_WALK_NEEDS_GUIDE)
+      }
 
       await tx.walk.update({
         where: { id },
@@ -63,7 +70,7 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
           location: data.location,
           coverPhotoUrl: data.coverPhotoUrl,
           coverPhotoCredit: data.coverPhotoCredit ?? null,
-          guide:  { connect: { id: data.guideId } },
+          guide:  data.guideId === null ? { disconnect: true } : { connect: { id: data.guideId } },
           priceKopecks,
           capacity,
           reminderDaysBefore: data.reminderDaysBefore ?? null,
@@ -150,6 +157,7 @@ export async function publishWalk(id: string): Promise<ActionResult> {
     const walk = await prisma.walk.findFirst({ where: { id } })
     if (!walk) throw new ActionError(WALK_NOT_FOUND)
     if (walk.status === EventStatus.ACTIVE) throw new ActionError('Прогулка уже опубликована')
+    if (walk.guideId === null) throw new ActionError(PUBLISH_NEEDS_GUIDE)
     let publishedBy = walk.publishedBy
     if (!publishedBy) {
       const userExists = await prisma.user.count({ where: { id: session.user.id } }) > 0

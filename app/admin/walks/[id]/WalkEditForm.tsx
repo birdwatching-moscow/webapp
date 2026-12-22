@@ -11,7 +11,7 @@ import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { formatTicketDateTime } from '@/utils/formatWalkDate'
 import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
-import { makeKey } from '@/app/admin/walks/_sections/types'
+import { makeKey, DRAFT_CREATED_PARAM } from '@/app/admin/walks/_sections/types'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
 import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDateTime'
 import { WalkSectionGuides } from '@/app/admin/walks/_sections/WalkSectionGuides'
@@ -35,7 +35,7 @@ type WalkData = {
   location: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
-  guideId: number
+  guideId: number | null
   status: string
   reminderDaysBefore: number | null
   ticketDateTime: string | null
@@ -91,7 +91,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [location, setLocation] = useState(walk.location)
   const [coverUrl, setCoverUrl]         = useState(walk.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
-  const [guideId, setGuideId]           = useState(String(walk.guideId))
+  const [guideId, setGuideId]           = useState(walk.guideId != null ? String(walk.guideId) : '')
   const [tickets, setTickets]           = useState<TicketTypeRow[]>(() => initialTickets(walk.ticketTypes))
   // Live: recomputed on every change of a ticket type's «Количество» or when a type is removed
   const soldTickets   = walk.soldTickets ?? 0
@@ -120,6 +120,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [reactivating, startReactivate] = useTransition()
 
   const titleId = useId()
+  const createdBannerTitleId = useId()
   const requireAll = walk.status === EventStatus.ACTIVE
 
   function showError(msg: string) {
@@ -188,7 +189,7 @@ export function WalkEditForm({ walk, guides }: Props) {
       location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
-      guideId: Number(guideId),
+      guideId: guideId ? Number(guideId) : null,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
       meetingPoint: meetingPoint.trim() || undefined,
@@ -280,6 +281,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const canReactivate  = walk.status === EventStatus.CANCELLED && parseMoscowDatetimeLocal(walk.startsAt) > new Date()
   const publishErrors  = walk.status === EventStatus.DRAFT ? getPublishErrors() : []
   const canPublish     = !isDirty && publishErrors.length === 0
+  const showCreatedBanner = walk.status === EventStatus.DRAFT && !publishSuccess && searchParams.get(DRAFT_CREATED_PARAM) === '1'
 
   return (
     <div className={styles.page}>
@@ -316,6 +318,19 @@ export function WalkEditForm({ walk, guides }: Props) {
       {publishSuccess && (
         <div className={styles.readonlyBanner} style={{ color: 'var(--color-success, #1f7a3b)', borderColor: 'var(--color-success, #1f7a3b)' }}>
           Прогулка успешно опубликована
+        </div>
+      )}
+
+      {showCreatedBanner && (
+        <div role="status" aria-labelledby={createdBannerTitleId} className={styles.createdBanner}>
+          <p className={styles.createdBannerTitle}>
+            <span id={createdBannerTitleId}>Черновик создан</span>. Он не виден на сайте, пока вы его не опубликуете.
+          </p>
+          {publishErrors.length > 0 ? (
+            <p>Чтобы опубликовать, заполните: {publishErrors.join(', ')}</p>
+          ) : (
+            <p>Все поля заполнены — черновик можно опубликовать{isDirty ? ' после сохранения' : ''}.</p>
+          )}
         </div>
       )}
 
@@ -387,6 +402,7 @@ export function WalkEditForm({ walk, guides }: Props) {
           <WalkSectionGuides
             guides={guides} guideId={guideId}
             onGuideId={v => { setGuideId(v); markDirty() }}
+            placeholderOption={walk.guideId == null}
             disabled={!isEditable}
             requireAll={requireAll}
           />

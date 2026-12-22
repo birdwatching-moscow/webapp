@@ -65,7 +65,7 @@ export const WalksSection = async ({ params }: { params: RawParams }) => {
       dateStr:       w.startsAt.toLocaleDateString('ru-RU', DATE_FORMAT).replace(' г.', ''),
       timeStr:       w.startsAt.toLocaleTimeString('ru-RU', TIME_FORMAT),
       endsAtTimeStr: w.endsAt ? w.endsAt.toLocaleTimeString('ru-RU', TIME_FORMAT) : null,
-      guideName:     w.guide.name,
+      guideName:     w.guide?.name ?? '—',
       ticketCount:   w._count.tickets,
       capacity:      w.capacity,
       statusLabel:   statusInfo.label,

@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
       startsAt:     w.startsAt,
       endsAt:       w.endsAt ?? '',
       location:     w.location,
-      guide:        w.guide.name,
+      guide:        w.guide?.name ?? '',
       priceKopecks: w.priceKopecks,
       capacity:     w.capacity,
       coverPhotoUrl: w.coverPhotoUrl,
