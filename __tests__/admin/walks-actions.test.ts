@@ -357,3 +357,45 @@ describe('walk actions return a result', () => {
     await expect(updateWalkFull('walk-1', FULL_PAYLOAD)).rejects.toThrow('connection lost')
   })
 })
+
+describe('walk drafts without a guide', () => {
+  beforeEach(() => {
+    walkMock.update.mockResolvedValue({ id: 'walk-1' })
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
+    ticketTypeMock.deleteMany.mockResolvedValue({})
+    ticketTypeMock.createMany.mockResolvedValue({})
+  })
+
+  it('createWalkFull creates a draft with guideId null', async () => {
+    const result = await createWalkFull({ ...FULL_PAYLOAD, guideId: null })
+    expect(result).toEqual({ ok: true, id: 'walk-2' })
+    expect(writtenData(walkMock.create).guideId).toBeNull()
+  })
+
+  it('updateWalkFull on a draft disconnects the guide when guideId is null', async () => {
+    walkMock.findFirst.mockResolvedValue({ status: EventStatus.DRAFT })
+    ticketMock.count.mockResolvedValue(0)
+    await expect(updateWalkFull('walk-1', { ...FULL_PAYLOAD, guideId: null })).resolves.toEqual({ ok: true })
+    expect(writtenData(walkMock.update).guide).toEqual({ disconnect: true })
+  })
+
+  it('updateWalkFull refuses to remove the guide from an active walk', async () => {
+    walkMock.findFirst.mockResolvedValue({ status: EventStatus.ACTIVE })
+    ticketMock.count.mockResolvedValue(0)
+    await expect(updateWalkFull('walk-1', { ...FULL_PAYLOAD, guideId: null }))
+      .resolves.toEqual({ ok: false, error: 'У опубликованной прогулки должен быть гид' })
+    expect(walkMock.update).not.toHaveBeenCalled()
+  })
+
+  it('publishWalk refuses a draft without a guide', async () => {
+    walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.DRAFT, guideId: null, publishedBy: null, publishedAt: null })
+    await expect(publishWalk('walk-1')).resolves.toEqual({ ok: false, error: 'Нельзя опубликовать: не выбран гид' })
+    expect(walkMock.update).not.toHaveBeenCalled()
+  })
+
+  it('publishWalk still publishes a draft that has a guide', async () => {
+    walkMock.findFirst.mockResolvedValue({ id: 'walk-1', status: EventStatus.DRAFT, guideId: 1, publishedBy: 'u1', publishedAt: null })
+    await expect(publishWalk('walk-1')).resolves.toEqual({ ok: true })
+    expect(walkMock.update).toHaveBeenCalled()
+  })
+})
