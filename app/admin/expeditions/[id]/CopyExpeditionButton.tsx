@@ -2,6 +2,7 @@
 
 import { useTransition } from 'react'
 import { Button } from '@/components/ui/buttons/Button'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { copyExpedition } from '@/app/admin/expeditions/_actions'
 
 interface Props {
@@ -20,8 +21,8 @@ export function CopyExpeditionButton({ expeditionId, disabled, onError, onSucces
         const result = await copyExpedition(expeditionId)
         if (!result.ok) { onError(result.error); return }
         onSuccess()
-      } catch {
-        onError('Ошибка при копировании')
+      } catch (err) {
+        onError(actionErrorMessage(err, 'Ошибка при копировании'))
       }
     })
   }

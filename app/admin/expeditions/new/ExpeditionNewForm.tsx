@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/buttons/Button'
 import { Modal } from '@/components/ui/modal/Modal'
 import { createExpedition } from '@/app/admin/expeditions/_actions'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
 import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDateTime'
 import { WalkSectionCover } from '@/app/admin/walks/_sections/WalkSectionCover'
@@ -126,8 +127,8 @@ export function ExpeditionNewForm({ guides }: Props) {
         })
         if (!result.ok) { setError(result.error); return }
         router.push(`${ROUTES.admin.expeditions}?tab=draft`)
-      } catch {
-        setError('Ошибка при создании')
+      } catch (err) {
+        setError(actionErrorMessage(err, 'Ошибка при создании'))
       }
     })
   }

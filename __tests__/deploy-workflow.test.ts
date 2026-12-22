@@ -48,6 +48,17 @@ describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']]
   })
 })
 
+// A tab opened before a deploy holds the old build's Server Action IDs; submitting a form then
+// fails with 409 + x-nextjs-action-not-found. A per-deploy NEXT_DEPLOYMENT_ID lets Next detect the
+// skew and do a full page reload instead.
+describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']])('deploy workflow — %s stamps a deployment ID', (_env, app) => {
+  it('builds with NEXT_DEPLOYMENT_ID set to the deployed commit', () => {
+    const script = scriptFor(app)
+    const buildLine = script.split('\n').find((line) => line.includes('pnpm build')) ?? ''
+    expect(buildLine).toMatch(/NEXT_DEPLOYMENT_ID="?\$\(git rev-parse --short HEAD\)"?/)
+  })
+})
+
 // Each `pm2 restart` bumps pm2's restart counter; without this, several deploys in one hour
 // look like a crash loop to scripts/ops/check-pm2.mjs and the server-pm2 heartbeat alerts.
 describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']])('deploy workflow — %s tells the pm2 check about the restart', (_env, app) => {

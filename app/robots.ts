@@ -16,15 +16,17 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
+        // No trailing slashes: '/admin/' would leave '/admin' itself crawlable.
+        // The reset-password path is deliberately absent — listing it would reveal it.
         disallow: [
-          '/admin/',
+          '/admin',
           '/api/',
-          '/auth/',
-          '/checkout/',
-          '/payments/',
-          '/certificates/',
-          '/orders/',
-          '/profile/',
+          '/cart',
+          '/checkout',
+          '/tickets/',
+          '/profile',
+          '/login',
+          '/register',
           '/dev/',
         ],
       },
