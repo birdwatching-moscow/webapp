@@ -1,6 +1,6 @@
 import { test, expect } from '../../fixtures'
 import { AdminWalkForm } from '../../pages/AdminWalkForm'
-import { E2E_ADMIN, E2E_GUIDE_NAME } from '../../fixtures/seedData'
+import { E2E_ADMIN } from '../../fixtures/seedData'
 import { walkByTitle, ticketTypeCount } from '../../support/adminDb'
 
 // e2e-p3 SC1: creating a walk makes a DRAFT that the public site does not show. The cover upload
@@ -17,7 +17,7 @@ const PNG = Buffer.from(
   'base64',
 )
 
-test('a new walk needs a title, a start and a guide, and is saved as a hidden draft', async ({ page, p3, db, guestView }) => {
+test('a new walk needs only a title and a start (no guide), and is saved as a hidden draft', async ({ page, p3, db, guestView }) => {
   const title = p3.name('Walk')
   const form = new AdminWalkForm(page)
   await form.gotoNew()
@@ -26,9 +26,8 @@ test('a new walk needs a title, a start and a guide, and is saved as a hidden dr
   await form.title.fill(title)
   await expect(form.createDraftButton).toBeDisabled()
   await form.field('Начало').fill(START)
-  await expect(form.createDraftButton).toBeDisabled()
-  await form.guide.selectOption({ label: E2E_GUIDE_NAME })
   await expect(form.createDraftButton).toBeEnabled()
+  await expect(form.guide).toHaveValue('')
 
   await form.field('Окончание').fill(END_BEFORE_START)
   await form.createDraftButton.click()
@@ -43,6 +42,9 @@ test('a new walk needs a title, a start and a guide, and is saved as a hidden dr
 
   await expect(page).toHaveURL((url) => /^\/admin\/walks\/[0-9a-f-]{36}$/.test(url.pathname))
   await expect(form.badge).toHaveText('Черновик')
+  const createdBanner = page.getByRole('status', { name: 'Черновик создан' })
+  await expect(createdBanner).toContainText('не виден на сайте')
+  await expect(createdBanner).toContainText('Гид')
 
   const walk = await walkByTitle(db, title)
   expect(walk).toMatchObject({ status: 'DRAFT', capacity: 10, priceKopecks: 150_000, createdBy: E2E_ADMIN.email })
