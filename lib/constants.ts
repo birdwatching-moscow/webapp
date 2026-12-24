@@ -107,6 +107,20 @@ export const SORT_ASC = { sortOrder: 'asc' } as const
 // ЮKassa: `description` and receipt `items[].description` are both capped at 128 chars [verify limit]
 export const YOOKASSA_DESCRIPTION_MAX_LENGTH = 128
 
+// Robokassa (dev/specs/robokassa-payment/spec.md). Limits from docs.robokassa.ru, checked 2026-12-24.
+// `Description` on the payment form: up to 100 characters, no special characters.
+export const ROBOKASSA_DESCRIPTION_MAX_LENGTH = 100
+// Receipt `items[].name`, 54-ФЗ item name limit [verify against the cabinet]
+export const ROBOKASSA_RECEIPT_NAME_MAX_LENGTH = 128
+export const ROBOKASSA_OPSTATE_URL = 'https://auth.robokassa.ru/Merchant/WebService/Service.asmx/OpStateExt'
+export const ROBOKASSA_IFRAME_SCRIPT_URL = 'https://auth.robokassa.ru/Merchant/bundle/robokassa_iframe.js'
+export const ROBOKASSA_OPSTATE_TIMEOUT_MS = 10_000
+export const ROBOKASSA_MODES = ['stub', 'test', 'live'] as const
+// Must equal the hash algorithm chosen in the cabinet's technical settings (ripemd160 left out: not in OpenSSL 3 by default)
+export const ROBOKASSA_HASH_ALGORITHMS = ['md5', 'sha1', 'sha256', 'sha384', 'sha512'] as const
+// Receipt `tax` values [verify the list against the cabinet docs]
+export const ROBOKASSA_RECEIPT_TAXES = ['none', 'vat0', 'vat10', 'vat110', 'vat20', 'vat120'] as const
+
 // Return-page reconciliation poll cadence
 export const ORDER_STATUS_POLL_INTERVAL_MS = 2000
 
