@@ -16,6 +16,7 @@ import { WalkSectionTickets } from '@/app/admin/walks/_sections/WalkSectionTicke
 import { WalkTicketInfoTab } from '@/app/admin/walks/_sections/WalkTicketInfoTab'
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
 import { DRAFT_CREATED_PARAM } from '@/app/admin/walks/_sections/types'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -79,6 +80,8 @@ export function WalkNewForm({ guides }: Props) {
     setError(null)
     if (!title.trim()) { setError('Название обязательно'); return }
     if (!startsAt) { setError('Укажите дату начала'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { setError(zeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { setError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     startCreate(async () => {
       try {

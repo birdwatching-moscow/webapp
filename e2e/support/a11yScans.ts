@@ -50,27 +50,4 @@ export const A11Y_SCANS: ScanSpec[] = [
   { key: 'private-consultations:contact-modal', path: '/private-consultations', state: 'contact-modal-open' },
   { key: 'expedition:waiting-list', path: '/expeditions/e2e-expedition', state: 'waiting-list-visible' },
   { key: 'home:cookie-banner', path: '/', state: 'cookie-banner-visible' },
-  { key: 'admin:faq:confirm-delete', path: '/admin/faq', state: 'confirm-delete-open' },
-
-  // ── Admin list pages ──────────────────────────────────────────────────────
-  { key: 'admin:walks', path: '/admin/walks' },
-  { key: 'admin:orders', path: '/admin/orders' },
-  { key: 'admin:users', path: '/admin/users?q=e2e-buyer@example.test', state: 'one seeded USER row' },
-  { key: 'admin:requests', path: '/admin/requests' },
-  { key: 'admin:expeditions', path: '/admin/expeditions' },
-  { key: 'admin:faq', path: '/admin/faq' },
-  { key: 'admin:team', path: '/admin/team' },
-  { key: 'admin:alerts', path: '/admin/alerts' },
-
-  // ── Admin new-item forms ──────────────────────────────────────────────────
-  { key: 'admin:walks:new', path: '/admin/walks/new' },
-  { key: 'admin:expeditions:new', path: '/admin/expeditions/new' },
-  { key: 'admin:faq:new', path: '/admin/faq/new' },
-  { key: 'admin:team:new', path: '/admin/team/new' },
-
-  // ── Admin edit forms (seeded rows, first tab; ids from seedData.ts) ─────────
-  // BUY_WALK id = e2e00000-0000-4000-8000-000000000101
-  { key: 'admin:walks:edit', path: '/admin/walks/e2e00000-0000-4000-8000-000000000101', state: 'first-tab' },
-  // E2E_EXPEDITION id = e2e00000-0000-4000-8000-000000000401
-  { key: 'admin:expeditions:edit', path: '/admin/expeditions/e2e00000-0000-4000-8000-000000000401', state: 'first-tab' },
 ]

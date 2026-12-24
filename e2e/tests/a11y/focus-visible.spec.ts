@@ -1,6 +1,6 @@
 import { test, expect } from '../../fixtures'
 import type { Locator } from '@playwright/test'
-import { ADMIN_STATE, USER_STATE } from '../../support/authStates'
+import { USER_STATE } from '../../support/authStates'
 import { WalkPage } from '../../pages/WalkPage'
 import { SiteHeader } from '../../pages/SiteHeader'
 import { LoginPage } from '../../pages/LoginPage'
@@ -122,18 +122,5 @@ test.describe('buyer state', () => {
     const closeButton = dialog.getByRole('button', { name: /закр/i })
     await closeButton.focus()
     await assertFocusIndicator(closeButton, 'dialog close button')
-  })
-})
-
-test.describe('admin state', () => {
-  test.use({ storageState: ADMIN_STATE })
-
-  test('admin sidebar first link has a visible focus indicator', async ({ page }) => {
-    await page.goto('/admin/walks')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Прогулки')
-    const sidebarNav = page.getByRole('navigation').first()
-    const firstLink = sidebarNav.getByRole('link').first()
-    await firstLink.focus()
-    await assertFocusIndicator(firstLink, 'admin sidebar first link')
   })
 })

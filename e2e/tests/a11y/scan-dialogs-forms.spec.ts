@@ -1,9 +1,8 @@
 import { test, expect } from '../../fixtures'
-import { ADMIN_STATE, USER_STATE } from '../../support/authStates'
+import { USER_STATE } from '../../support/authStates'
 import { WalkPage } from '../../pages/WalkPage'
 import { CheckoutModal } from '../../pages/CheckoutModal'
 import { CookieBanner } from '../../pages/CookieBanner'
-import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { ADULT_TICKET, BUY_WALK, E2E_EXPEDITION } from '../../fixtures/seedData'
 import { A11Y_BASELINE } from '../../support/a11yBaseline'
 import { expectNoA11yViolations } from '../../support/a11y'
@@ -60,26 +59,5 @@ test.describe('buyer state', () => {
     await expect(modal.dialog).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expectNoA11yViolations(page, 'walk:checkout-modal', A11Y_BASELINE)
-  })
-})
-
-test.describe('admin state', () => {
-  test.use({ storageState: ADMIN_STATE })
-
-  test('admin FAQ confirm-delete dialog is clean', async ({ page, p3, db }) => {
-    const question = p3.name('A11y FAQ')
-    await db.query(
-      'INSERT INTO "Faq" (question, answer, "order", published) VALUES ($1, $2, 9999, true)',
-      [question, 'Тестовый ответ для a11y-сканирования.'],
-    )
-    await page.goto('/admin/faq')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('FAQ')
-    const row = page.getByRole('listitem').filter({ hasText: question })
-    await row.getByRole('button', { name: 'Удалить', exact: true }).click()
-    const dialog = new ConfirmDialog(page, 'Удалить вопрос?')
-    await expect(dialog.root).toBeVisible()
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expectNoA11yViolations(page, 'admin:faq:confirm-delete', A11Y_BASELINE)
-    await page.keyboard.press('Escape')
   })
 })

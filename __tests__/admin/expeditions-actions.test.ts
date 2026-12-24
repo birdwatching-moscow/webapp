@@ -193,3 +193,32 @@ describe('deleteExpedition', () => {
     )
   })
 })
+
+describe('expedition ticket values — no zeros', () => {
+  const withPrice = (priceKopecks: number | null) => ({
+    ...VALID_EXPEDITION_INPUT,
+    ticketTypes: [{ name: 'Стандартный', priceKopecks, capacity: 10 }],
+  })
+
+  it('createExpedition refuses a ticket priced at 0', async () => {
+    await expect(createExpedition(withPrice(0))).resolves.toEqual({ ok: false, error: 'Цена билета должна быть больше 0' })
+    expect(expeditionMock.create).not.toHaveBeenCalled()
+  })
+
+  it('createExpedition still accepts a ticket with no price yet', async () => {
+    await expect(createExpedition(withPrice(null))).resolves.toEqual({ ok: true, id: 'exp-1' })
+  })
+
+  it('updateExpedition refuses a ticket priced at 0', async () => {
+    await expect(updateExpedition('exp-1', withPrice(0))).resolves.toEqual({ ok: false, error: 'Цена билета должна быть больше 0' })
+    expect(expeditionMock.update).not.toHaveBeenCalled()
+  })
+
+  it('publishExpedition refuses a ticket type with 0 seats', async () => {
+    expeditionMock.findFirst.mockResolvedValue({ ...DRAFT_EXPEDITION, ticketTypes: [{ capacity: 0 }] })
+    await expect(publishExpedition('exp-1')).resolves.toEqual({
+      ok: false, error: 'Нельзя опубликовать: количество билетов каждого типа должно быть больше 0',
+    })
+    expect(expeditionMock.update).not.toHaveBeenCalled()
+  })
+})

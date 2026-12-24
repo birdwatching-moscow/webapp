@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
 import { ensureUniqueSlug } from '@/lib/admin/slug'
 import { capacityBelowSoldError } from '@/lib/admin/spots'
+import { ticketTypesZeroPriceError, ticketTypesZeroCapacityError } from '@/lib/admin/ticketValues'
 import { EventStatus, type OrderStatus } from '@/generated/prisma/client'
 import { purchaseState, type PurchaseState } from '@/lib/admin/purchaseState'
 import { SORT_ASC } from '@/lib/constants'
@@ -15,6 +16,11 @@ import type { ActionResult } from '@/types/actionResult'
 const WALK_NOT_FOUND = 'Прогулка не найдена'
 const PUBLISH_NEEDS_GUIDE = 'Нельзя опубликовать: не выбран гид'
 const ACTIVE_WALK_NEEDS_GUIDE = 'У опубликованной прогулки должен быть гид'
+
+function rejectZeroPrice(ticketTypes: TicketTypeInput[]) {
+  const error = ticketTypesZeroPriceError(ticketTypes)
+  if (error) throw new ActionError(error)
+}
 
 export type TicketTypeInput = {
   name: string
@@ -46,6 +52,7 @@ export type UpdateWalkFullData = {
 export async function updateWalkFull(id: string, data: UpdateWalkFullData): Promise<ActionResult> {
   return runAction(async () => {
     const session = await requireAdmin()
+    rejectZeroPrice(data.ticketTypes)
     const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
     const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
     await prisma.$transaction(async (tx) => {
@@ -106,6 +113,7 @@ async function requireAdmin() {
 export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionResult<{ id: string }>> {
   return runAction(async () => {
     const session = await requireAdmin()
+    rejectZeroPrice(data.ticketTypes)
     const slug = await ensureUniqueSlug(data.title, async (s) => {
       const existing = await prisma.walk.findFirst({ where: { slug: s } })
       return existing != null
@@ -154,10 +162,12 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionRe
 export async function publishWalk(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const session = await requireAdmin()
-    const walk = await prisma.walk.findFirst({ where: { id } })
+    const walk = await prisma.walk.findFirst({ where: { id }, include: { ticketTypes: { select: { capacity: true } } } })
     if (!walk) throw new ActionError(WALK_NOT_FOUND)
     if (walk.status === EventStatus.ACTIVE) throw new ActionError('Прогулка уже опубликована')
     if (walk.guideId === null) throw new ActionError(PUBLISH_NEEDS_GUIDE)
+    const capacityError = ticketTypesZeroCapacityError(walk.ticketTypes ?? [])
+    if (capacityError) throw new ActionError(capacityError)
     let publishedBy = walk.publishedBy
     if (!publishedBy) {
       const userExists = await prisma.user.count({ where: { id: session.user.id } }) > 0

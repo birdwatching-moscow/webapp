@@ -399,3 +399,42 @@ describe('walk drafts without a guide', () => {
     expect(walkMock.update).toHaveBeenCalled()
   })
 })
+
+describe('walk ticket values — no zeros', () => {
+  beforeEach(() => {
+    walkMock.update.mockResolvedValue({ id: 'walk-1' })
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
+    walkMock.findFirst.mockResolvedValue(null) // slug lookup: no clash
+    ticketMock.count.mockResolvedValue(0)
+  })
+
+  const withPrice = (priceKopecks: number | null) => ({
+    ...FULL_PAYLOAD,
+    ticketTypes: [{ name: 'Взрослый', priceKopecks, capacity: 10 }],
+  })
+
+  it('createWalkFull refuses a ticket priced at 0', async () => {
+    await expect(createWalkFull(withPrice(0))).resolves.toEqual({ ok: false, error: 'Цена билета должна быть больше 0' })
+    expect(walkMock.create).not.toHaveBeenCalled()
+  })
+
+  it('createWalkFull still accepts a ticket with no price yet', async () => {
+    await expect(createWalkFull(withPrice(null))).resolves.toEqual({ ok: true, id: 'walk-2' })
+  })
+
+  it('updateWalkFull refuses a ticket priced at 0', async () => {
+    await expect(updateWalkFull('walk-1', withPrice(0))).resolves.toEqual({ ok: false, error: 'Цена билета должна быть больше 0' })
+    expect(walkMock.update).not.toHaveBeenCalled()
+  })
+
+  it('publishWalk refuses a ticket type with 0 seats', async () => {
+    walkMock.findFirst.mockResolvedValue({
+      id: 'walk-1', status: EventStatus.DRAFT, guideId: 1, publishedBy: 'u1', publishedAt: null,
+      ticketTypes: [{ capacity: 10 }, { capacity: 0 }],
+    })
+    await expect(publishWalk('walk-1')).resolves.toEqual({
+      ok: false, error: 'Нельзя опубликовать: количество билетов каждого типа должно быть больше 0',
+    })
+    expect(walkMock.update).not.toHaveBeenCalled()
+  })
+})

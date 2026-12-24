@@ -2,6 +2,7 @@ import { useId } from 'react'
 import type { TicketTypeRow } from './types'
 import { makeKey, MAX_TICKETS } from './types'
 import styles from '../[id]/walk-edit.module.css'
+import { TICKET_ZERO_ERROR, TICKET_ZERO_PRICE_ERROR, ticketFieldIsZero } from '@/lib/admin/ticketValues'
 
 interface Props {
   tickets: TicketTypeRow[]
@@ -20,6 +21,19 @@ export function WalkSectionTickets({
   tickets, onChange, disabled, requireAll, requirePriceCapacity, hideCapacity, soldTickets = 0, capacityError,
 }: Props) {
   const capacityErrorId = useId()
+  const zeroErrorId = useId()
+  // Without the «Количество» column (Bird ID) only the price is checked, and the message says so
+  const capacityIsZero = (t: TicketTypeRow) => !hideCapacity && ticketFieldIsZero(t.capacity)
+  const hasZero = tickets.some(t => ticketFieldIsZero(t.priceRub) || capacityIsZero(t))
+  const zeroMessage = hideCapacity ? TICKET_ZERO_PRICE_ERROR : TICKET_ZERO_ERROR
+  /** aria props for an input: invalid when this value is 0, or (capacity only) when the total is below sold. */
+  function invalidProps(isZero: boolean, belowSold = false) {
+    const ids = [isZero ? zeroErrorId : '', belowSold ? capacityErrorId : ''].filter(Boolean)
+    return {
+      'aria-invalid': isZero || belowSold ? ('true' as const) : undefined,
+      'aria-describedby': ids.length > 0 ? ids.join(' ') : undefined,
+    }
+  }
   function update(key: string, patch: Partial<TicketTypeRow>) {
     onChange(tickets.map(t => t.key === key ? { ...t, ...patch } : t))
   }
@@ -68,27 +82,27 @@ export function WalkSectionTickets({
                 placeholder="Название типа"
               />
               <input
-                className={styles.input}
+                className={ticketFieldIsZero(t.priceRub) ? `${styles.input} ${styles.inputError}` : styles.input}
                 type="number"
-                min="0"
+                min="1"
                 step="1"
                 value={t.priceRub}
                 onChange={e => update(t.key, { priceRub: e.target.value })}
                 disabled={disabled}
                 placeholder="Не указана"
+                {...invalidProps(ticketFieldIsZero(t.priceRub))}
               />
               {!hideCapacity && (
                 <input
-                  className={capacityError ? `${styles.input} ${styles.inputError}` : styles.input}
+                  className={capacityError || capacityIsZero(t) ? `${styles.input} ${styles.inputError}` : styles.input}
                   type="number"
-                  min="0"
+                  min="1"
                   step="1"
                   value={t.capacity}
                   onChange={e => update(t.key, { capacity: e.target.value })}
                   disabled={disabled}
                   placeholder="0"
-                  aria-invalid={capacityError ? 'true' : undefined}
-                  aria-describedby={capacityError ? capacityErrorId : undefined}
+                  {...invalidProps(capacityIsZero(t), Boolean(capacityError))}
                 />
               )}
               <button
@@ -124,6 +138,9 @@ export function WalkSectionTickets({
       )}
 
       {soldTickets > 0 && <p className={styles.photoNote}>Продано билетов: {soldTickets}</p>}
+      {hasZero && (
+        <p id={zeroErrorId} role="alert" className={styles.fieldError}>{zeroMessage}</p>
+      )}
       {capacityError && (
         <p id={capacityErrorId} role="alert" className={styles.fieldError}>{capacityError}</p>
       )}

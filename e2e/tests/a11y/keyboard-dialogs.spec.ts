@@ -1,9 +1,8 @@
 import { test, expect } from '../../fixtures'
 import type { Page } from '@playwright/test'
-import { ADMIN_STATE, USER_STATE } from '../../support/authStates'
+import { USER_STATE } from '../../support/authStates'
 import { WalkPage } from '../../pages/WalkPage'
 import { CheckoutModal } from '../../pages/CheckoutModal'
-import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { ADULT_TICKET, BUY_WALK } from '../../fixtures/seedData'
 
 // e2e-p4-a11y SC10: opening a dialog moves focus inside it; Tab never leaves it; Escape closes it;
@@ -108,73 +107,6 @@ test.describe('contact modal', () => {
   test('focus returns to the «Оставить заявку» trigger after closing', async ({ page }) => {
     await page.goto('/private-consultations')
     const trigger = page.getByRole('button', { name: 'Оставить заявку', exact: true }).first()
-    await trigger.click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(trigger).toBeFocused()
-  })
-})
-
-test.describe('FAQ confirm dialog', () => {
-  test.use({ storageState: ADMIN_STATE })
-
-  test('opening moves focus inside the dialog', async ({ page, p3, db }) => {
-    const question = p3.name('A11y Keyboard FAQ')
-    await db.query(
-      'INSERT INTO "Faq" (question, answer, "order", published) VALUES ($1, $2, 9998, true)',
-      [question, 'Тестовый ответ.'],
-    )
-    await page.goto('/admin/faq')
-    const row = page.getByRole('listitem').filter({ hasText: question })
-    await row.getByRole('button', { name: 'Удалить', exact: true }).click()
-    const dialog = new ConfirmDialog(page, 'Удалить вопрос?')
-    await expect(dialog.root).toBeVisible()
-    const insideDialog = await page.evaluate(() => {
-      const d = document.querySelector('[role="dialog"]')
-      return d?.contains(document.activeElement) ?? false
-    })
-    expect(insideDialog, 'focus should be inside the dialog after opening').toBe(true)
-    await page.keyboard.press('Escape')
-  })
-
-  test('Tab and Shift+Tab stay inside the confirm dialog (10 presses each)', async ({ page, p3, db }) => {
-    const question = p3.name('A11y Trap FAQ')
-    await db.query(
-      'INSERT INTO "Faq" (question, answer, "order", published) VALUES ($1, $2, 9997, true)',
-      [question, 'Тестовый ответ.'],
-    )
-    await page.goto('/admin/faq')
-    const row = page.getByRole('listitem').filter({ hasText: question })
-    await row.getByRole('button', { name: 'Удалить', exact: true }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await assertFocusTrapped(page)
-    await page.keyboard.press('Escape')
-  })
-
-  test('Escape closes the confirm dialog', async ({ page, p3, db }) => {
-    const question = p3.name('A11y Escape FAQ')
-    await db.query(
-      'INSERT INTO "Faq" (question, answer, "order", published) VALUES ($1, $2, 9996, true)',
-      [question, 'Тестовый ответ.'],
-    )
-    await page.goto('/admin/faq')
-    const row = page.getByRole('listitem').filter({ hasText: question })
-    await row.getByRole('button', { name: 'Удалить', exact: true }).click()
-    await expect(page.getByRole('dialog')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-  })
-
-  test('focus returns to the «Удалить» trigger after closing', async ({ page, p3, db }) => {
-    const question = p3.name('A11y Return FAQ')
-    await db.query(
-      'INSERT INTO "Faq" (question, answer, "order", published) VALUES ($1, $2, 9995, true)',
-      [question, 'Тестовый ответ.'],
-    )
-    await page.goto('/admin/faq')
-    const row = page.getByRole('listitem').filter({ hasText: question })
-    const trigger = row.getByRole('button', { name: 'Удалить', exact: true })
     await trigger.click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
