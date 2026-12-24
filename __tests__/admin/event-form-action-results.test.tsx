@@ -150,7 +150,7 @@ describe('new walk form', () => {
   it('opens the new walk by the id in the result', async () => {
     walkActions.createWalkFull.mockResolvedValue({ ok: true, id: 'walk-9' })
     fillAndCreate()
-    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/admin/walks/walk-9'))
+    await waitFor(() => expect(pushMock).toHaveBeenCalledWith('/admin/walks/walk-9?created=1'))
   })
 
   it('a failed result shows its error', async () => {

@@ -13,3 +13,6 @@ export function makeKey(): string {
 }
 
 export const MAX_TICKETS = 5
+
+/** Query param set on the edit page right after «Создать черновик», to show the «Черновик создан» banner. */
+export const DRAFT_CREATED_PARAM = 'created'
