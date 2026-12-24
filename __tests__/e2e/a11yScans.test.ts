@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { A11Y_SCANS } from '@/e2e/support/a11yScans'
 
 // e2e-p4-a11y SC12: the scan registry is well-formed.
@@ -25,5 +27,27 @@ describe('A11Y_SCANS', () => {
     for (const s of A11Y_SCANS) {
       expect(s.path, `key=${s.key}: path must start with /`).toMatch(/^\//)
     }
+  })
+})
+
+// The admin panel is out of scope for accessibility (owner decision, 2026-12-24): no axe scans of /admin.
+describe('no admin a11y scans', () => {
+  const A11Y_DIR = join(process.cwd(), 'e2e', 'tests', 'a11y')
+  const specs = readdirSync(A11Y_DIR).filter(f => f.endsWith('.spec.ts'))
+
+  it('the registry has no /admin scans', () => {
+    const admin = A11Y_SCANS.filter(s => s.key.startsWith('admin') || s.path.startsWith('/admin'))
+    expect(admin.map(s => s.key)).toEqual([])
+  })
+
+  it('no a11y spec runs an axe scan with an admin key', () => {
+    for (const name of specs) {
+      const src = readFileSync(join(A11Y_DIR, name), 'utf8')
+      expect(src, `${name} scans an admin page`).not.toMatch(/expectNoA11yViolations\([^)]*['"`]admin/)
+    }
+  })
+
+  it('there is no scan-admin spec', () => {
+    expect(specs).not.toContain('scan-admin.spec.ts')
   })
 })
