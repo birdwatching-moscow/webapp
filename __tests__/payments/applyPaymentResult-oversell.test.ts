@@ -40,12 +40,12 @@ const order = (overrides: Record<string, unknown> = {}) => ({
   userId: 'user-1',
   status: 'AWAITING_PAYMENT',
   totalKopecks: 150000,
-  yooKassaPaymentId: 'pay-1',
+  paymentInvId: BigInt(101),
   expiresAt: new Date(NOW.getTime() + 5 * MINUTE),
   ...overrides,
 })
 
-const succeeded = { paymentId: 'pay-1', status: 'succeeded' as const, amountKopecks: 150000, orderId: 'order-1' }
+const succeeded = { invId: BigInt(101), status: 'succeeded' as const, amountKopecks: 150000, orderId: 'order-1' }
 
 /** capacity and ticket count (after createMany) per walk. */
 function setWalks(walks: Record<string, { capacity: number; tickets: number }>, items?: { walkId: string; quantity: number }[]) {

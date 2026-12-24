@@ -37,7 +37,7 @@ const order = (paymentIssue: string | null) => ({
   userId: 'user-1',
   status: 'AWAITING_PAYMENT',
   totalKopecks: 150000,
-  yooKassaPaymentId: 'pay-1',
+  paymentInvId: BigInt(101),
   expiresAt: new Date(Date.now() + 60_000),
   paymentIssue,
 })
@@ -68,7 +68,7 @@ beforeEach(() => {
 describe('amount mismatch write', () => {
   it('keeps the resolution when the same text is written again', async () => {
     withStoredIssue(MISMATCH_TEXT)
-    await applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks: 100, orderId: 'order-1' })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 100, orderId: 'order-1' })
     const data = issueWrite()
     expect(data.paymentIssue).toBe(MISMATCH_TEXT)
     for (const key of RESOLUTION_KEYS) expect(data).not.toHaveProperty(key)
@@ -78,7 +78,7 @@ describe('amount mismatch write', () => {
     're-opens (clears the resolution) when the stored text is %j',
     async (stored) => {
       withStoredIssue(stored)
-      await applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks: 100, orderId: 'order-1' })
+      await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 100, orderId: 'order-1' })
       const data = issueWrite()
       for (const key of RESOLUTION_KEYS) expect(data[key]).toBeNull()
     },
@@ -88,7 +88,7 @@ describe('amount mismatch write', () => {
 describe('oversell write', () => {
   it('re-opens (clears the resolution) when the order had a different issue before', async () => {
     withStoredIssue(MISMATCH_TEXT)
-    await applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' })
     const data = issueWrite()
     expect(String(data.paymentIssue)).toContain('Oversold')
     for (const key of RESOLUTION_KEYS) expect(data[key]).toBeNull()
@@ -96,7 +96,7 @@ describe('oversell write', () => {
 
   it('clears the resolution columns on a first oversell flag', async () => {
     withStoredIssue(null)
-    await applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' })
     const data = issueWrite()
     for (const key of RESOLUTION_KEYS) expect(data[key]).toBeNull()
   })

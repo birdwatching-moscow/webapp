@@ -55,7 +55,7 @@ const baseOrder = {
   userId: 'user-1',
   status: 'AWAITING_PAYMENT',
   totalKopecks: 150000,
-  yooKassaPaymentId: 'pay-abc',
+  paymentInvId: BigInt(101),
   expiresAt: new Date(Date.now() + 60_000),
   paidAt: null,
   paymentIssue: null,
@@ -86,7 +86,7 @@ beforeEach(() => {
 describe('applyPaymentResult — succeeded', () => {
   it('transitions order from AWAITING_PAYMENT to PAID and sets paidAt', async () => {
     await applyPaymentResult({
-      paymentId: 'pay-abc',
+      invId: BigInt(101),
       status: 'succeeded',
       amountKopecks: 150000,
     })
@@ -100,7 +100,7 @@ describe('applyPaymentResult — succeeded', () => {
   })
 
   it('creates one Ticket per seat (quantity 2 → 2 tickets)', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(tx.ticket.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -114,7 +114,7 @@ describe('applyPaymentResult — succeeded', () => {
   })
 
   it('sends confirmation mail to the buyer email, not the userId', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'user-1' } })
@@ -129,7 +129,7 @@ describe('applyPaymentResult — succeeded', () => {
     prismaMock.user.findUnique.mockResolvedValue(null)
 
     await expect(
-      applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+      applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
     ).resolves.not.toThrow()
 
     expect(sendMailMock).not.toHaveBeenCalled()
@@ -143,7 +143,7 @@ describe('applyPaymentResult — succeeded', () => {
     tx.order.findUnique.mockResolvedValue({ ...baseOrder, status: 'PAID', paidAt: new Date() })
     tx.ticket.count.mockResolvedValue(2)
 
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
     expect(sendMailMock).not.toHaveBeenCalled()
@@ -156,7 +156,7 @@ describe('applyPaymentResult — succeeded', () => {
       expiresAt: new Date(Date.now() - 60_000),
     })
 
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(tx.order.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'PAID' }) })
@@ -166,7 +166,7 @@ describe('applyPaymentResult — succeeded', () => {
 
   it('sets paymentIssue and does NOT mark PAID when amount mismatches', async () => {
     await applyPaymentResult({
-      paymentId: 'pay-abc',
+      invId: BigInt(101),
       status: 'succeeded',
       amountKopecks: 999, // wrong amount
     })
@@ -182,7 +182,7 @@ describe('applyPaymentResult — succeeded', () => {
   })
 
   it('logs an error (→ alert email) naming the order when the amount mismatches', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 999 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 999 })
 
     expect(logErrorMock).toHaveBeenCalledTimes(1)
     const [msg, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
@@ -190,21 +190,21 @@ describe('applyPaymentResult — succeeded', () => {
     expect(msg).toContain('order-1')
     expect(context).toMatchObject({
       orderId: 'order-1',
-      paymentId: 'pay-abc',
+      invId: '101',
       expectedKopecks: 150000,
       receivedKopecks: 999,
     })
   })
 
   it('does not log an error when the amount matches', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
     expect(logErrorMock).not.toHaveBeenCalled()
   })
 })
 
 describe('applyPaymentResult — canceled', () => {
   it('transitions order to FAILED', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'canceled', amountKopecks: 0 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'canceled', amountKopecks: 0 })
 
     expect(tx.order.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'FAILED' }) })
@@ -212,47 +212,47 @@ describe('applyPaymentResult — canceled', () => {
   })
 
   it('does not create tickets', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'canceled', amountKopecks: 0 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'canceled', amountKopecks: 0 })
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
   })
 })
 
 describe('applyPaymentResult — pending', () => {
   it('makes no DB changes', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'pending', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'pending', amountKopecks: 150000 })
     expect(tx.order.update).not.toHaveBeenCalled()
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
   })
 })
 
 describe('applyPaymentResult — unknown payment', () => {
-  it('returns without error when order not found by paymentId', async () => {
+  it('returns without error when order not found by paymentInvId', async () => {
     tx.order.findUnique.mockResolvedValue(null)
     await expect(
-      applyPaymentResult({ paymentId: 'unknown-pay', status: 'succeeded', amountKopecks: 150000 })
+      applyPaymentResult({ invId: BigInt(999), status: 'succeeded', amountKopecks: 150000 })
     ).resolves.not.toThrow()
   })
 
   it('logs an error naming the payment when a SUCCEEDED payment matches no order (money taken, no order)', async () => {
     tx.order.findUnique.mockResolvedValue(null)
-    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'succeeded', amountKopecks: 150000, orderId: 'order-x' })
+    await applyPaymentResult({ invId: BigInt(999), status: 'succeeded', amountKopecks: 150000, orderId: 'order-x' })
     expect(logErrorMock).toHaveBeenCalledTimes(1)
     const [msg, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
-    expect(msg).toContain('unknown-pay')
-    expect(context).toMatchObject({ paymentId: 'unknown-pay', orderId: 'order-x', amountKopecks: 150000 })
+    expect(msg).toContain('999')
+    expect(context).toMatchObject({ invId: '999', orderId: 'order-x', amountKopecks: 150000 })
   })
 
   it('does not log an error for an unknown CANCELED or PENDING payment (no money taken)', async () => {
     tx.order.findUnique.mockResolvedValue(null)
-    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'canceled', amountKopecks: 150000 })
-    await applyPaymentResult({ paymentId: 'unknown-pay', status: 'pending', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(999), status: 'canceled', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(999), status: 'pending', amountKopecks: 150000 })
     expect(logErrorMock).not.toHaveBeenCalled()
   })
 })
 
 describe('applyPaymentResult — concurrent webhook idempotency (Bug 1 regression)', () => {
   it('acquires a FOR UPDATE lock on the order row before reading status', async () => {
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
     expect(tx.$executeRaw).toHaveBeenCalled()
   })
 
@@ -261,10 +261,10 @@ describe('applyPaymentResult — concurrent webhook idempotency (Bug 1 regressio
     // but by the time the FOR UPDATE lock is acquired the first webhook has
     // already committed → re-read returns PAID.
     tx.order.findUnique
-      .mockResolvedValueOnce(baseOrder)              // findOrder: found by paymentId
+      .mockResolvedValueOnce(baseOrder)              // findOrder: found by paymentInvId
       .mockResolvedValueOnce({ status: 'PAID' })     // re-read after lock
 
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(tx.ticket.createMany).not.toHaveBeenCalled()
   })
@@ -274,7 +274,7 @@ describe('applyPaymentResult — concurrent webhook idempotency (Bug 1 regressio
       .mockResolvedValueOnce(baseOrder)
       .mockResolvedValueOnce({ status: 'PAID' })
 
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(sendMailMock).not.toHaveBeenCalled()
   })
@@ -284,10 +284,64 @@ describe('applyPaymentResult — concurrent webhook idempotency (Bug 1 regressio
       .mockResolvedValueOnce(baseOrder)
       .mockResolvedValueOnce({ status: 'PAID' })
 
-    await applyPaymentResult({ paymentId: 'pay-abc', status: 'succeeded', amountKopecks: 150000 })
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
 
     expect(tx.order.update).not.toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'PAID' }) })
     )
+  })
+})
+
+// Spec: dev/specs/robokassa-payment/spec.md — SC29.
+describe('applyPaymentResult — Robokassa invoice lookup (SC29)', () => {
+  it('finds the order by paymentInvId', async () => {
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
+    expect(tx.order.findUnique.mock.calls[0][0]).toMatchObject({ where: { paymentInvId: BigInt(101) } })
+  })
+
+  it('does not fall back to orderId when no order has the invoice', async () => {
+    tx.order.findUnique.mockResolvedValue(null)
+    const outcome = await applyPaymentResult({ invId: BigInt(999), status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' })
+    expect(outcome).toBe('no-order')
+    expect(tx.order.findUnique).toHaveBeenCalledTimes(1)
+    expect(tx.order.update).not.toHaveBeenCalled()
+  })
+
+  it.each(['succeeded', 'canceled'] as const)(
+    '%s: returns order-mismatch and writes nothing when orderId belongs to another order',
+    async (status) => {
+      const outcome = await applyPaymentResult({ invId: BigInt(101), status, amountKopecks: 150000, orderId: 'order-other' })
+      expect(outcome).toBe('order-mismatch')
+      expect(tx.order.update).not.toHaveBeenCalled()
+      expect(tx.ticket.createMany).not.toHaveBeenCalled()
+      expect(sendMailMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('settles normally when orderId matches the order found by invoice', async () => {
+    await expect(
+      applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000, orderId: 'order-1' }),
+    ).resolves.toBe('paid')
+    expect(tx.order.findUnique.mock.calls[0][0]).toMatchObject({ where: { paymentInvId: BigInt(101) } })
+  })
+
+  it('saves opKey in the update that sets PAID, and writes no opKey when none is given', async () => {
+    const paidUpdate = () =>
+      (tx.order.update.mock.calls as Array<[{ data: Record<string, unknown> }]>).find(([args]) => args.data.status === 'PAID')?.[0].data
+
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000, opKey: 'op-key-1' })
+    expect(paidUpdate()).toMatchObject({ status: 'PAID', robokassaOpKey: 'op-key-1' })
+
+    tx.order.update.mockClear()
+    await applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 150000 })
+    expect(paidUpdate()).not.toHaveProperty('robokassaOpKey')
+  })
+
+  it('log contexts carry invId as a string, never a bigint', async () => {
+    tx.order.findUnique.mockResolvedValue(null)
+    await applyPaymentResult({ invId: BigInt(999), status: 'succeeded', amountKopecks: 150000 })
+    const [, context] = logErrorMock.mock.calls[0] as [string, Record<string, unknown>]
+    expect(context.invId).toBe('999')
+    expect(() => JSON.stringify(context)).not.toThrow()
   })
 })

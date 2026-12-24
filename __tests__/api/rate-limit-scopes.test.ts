@@ -16,7 +16,6 @@ vi.mock('@/lib/rateLimit', () => ({
 vi.mock('@/lib/prisma', () => ({ prisma: {} }))
 vi.mock('@/lib/mail', () => ({ sendMail: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
-vi.mock('@/lib/payments/yookassa', () => ({ createPayment: vi.fn() }))
 
 import { POST as checkEmail } from '@/app/api/auth/check-email/route'
 import { POST as requestLoginCode } from '@/app/api/auth/request-login-code/route'

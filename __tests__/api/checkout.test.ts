@@ -1,9 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authMock, checkRateLimitMock, createPaymentMock } = vi.hoisted(() => ({
+const { authMock, checkRateLimitMock, envMock, axiosRequest, logError } = vi.hoisted(() => ({
   authMock: vi.fn(),
   checkRateLimitMock: vi.fn(),
-  createPaymentMock: vi.fn(),
+  envMock: {
+    ROBOKASSA_MODE: 'live' as 'stub' | 'test' | 'live',
+    ROBOKASSA_MERCHANT_LOGIN: 'shop-login',
+    ROBOKASSA_PASSWORD1: 'password-one',
+    ROBOKASSA_PASSWORD2: 'password-two',
+    ROBOKASSA_HASH_ALGORITHM: 'md5',
+    ROBOKASSA_RECEIPT_ENABLED: true,
+    ROBOKASSA_RECEIPT_TAX: 'none',
+    APP_URL: 'http://localhost:3000',
+  },
+  axiosRequest: vi.fn(),
+  logError: vi.fn(),
 }))
 
 const txMock = {
@@ -11,7 +22,7 @@ const txMock = {
   ticketType: { findMany: vi.fn() },
   ticket: { count: vi.fn() },
   orderItem: { findMany: vi.fn() },
-  order: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  order: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   $executeRaw: vi.fn(),
 }
 const prismaMock = {
@@ -21,9 +32,19 @@ const prismaMock = {
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: checkRateLimitMock }))
-vi.mock('@/lib/payments/yookassa', () => ({ createPayment: createPaymentMock }))
+vi.mock('@/lib/env', () => ({ env: envMock }))
+// SC12: checkout must make no outbound HTTP — any axios client created anywhere records its calls here.
+vi.mock('axios', () => {
+  const client = { get: axiosRequest, post: axiosRequest, request: axiosRequest }
+  return { default: { create: () => client, ...client } }
+})
+vi.mock('@/lib/appLogger', () => ({
+  createAppLogger: () => ({ error: logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
+}))
 
 import { POST } from '@/app/api/checkout/route'
+import { signStartPayment } from '@/lib/payments/robokassa/signature'
+import { ROBOKASSA_STUB_MERCHANT_LOGIN } from '@/lib/payments/robokassa/stub'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import {
   HTTP_METHOD,
@@ -44,7 +65,13 @@ const PAST = new Date(Date.now() - DAY_MS)
 const WALK = {
   id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: 10, status: 'ACTIVE', startsAt: FUTURE,
 }
-const ORDER = { id: 'order-1', totalKopecks: 150000, status: 'PENDING', yooKassaPaymentId: null }
+const ORDER = {
+  id: 'order-1',
+  totalKopecks: 150000,
+  status: 'PENDING',
+  paymentInvId: BigInt(101),
+  expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+}
 
 function makeRequest(body: Record<string, unknown> = { walkId: WALK_ID, quantity: 2, hasBinoculars: true }) {
   return new Request('http://localhost/api/checkout', {
@@ -63,14 +90,17 @@ beforeEach(() => {
   txMock.orderItem.findMany.mockResolvedValue([])
   txMock.order.create.mockResolvedValue(ORDER)
   txMock.order.findFirst.mockResolvedValue(null)
-  txMock.order.update.mockResolvedValue({ ...ORDER, status: 'AWAITING_PAYMENT', yooKassaPaymentId: 'pay-abc' })
+  txMock.order.update.mockResolvedValue({ ...ORDER, status: 'AWAITING_PAYMENT' })
+  txMock.order.updateMany.mockResolvedValue({ count: 1 })
   txMock.$executeRaw.mockResolvedValue(undefined)
-  createPaymentMock.mockResolvedValue({
-    id: 'pay-abc',
-    status: 'pending',
-    confirmationUrl: 'https://yookassa.ru/checkout/...',
-  })
+  envMock.ROBOKASSA_MODE = 'live'
+  envMock.ROBOKASSA_RECEIPT_ENABLED = true
 })
+
+const awaitingUpdates = () =>
+  (txMock.order.update.mock.calls as Array<[{ data: { status?: string } }]>).filter(
+    ([args]) => args?.data?.status === 'AWAITING_PAYMENT',
+  )
 
 describe('POST /api/checkout — auth', () => {
   it('returns 401 when not authenticated', async () => {
@@ -194,20 +224,112 @@ describe('POST /api/checkout — walk availability', () => {
     expect(txMock.order.create).not.toHaveBeenCalled()
   })
 
-  it('never calls the payment provider for an unavailable walk', async () => {
+  it('never starts a payment for an unavailable walk', async () => {
     txMock.walk.findMany.mockResolvedValue([{ ...WALK, status: 'DRAFT' }])
+    const res = await POST(makeRequest())
+    expect(await res.json()).not.toHaveProperty('payment')
+    expect(awaitingUpdates()).toHaveLength(0)
+  })
+})
+
+describe('POST /api/checkout — Robokassa payment params (SC11)', () => {
+  it('returns 200 with orderId and the signed StartPayment params', async () => {
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body).toMatchObject({
+      orderId: 'order-1',
+      payment: {
+        mode: 'live',
+        params: {
+          MerchantLogin: 'shop-login',
+          OutSum: '1500.00',
+          InvId: '101',
+          Shp_orderId: 'order-1',
+          Email: 'a@test.com',
+          Culture: 'ru',
+        },
+      },
+    })
+    expect(body).not.toHaveProperty('confirmationToken')
+    expect(body).not.toHaveProperty('confirmationUrl')
+    expect(body.payment).not.toHaveProperty('stubUrl')
+  })
+
+  it('the signature verifies with password #1 over the receipt and Shp_orderId', async () => {
+    const { payment } = await (await POST(makeRequest())).json()
+    expect(payment.params.SignatureValue).toBe(
+      signStartPayment({
+        login: 'shop-login',
+        outSum: '1500.00',
+        invId: '101',
+        receipt: payment.params.Receipt,
+        password1: 'password-one',
+        shp: { Shp_orderId: 'order-1' },
+      }),
+    )
+  })
+
+  it('marks the order AWAITING_PAYMENT once, without any provider payment id', async () => {
     await POST(makeRequest())
-    expect(createPaymentMock).not.toHaveBeenCalled()
+    expect(awaitingUpdates()).toHaveLength(1)
+    const [[args]] = awaitingUpdates()
+    expect(args).toEqual({ where: { id: 'order-1' }, data: { status: 'AWAITING_PAYMENT' } })
+  })
+
+  it('stub mode adds the dev stub iframe URL with the invoice, order and amount', async () => {
+    envMock.ROBOKASSA_MODE = 'stub'
+    const { payment } = await (await POST(makeRequest())).json()
+    expect(payment.mode).toBe('stub')
+    expect(payment.params.MerchantLogin).toBe(ROBOKASSA_STUB_MERCHANT_LOGIN)
+    expect(payment.stubUrl).toBe('/dev/robokassa/101?orderId=order-1&amount=1500.00')
+  })
+
+  it('test mode sends IsTest=1 and no stub URL', async () => {
+    envMock.ROBOKASSA_MODE = 'test'
+    const { payment } = await (await POST(makeRequest())).json()
+    expect(payment.mode).toBe('test')
+    expect(payment.params.IsTest).toBe('1')
+    expect(payment).not.toHaveProperty('stubUrl')
+  })
+})
+
+describe('POST /api/checkout — no outbound HTTP (SC12)', () => {
+  it.each(['stub', 'test', 'live'] as const)('%s mode: neither axios nor fetch is called', async (mode) => {
+    envMock.ROBOKASSA_MODE = mode
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      const res = await POST(makeRequest())
+      expect(res.status).toBe(200)
+      expect((await res.json()).payment.mode).toBe(mode)
+      expect(axiosRequest).not.toHaveBeenCalled()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+})
+
+describe('POST /api/checkout — invoice numbers (SC15)', () => {
+  it('each order sends its own paymentInvId', async () => {
+    txMock.order.create
+      .mockResolvedValueOnce({ ...ORDER, id: 'order-1', paymentInvId: BigInt(101) })
+      .mockResolvedValueOnce({ ...ORDER, id: 'order-2', paymentInvId: BigInt(102) })
+    const first = await (await POST(makeRequest())).json()
+    const second = await (await POST(makeRequest())).json()
+    expect(first.payment.params.InvId).toBe('101')
+    expect(second.payment.params.InvId).toBe('102')
+  })
+
+  it('the invoice number comes from the database, never from the request body', async () => {
+    const { payment } = await (await POST(makeRequest({ walkId: WALK_ID, quantity: 2, hasBinoculars: true, paymentInvId: 1 }))).json()
+    expect(payment.params.InvId).toBe('101')
+    const createCall = txMock.order.create.mock.calls[0][0] as { data: Record<string, unknown> }
+    expect(createCall.data).not.toHaveProperty('paymentInvId')
   })
 })
 
 describe('POST /api/checkout — happy path', () => {
-  it('returns 200 with orderId and confirmationUrl', async () => {
-    const res = await POST(makeRequest())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body).toMatchObject({ orderId: 'order-1', confirmationUrl: expect.any(String) })
-  })
 
   it('sets expiresAt to now + 15 minutes', async () => {
     await POST(makeRequest())
@@ -237,37 +359,9 @@ describe('POST /api/checkout — happy path', () => {
     expect(createCall.data.orderItems.create[0].hasBinoculars).toBe(false)
   })
 
-  it('calls createPayment with idempotence key equal to order.id', async () => {
-    await POST(makeRequest())
-    expect(createPaymentMock).toHaveBeenCalledWith(
-      expect.objectContaining({ idempotenceKey: 'order-1' })
-    )
-  })
-
-  it('create-payment call has no payment_method_data', async () => {
-    await POST(makeRequest())
-    const call = createPaymentMock.mock.calls[0][0] as Record<string, unknown>
-    expect(call.paymentMethodData).toBeUndefined()
-  })
-
-  it('create-payment call has capture: true', async () => {
-    await POST(makeRequest())
-    expect(createPaymentMock).toHaveBeenCalledWith(
-      expect.objectContaining({ capture: true })
-    )
-  })
-
-  it('create-payment call has amount.currency: "RUB"', async () => {
-    await POST(makeRequest())
-    expect(createPaymentMock).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: expect.objectContaining({ currency: 'RUB' }) })
-    )
-  })
-
-  it('create-payment description is ≤ 128 chars', async () => {
-    await POST(makeRequest())
-    const call = createPaymentMock.mock.calls[0][0] as { description: string }
-    expect(call.description.length).toBeLessThanOrEqual(128)
+  it('the payment description is ≤ 100 chars', async () => {
+    const { payment } = await (await POST(makeRequest())).json()
+    expect(payment.params.Description.length).toBeLessThanOrEqual(100)
   })
 
   it('acquires a FOR UPDATE lock on the walk row before the capacity check', async () => {
@@ -311,20 +405,38 @@ describe('POST /api/checkout — ticket types', () => {
   })
 })
 
-describe('POST /api/checkout — provider failure', () => {
-  it('returns 502 when ЮKassa returns 5xx', async () => {
-    createPaymentMock.mockRejectedValue(Object.assign(new Error('Provider error'), { code: 'PROVIDER_5XX' }))
-    const res = await POST(makeRequest())
-    expect(res.status).toBe(HTTP_STATUS_BAD_GATEWAY)
+describe('POST /api/checkout — payment params cannot be built (SC13)', () => {
+  // The receipt lines (2 × 750.00) do not add up to the stored total: the receipt builder throws.
+  beforeEach(() => {
+    txMock.order.create.mockResolvedValue({ ...ORDER, totalKopecks: 1 })
   })
 
-  it('order is never marked AWAITING_PAYMENT on provider failure', async () => {
-    createPaymentMock.mockRejectedValue(new Error('Timeout'))
+  it('returns 502 PAYMENT_PROVIDER_UNAVAILABLE', async () => {
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(HTTP_STATUS_BAD_GATEWAY)
+    expect(await res.json()).toEqual({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' })
+  })
+
+  it('releases the seat hold (PENDING → FAILED)', async () => {
     await POST(makeRequest())
-    const awaitingCall = (txMock.order.update.mock.calls as Array<[{ data: { status?: string } }]>).find(
-      ([args]) => args?.data?.status === 'AWAITING_PAYMENT'
-    )
-    expect(awaitingCall).toBeUndefined()
+    expect(txMock.order.updateMany).toHaveBeenCalledWith({ where: { id: 'order-1', status: 'PENDING' }, data: { status: 'FAILED' } })
+  })
+
+  it('never marks the order AWAITING_PAYMENT', async () => {
+    await POST(makeRequest())
+    expect(awaitingUpdates()).toHaveLength(0)
+  })
+
+  it('logs «Robokassa create payment failed»', async () => {
+    await POST(makeRequest())
+    expect(logError).toHaveBeenCalledWith('Robokassa create payment failed', expect.objectContaining({ err: expect.any(Error) }))
+  })
+
+  it('sends no Receipt and still succeeds when receipts are disabled', async () => {
+    envMock.ROBOKASSA_RECEIPT_ENABLED = false
+    const res = await POST(makeRequest())
+    expect(res.status).toBe(200)
+    expect((await res.json()).payment.params).not.toHaveProperty('Receipt')
   })
 })
 

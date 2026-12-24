@@ -35,10 +35,10 @@ const order = {
   userId: 'user-1',
   status: 'AWAITING_PAYMENT',
   totalKopecks: 150000,
-  yooKassaPaymentId: 'pay-abc',
+  paymentInvId: BigInt(101),
 }
 
-const input = { paymentId: 'pay-abc', amountKopecks: 150000, orderId: 'order-1' }
+const input = { invId: BigInt(101), amountKopecks: 150000, orderId: 'order-1' }
 
 beforeEach(() => {
   vi.clearAllMocks()
