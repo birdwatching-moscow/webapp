@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server'
 import { readAttribution, type Attribution } from '@/lib/attribution/capture'
 import { auth } from '@/lib/auth'
 import { enforceRateLimit } from '@/lib/api/withRateLimit'
-import { createPayment } from '@/lib/payments/yookassa'
 import { kopecksToString } from '@/lib/payments/money'
-import { buildReceipt, truncateDescription } from '@/lib/payments/receipt'
+import { buildStartPayment } from '@/lib/payments/robokassa/startPayment'
 import { env } from '@/lib/env'
 import { validateRequest } from '@/lib/api/validate'
 import { checkoutBodySchema } from '@/lib/validation/checkout'
@@ -20,7 +19,8 @@ import type { Prisma } from '@/generated/prisma/client'
 import { createAppLogger } from '@/lib/appLogger'
 import { HOLDING_ORDER_STATUSES } from '@/lib/orderStatus'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
-import type { CheckoutErrorCode, WalkSnapshot, CreatedOrder, OrderLineItem } from '@/types/checkout'
+import { ROUTES } from '@/utils/routes'
+import type { CheckoutErrorCode, CheckoutPayment, WalkSnapshot, CreatedOrder, OrderLineItem } from '@/types/checkout'
 
 const log = createAppLogger('checkout')
 
@@ -200,20 +200,19 @@ async function createPendingOrderMultiType(
   })
 }
 
-async function markAwaitingPayment(orderId: string, paymentId: string): Promise<void> {
+async function markAwaitingPayment(orderId: string): Promise<void> {
   const prisma = await getPrisma()
   await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id: orderId },
-      data: { status: 'AWAITING_PAYMENT', yooKassaPaymentId: paymentId },
-    })
+    await tx.order.update({ where: { id: orderId }, data: { status: 'AWAITING_PAYMENT' } })
   })
 }
 
-function buildDescription(orderId: string, lineItems: OrderLineItem[]): string {
-  const shortId = orderId.slice(0, 8)
-  const titles = [...new Set(lineItems.map((item) => item.title))].join(', ')
-  return truncateDescription(`Заказ ${shortId}: ${titles}`)
+/** Signed `Robokassa.StartPayment` params; in stub mode also the same-origin dev page shown in the iframe. */
+function buildPayment(order: CreatedOrder, lineItems: OrderLineItem[], buyerEmail: string): CheckoutPayment {
+  const params = buildStartPayment({ order, lineItems, buyerEmail })
+  if (env.ROBOKASSA_MODE !== 'stub') return { mode: env.ROBOKASSA_MODE, params }
+  const query = new URLSearchParams({ orderId: order.id, amount: kopecksToString(order.totalKopecks) })
+  return { mode: 'stub', params, stubUrl: `${ROUTES.dev.robokassaStub(params.InvId)}?${query.toString()}` }
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
@@ -249,38 +248,12 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   try {
-    const buyerEmail = session.user.email ?? ''
-    const receipt = env.YOOKASSA_RECEIPT_ENABLED
-      ? buildReceipt({
-          customerEmail: buyerEmail,
-          vatCode: env.YOOKASSA_VAT_CODE ?? '',
-          totalKopecks: order.totalKopecks,
-          items: lineItems.map((item) => ({
-            description: item.title,
-            quantity: item.quantity,
-            unitPriceKopecks: item.unitPriceKopecks,
-          })),
-        })
-      : undefined
-
-    const paymentResult = await createPayment({
-      idempotenceKey: order.id,
-      amount: { value: kopecksToString(order.totalKopecks), currency: 'RUB' },
-      capture: true,
-      confirmation: { type: 'embedded' },
-      description: buildDescription(order.id, lineItems),
-      metadata: { orderId: order.id },
-      receipt,
-    })
-
-    await markAwaitingPayment(order.id, paymentResult.id)
-
-    if (paymentResult.confirmationToken) {
-      return NextResponse.json({ orderId: order.id, confirmationToken: paymentResult.confirmationToken })
-    }
-    return NextResponse.json({ orderId: order.id, confirmationUrl: paymentResult.confirmationUrl })
+    // Built locally (no request to Robokassa); throws only on a receipt that does not add up or bad config.
+    const payment = buildPayment(order, lineItems, session.user.email ?? '')
+    await markAwaitingPayment(order.id)
+    return NextResponse.json({ orderId: order.id, payment })
   } catch (error) {
-    log.error('ЮKassa create payment failed', { err: error })
+    log.error('Robokassa create payment failed', { err: error })
     await releaseHold(order.id)
     return NextResponse.json({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' }, { status: HTTP_STATUS_BAD_GATEWAY })
   }

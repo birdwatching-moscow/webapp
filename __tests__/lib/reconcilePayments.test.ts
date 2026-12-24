@@ -26,10 +26,11 @@ const CALL_DELAY_MS = 250
 const BATCH_SIZE = 50
 
 const row = (n: number) => ({ id: `order-${n}`, paymentInvId: BigInt(n) })
-const succeeded = (n: number, outSum: string | undefined = '1500.000000') => ({
+/** `outSum: null` = Robokassa sent no OutSum. */
+const succeeded = (n: number, outSum: string | null = '1500.000000') => ({
   status: 'succeeded',
   stateCode: 100,
-  ...(outSum !== undefined && { outSum }),
+  ...(outSum !== null && { outSum }),
   opKey: `op-key-${n}`,
 })
 
@@ -121,7 +122,7 @@ describe('reconcilePayments — succeeded (SC31)', () => {
     },
   )
 
-  it.each([[undefined], ['abc'], ['10.005000']])('a succeeded state with OutSum %j is a failure for that order', async (outSum) => {
+  it.each([[null], ['abc'], ['10.005000']])('a succeeded state with OutSum %j is a failure for that order', async (outSum) => {
     getOpStateMock.mockResolvedValue(succeeded(1, outSum))
     const result = await run()
     expect(applyMock).not.toHaveBeenCalled()

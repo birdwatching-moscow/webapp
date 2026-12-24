@@ -35,6 +35,11 @@ export const ROUTES = {
   resetPassword: `/${PASSWORD_RESET_SEGMENT}/reset-password`,
   profile:       '/profile',
 
+  // Dev-only (ROBOKASSA_MODE=stub): stands in for the Robokassa payment form
+  dev: {
+    robokassaStub: (invId: string) => `/dev/robokassa/${invId}` as const,
+  },
+
   // Admin
   admin: {
     walks:          '/admin/walks',
@@ -86,6 +91,11 @@ export const API_ROUTES = {
   },
 
   payments: {
-    yookassaWebhook: '/api/payments/yookassa/webhook',
+    robokassaResult: '/api/payments/robokassa/result',
+  },
+
+  dev: {
+    robokassaPay:    '/api/dev/robokassa/pay',
+    robokassaCancel: '/api/dev/robokassa/cancel',
   },
 } as const
