@@ -2,7 +2,7 @@ import { useId } from 'react'
 import type { TicketTypeRow } from './types'
 import { makeKey, MAX_TICKETS } from './types'
 import styles from '../[id]/walk-edit.module.css'
-import { TICKET_ZERO_ERROR, ticketFieldIsZero } from '@/lib/admin/ticketValues'
+import { TICKET_ZERO_ERROR, TICKET_ZERO_PRICE_ERROR, ticketFieldIsZero } from '@/lib/admin/ticketValues'
 
 interface Props {
   tickets: TicketTypeRow[]
@@ -22,7 +22,10 @@ export function WalkSectionTickets({
 }: Props) {
   const capacityErrorId = useId()
   const zeroErrorId = useId()
-  const hasZero = tickets.some(t => ticketFieldIsZero(t.priceRub) || ticketFieldIsZero(t.capacity))
+  // Without the «Количество» column (Bird ID) only the price is checked, and the message says so
+  const capacityIsZero = (t: TicketTypeRow) => !hideCapacity && ticketFieldIsZero(t.capacity)
+  const hasZero = tickets.some(t => ticketFieldIsZero(t.priceRub) || capacityIsZero(t))
+  const zeroMessage = hideCapacity ? TICKET_ZERO_PRICE_ERROR : TICKET_ZERO_ERROR
   /** aria props for an input: invalid when this value is 0, or (capacity only) when the total is below sold. */
   function invalidProps(isZero: boolean, belowSold = false) {
     const ids = [isZero ? zeroErrorId : '', belowSold ? capacityErrorId : ''].filter(Boolean)
@@ -91,7 +94,7 @@ export function WalkSectionTickets({
               />
               {!hideCapacity && (
                 <input
-                  className={capacityError || ticketFieldIsZero(t.capacity) ? `${styles.input} ${styles.inputError}` : styles.input}
+                  className={capacityError || capacityIsZero(t) ? `${styles.input} ${styles.inputError}` : styles.input}
                   type="number"
                   min="1"
                   step="1"
@@ -99,7 +102,7 @@ export function WalkSectionTickets({
                   onChange={e => update(t.key, { capacity: e.target.value })}
                   disabled={disabled}
                   placeholder="0"
-                  {...invalidProps(ticketFieldIsZero(t.capacity), Boolean(capacityError))}
+                  {...invalidProps(capacityIsZero(t), Boolean(capacityError))}
                 />
               )}
               <button
@@ -136,7 +139,7 @@ export function WalkSectionTickets({
 
       {soldTickets > 0 && <p className={styles.photoNote}>Продано билетов: {soldTickets}</p>}
       {hasZero && (
-        <p id={zeroErrorId} role="alert" className={styles.fieldError}>{TICKET_ZERO_ERROR}</p>
+        <p id={zeroErrorId} role="alert" className={styles.fieldError}>{zeroMessage}</p>
       )}
       {capacityError && (
         <p id={capacityErrorId} role="alert" className={styles.fieldError}>{capacityError}</p>

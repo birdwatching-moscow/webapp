@@ -11,6 +11,7 @@ import { saveBirdId } from './_actions'
 import type { BirdIdData } from './_actions'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey } from '@/app/admin/walks/_sections/types'
+import { TICKET_ZERO_PRICE_ERROR, ticketFieldIsZero } from '@/lib/admin/ticketValues'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 
 interface Props {
@@ -98,6 +99,7 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
   function handleSave() {
     setError(null)
     setSuccess(false)
+    if (tickets.some(t => ticketFieldIsZero(t.priceRub))) { setError(TICKET_ZERO_PRICE_ERROR); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (startsAt && endsAt && endsAt < startsAt) { setError('Дата окончания курса не может быть раньше даты начала'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (registrationDeadline && endsAt && registrationDeadline > endsAt) { setError('Дата окончания регистрации не может быть позднее даты окончания курса'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     const errors = getValidationErrors()

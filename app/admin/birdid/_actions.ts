@@ -2,6 +2,7 @@
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
+import { ticketTypesZeroPriceError } from '@/lib/admin/ticketValues'
 
 const SINGLETON_ID = 'singleton'
 
@@ -95,6 +96,8 @@ function computeDurationDays(startsAt: string | null, endsAt: string | null): nu
 
 export async function saveBirdId(input: BirdIdInput): Promise<void> {
   const session = await requireAdmin()
+  const priceError = ticketTypesZeroPriceError(input.ticketTypes)
+  if (priceError) throw new Error(priceError)
   const durationDays = computeDurationDays(input.startsAt, input.endsAt)
 
   await prisma.birdIdTicketType.deleteMany({ where: { birdIdId: SINGLETON_ID } })
