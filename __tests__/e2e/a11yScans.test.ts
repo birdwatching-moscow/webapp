@@ -50,4 +50,12 @@ describe('no admin a11y scans', () => {
   it('there is no scan-admin spec', () => {
     expect(specs).not.toContain('scan-admin.spec.ts')
   })
+
+  it('no a11y spec (scan, keyboard or focus) runs as admin or opens /admin', () => {
+    for (const name of specs) {
+      const src = readFileSync(join(A11Y_DIR, name), 'utf8')
+      expect(src, `${name} uses the admin login state`).not.toContain('ADMIN_STATE')
+      expect(src, `${name} opens an /admin page`).not.toMatch(/['"`]\/admin/)
+    }
+  })
 })
