@@ -146,3 +146,13 @@ describe('expedition edit form', () => {
     expect(priceInput()).toHaveAttribute('aria-invalid', 'true')
   })
 })
+
+describe('reopened draft with 0 stored seats', () => {
+  it('shows «Количество» empty and does not block saving', () => {
+    walkActions.updateWalkFull.mockResolvedValue({ ok: true })
+    const draft = { ...walk('DRAFT'), ticketTypes: [{ name: 'Стандартный', priceKopecks: null, capacity: 0, description: null }] }
+    render(<WalkEditForm walk={draft as WalkProps['walk']} guides={GUIDES} />)
+    expect(capacityInput()).toHaveValue(null)
+    expect(screen.queryByText(ZERO_ERROR)).toBeNull()
+  })
+})

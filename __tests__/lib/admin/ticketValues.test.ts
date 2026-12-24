@@ -84,3 +84,16 @@ describe('ticketTypesZeroCapacityError (server, on publish)', () => {
     expect(TICKET_ZERO_CAPACITY_PUBLISH_ERROR).toBe('Нельзя опубликовать: количество билетов каждого типа должно быть больше 0')
   })
 })
+
+describe('capacityFormValue (stored seats → form value)', () => {
+  // Drafts store an empty «Количество» as 0: reopened, it must show empty, not a 0 that blocks saving.
+  it('0 seats shows as an empty field', async () => {
+    const { capacityFormValue } = await import('@/lib/admin/ticketValues')
+    expect(capacityFormValue(0)).toBe('')
+  })
+
+  it('positive seats show as the number', async () => {
+    const { capacityFormValue } = await import('@/lib/admin/ticketValues')
+    expect(capacityFormValue(12)).toBe('12')
+  })
+})
