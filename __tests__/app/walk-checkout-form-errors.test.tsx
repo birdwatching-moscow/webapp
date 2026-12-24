@@ -3,11 +3,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 // The real modal loads the payment widget; this stand-in exposes only what the form controls:
 // whether the modal is open, and the order request it makes through onProceed.
+const { proceedResult } = vi.hoisted(() => ({ proceedResult: { current: undefined as unknown } }))
+
 vi.mock('@/components/purchase/CheckoutModal', () => ({
   CheckoutModal: ({ open, onProceed }: { open: boolean; onProceed: () => Promise<unknown> }) =>
     open ? (
       <div data-testid="checkout-modal">
-        <button type="button" onClick={() => { void onProceed() }}>proceed</button>
+        <button type="button" onClick={() => { void onProceed().then(result => { proceedResult.current = result }) }}>proceed</button>
       </div>
     ) : null,
 }))
@@ -45,6 +47,7 @@ const submitAndProceed = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  proceedResult.current = undefined
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -79,5 +82,35 @@ describe('WalkCheckoutForm — checkout error codes', () => {
     await submitAndProceed()
     expect(screen.getByTestId('checkout-modal')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+/** Vitest's jsdom environment exposes the JSDOM instance as `jsdom`. */
+const jsdomConsole = () =>
+  (globalThis as unknown as { jsdom: { virtualConsole: { on: (event: string, cb: (err: Error) => void) => void } } })
+    .jsdom.virtualConsole
+
+describe('WalkCheckoutForm — Robokassa payment (SC40)', () => {
+  const PAYMENT = { mode: 'stub', params: { InvId: '101', Shp_orderId: 'order-1' }, stubUrl: '/dev/robokassa/101' }
+
+  it('passes { orderId, payment } to the modal', async () => {
+    respondWith(200, { orderId: 'order-1', payment: PAYMENT })
+    renderForm()
+    await submitAndProceed()
+    await waitFor(() => expect(proceedResult.current).toEqual({ orderId: 'order-1', payment: PAYMENT }))
+  })
+
+  it('treats a response without payment as a failure and does not navigate', async () => {
+    // jsdom cannot navigate: an attempt shows up only as a «Not implemented: navigation» error on its virtual console.
+    const navigationAttempts: string[] = []
+    jsdomConsole().on('jsdomError', (err: Error) => {
+      if (err.message.includes('navigation')) navigationAttempts.push(err.message)
+    })
+    respondWith(200, { orderId: 'order-1', confirmationUrl: 'https://pay.example/confirm' })
+    renderForm()
+    await submitAndProceed()
+    await waitFor(() => expect(proceedResult.current).toBeNull())
+    expect(navigationAttempts).toHaveLength(0)
+    expect(screen.getByTestId('checkout-modal')).toBeInTheDocument()
   })
 })
