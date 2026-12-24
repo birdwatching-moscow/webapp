@@ -345,6 +345,13 @@
 
 /* ── Photo note ──────────────────────────────────── */
 
+/* Under the walk's start/end: values are Moscow time */
+.timezoneHint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-muted-foreground);
+}
+
 .photoNote {
   font-size: var(--font-size-xs);
   color: var(--color-muted-foreground);

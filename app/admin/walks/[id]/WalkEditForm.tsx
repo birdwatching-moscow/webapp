@@ -23,6 +23,7 @@ import styles from './walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
 import { capacityBelowSoldError } from '@/lib/admin/spots'
+import { capacityFormValue, ticketRowZeroError } from '@/lib/admin/ticketValues'
 import { UNEXPECTED_ERROR } from '@/lib/constants'
 
 type WalkData = {
@@ -73,7 +74,7 @@ function initialTickets(types: WalkData['ticketTypes']): TicketTypeRow[] {
     key: makeKey(),
     name: t.name,
     priceRub: t.priceKopecks != null ? String(t.priceKopecks / 100) : '',
-    capacity: String(t.capacity),
+    capacity: capacityFormValue(t.capacity),
     description: t.description ?? '',
   }))
 }
@@ -97,6 +98,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const soldTickets   = walk.soldTickets ?? 0
   const totalCapacity = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
   const capacityError = capacityBelowSoldError(totalCapacity, soldTickets)
+  const ticketZeroError = ticketRowZeroError(tickets)
   const [reminderDaysBefore, setReminderDaysBefore] = useState(walk.reminderDaysBefore ?? DEFAULT_REMINDER_DAYS)
   const [ticketDateTime, setTicketDateTime] = useState(() => {
     if (walk.ticketDateTime) return walk.ticketDateTime
@@ -208,6 +210,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   function handleSave() {
     setError(null)
     if (capacityError) { showError(capacityError); setFormTab('walk'); return }
+    if (ticketZeroError) { showError(ticketZeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     if (walk.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -233,6 +236,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   function handlePublish() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    if (ticketZeroError) { showError(ticketZeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     const errors = getPublishErrors()
     if (errors.length > 0) {

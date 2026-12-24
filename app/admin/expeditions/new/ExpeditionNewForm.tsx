@@ -18,6 +18,7 @@ import type { TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey as makeTicketKey } from '@/app/admin/walks/_sections/types'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
 
 interface Guide {
   id: number
@@ -91,6 +92,8 @@ export function ExpeditionNewForm({ guides }: Props) {
     setError(null)
     if (!title.trim()) { setError('Название обязательно'); return }
     if (!startsAt)     { setError('Укажите дату начала'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { setError(zeroError); return }
 
     if (startsAt && endsAt && endsAt <= startsAt) {
       setError('Дата окончания не может быть раньше даты начала'); return

@@ -6,6 +6,7 @@ import { ensureUniqueSlug } from '@/lib/admin/slug'
 import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
 import { EventStatus, Prisma } from '@/generated/prisma/client'
 import { ActionError, runAction } from '@/lib/admin/actionResult'
+import { ticketTypesZeroPriceError, ticketTypesZeroCapacityError } from '@/lib/admin/ticketValues'
 import type { ActionResult } from '@/types/actionResult'
 
 const MAX_EXPEDITION_GALLERY = 3
@@ -46,6 +47,11 @@ type ExpeditionInput = {
   slug?: string
 }
 
+function rejectZeroPrice(ticketTypes: TicketTypeInput[] = []) {
+  const error = ticketTypesZeroPriceError(ticketTypes)
+  if (error) throw new ActionError(error)
+}
+
 function validateGallery(items: GalleryItem[]) {
   if (items.length > MAX_EXPEDITION_GALLERY) {
     throw new ActionError(`Галерея: не более ${MAX_EXPEDITION_GALLERY} изображений.`)
@@ -56,6 +62,7 @@ export async function createExpedition(input: ExpeditionInput): Promise<ActionRe
   return runAction(async () => {
     const session = await requireAdmin()
     validateGallery(input.galleryItems)
+    rejectZeroPrice(input.ticketTypes)
 
     const slug = input.slug ?? await ensureUniqueSlug(input.title, async (s) => {
       const existing = await prisma.expedition.findFirst({ where: { slug: s } })
@@ -117,6 +124,7 @@ export async function updateExpedition(id: string, input: ExpeditionInput): Prom
     const session = await requireAdmin()
     validateGallery(input.galleryItems)
     validateSpots(input.spotsLeft, input.totalSpots)
+    rejectZeroPrice(input.ticketTypes)
 
     // Days and ticket types are replaced: if the update fails, the deletes must roll back with it.
     await prisma.$transaction(async (tx) => {
@@ -170,9 +178,11 @@ export async function updateExpedition(id: string, input: ExpeditionInput): Prom
 export async function publishExpedition(id: string): Promise<ActionResult> {
   return runAction(async () => {
     const session = await requireAdmin()
-    const expedition = await prisma.expedition.findFirst({ where: { id } })
+    const expedition = await prisma.expedition.findFirst({ where: { id }, include: { ticketTypes: { select: { capacity: true } } } })
     if (!expedition) throw new ActionError(EXPEDITION_NOT_FOUND)
     if (expedition.status === EventStatus.ACTIVE) throw new ActionError('Экспедиция уже опубликована')
+    const capacityError = ticketTypesZeroCapacityError(expedition.ticketTypes ?? [])
+    if (capacityError) throw new ActionError(capacityError)
     let publishedBy = expedition.publishedBy
     if (!publishedBy) {
       const userExists = await prisma.user.count({ where: { id: session.user.id } }) > 0

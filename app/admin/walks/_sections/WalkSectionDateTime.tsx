@@ -40,6 +40,9 @@ export function WalkSectionDateTime({
   const durationId = useId()
   const computedId = useId()
   const locationId = useId()
+  const timezoneHintId = useId()
+  /** Date+time values are Moscow wall-clock time (see lib/moscowTime); date-only fields have no time. */
+  const timezoneHint = dateOnly ? undefined : timezoneHintId
   const inputType = dateOnly ? 'date' : 'datetime-local'
   const dateOrderError = startsAt && endsAt && endsAt <= startsAt
 
@@ -69,6 +72,7 @@ export function WalkSectionDateTime({
             value={startsAt}
             onChange={e => onStartsAt(e.target.value)}
             disabled={disabled}
+            aria-describedby={timezoneHint}
           />
         </div>
         <div className={styles.field}>
@@ -80,11 +84,15 @@ export function WalkSectionDateTime({
             value={endsAt}
             onChange={e => onEndsAt(e.target.value)}
             disabled={disabled}
+            aria-describedby={timezoneHint}
           />
           {dateOrderError && (
             <span className={styles.fieldError}>Дата окончания не может быть раньше даты начала</span>
           )}
         </div>
+        {!dateOnly && (
+          <p id={timezoneHintId} className={`${styles.timezoneHint} ${styles.fieldFullWidth}`}>Время указывается по Москве</p>
+        )}
         {onDurationDays !== undefined && (
           <div className={styles.field}>
             <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={durationId}>Длительность (дней)</label>

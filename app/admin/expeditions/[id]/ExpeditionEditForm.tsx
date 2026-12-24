@@ -19,6 +19,7 @@ import { ImageUpload } from '@/components/admin/ImageUpload'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
 import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
 import { UNEXPECTED_ERROR } from '@/lib/constants'
 import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
@@ -242,6 +243,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
     if (spotsError) { showError(withSpotsLeftLabel(spotsError)); setFormTab('main'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { showError(zeroError); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('main'); return }
     if (expedition.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -262,6 +265,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   function handlePublish() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { showError(zeroError); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('main'); return }
     const errors = getPublishErrors()
     if (errors.length > 0) {

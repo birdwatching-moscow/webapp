@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { SORT_ASC } from '@/lib/constants'
+import { capacityFormValue } from '@/lib/admin/ticketValues'
 import { makeKey, makeKey as makeTicketKey } from '@/app/admin/walks/_sections/types'
 import { ExpeditionEditForm } from './ExpeditionEditForm'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
@@ -66,7 +67,7 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
           key: makeTicketKey(),
           name: t.name,
           priceRub: t.priceKopecks != null ? String(t.priceKopecks / 100) : '',
-          capacity:  String(t.capacity),
+          capacity:  capacityFormValue(t.capacity),
           description: t.description ?? '',
         })),
         totalSpots:     expedition.totalSpots,
