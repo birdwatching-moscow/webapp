@@ -109,8 +109,8 @@ export async function expectNoA11yViolations(
   const { expect } = await import('@playwright/test')
 
   // Settle the page first, or axe scans a moment that no user sees:
-  // 1. Streamed admin lists show an aria-busy skeleton after the h1 is already there; scanning it
-  //    misses the real rows (the admin:users USER-badge baseline entry then reads as stale).
+  // 1. Streamed sections show an aria-busy skeleton after the h1 is already there; scanning it
+  //    misses the real content (and makes baseline entries for it read as stale).
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
   // 2. CSS transitions still running (e.g. a button that appeared under the cursor fading into its
   //    hover colours) give mid-way colours with a bogus contrast ratio. reducedMotion emulation does
