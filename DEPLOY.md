@@ -26,8 +26,10 @@ Both pm2 apps are defined in [`ecosystem.config.cjs`](ecosystem.config.cjs) (por
 
 1. resets the folder to the branch (`git reset --hard origin/<branch>`);
 2. `pnpm install`, `prisma generate`, `prisma migrate deploy`;
-3. builds into `.next-build` while the old build keeps serving, then swaps it into `.next`;
+3. builds into `.next-build` while the old build keeps serving, then swaps it into `.next` (the live build's `.next/types` is removed first: after a route is deleted it breaks the new build's type check);
 4. `pm2 restart <app>` and tells the pm2 health check that this restart was a deploy.
+
+The script stops at the first failed step (`set -e`): if the build fails, nothing is swapped, the old build keeps serving and the run is red.
 
 Two deploys of the same branch never run at once: the second waits.
 
