@@ -60,6 +60,24 @@
   color: var(--color-foreground);
 }
 
+/* Every question is required. Screen readers already hear it from `required`, so the
+   asterisk gets empty alt text; browsers without alt-text support keep the first value. */
+.questionLabel::after,
+.question > label::after {
+  content: ' *';
+  content: ' *' / '';
+  color: var(--color-error);
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--color-muted-foreground);
+}
+
 .question input,
 .textarea {
   border-color: var(--color-border);

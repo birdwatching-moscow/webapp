@@ -186,5 +186,5 @@ here so it's not mistaken for weakening a test.
    - each question label gets a visual `*` from CSS (`content: '*' / ''`, hidden from screen readers,
      which already hear "required").
 
-- [ ] SC17 The form has no «Имя и фамилия латиницей» field; `POST /api/requests` with `latinName` → 400; `formatBirdIdMessage` has no Latin-name block.
-- [ ] SC18 Every text field and every radio is `required`; the accommodation group's description is «Выберите хотя бы один вариант».
+- [x] SC17 The form has no «Имя и фамилия латиницей» field; `POST /api/requests` with `latinName` → 400; `formatBirdIdMessage` has no Latin-name block.
+- [x] SC18 Every text field and every radio is `required`; the accommodation group's description is «Выберите хотя бы один вариант».

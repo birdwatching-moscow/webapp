@@ -8,7 +8,6 @@ import { toMoscowDatetimeLocal } from '@/lib/moscowTime'
 import {
   ACCOMMODATION_VALUES,
   BIRDID_FORM_LABELS,
-  BIRDID_LATIN_NAME_MAX,
   BIRDID_MIN_BIRTH_DATE,
   BIRDID_PHONE_MAX_DIGITS,
   BIRDID_PHONE_MIN_DIGITS,
@@ -87,7 +86,6 @@ const answer = (max: number, formatError?: (value: string) => string | null) =>
     if (message) ctx.addIssue({ code: 'custom', message })
   })
 
-const LATIN_NAME_PATTERN = /^[A-Za-z][A-Za-z .'-]*$/
 const PHONE_PATTERN = /^[\d\s+()-]+$/
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DATE_PART_LENGTH = 10
@@ -118,7 +116,6 @@ const emailAnswer = answer(MAX_EMAIL, value => (emailField.safeParse(value).succ
 const birdIdFields = {
   email:          emailAnswer,
   name:           answer(MAX_REQUEST_NAME),
-  latinName:      answer(BIRDID_LATIN_NAME_MAX, v => (LATIN_NAME_PATTERN.test(v) ? null : BIRDID_FORM_LABELS.latinOnly)),
   birthDate:      answer(BIRDID_SHORT_ANSWER_MAX, birthDateError),
   phone:          answer(BIRDID_SHORT_ANSWER_MAX, phoneError),
   education:      answer(BIRDID_SHORT_ANSWER_MAX),
@@ -138,7 +135,7 @@ const birdIdFields = {
   about:          answer(MAX_REQUEST_MESSAGE),
 }
 
-/** The 17 answers alone: the browser form validates with this before sending. */
+/** The 16 answers alone: the browser form validates with this before sending. */
 export const birdIdApplicationSchema = z.object(birdIdFields).strict()
 
 const birdIdRequestSchema = z

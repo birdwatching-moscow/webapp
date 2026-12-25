@@ -27,6 +27,7 @@ export const BirdIdTextQuestion = ({ question, id, value, error, onChange }: Pro
           value={value}
           onChange={e => onChange(e.target.value)}
           rows={4}
+          required
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? errorId : undefined}
           className={[styles.textarea, error ? styles.textareaInvalid : ''].filter(Boolean).join(' ')}
@@ -46,6 +47,7 @@ export const BirdIdTextQuestion = ({ question, id, value, error, onChange }: Pro
       value={value}
       onChange={e => onChange(e.target.value)}
       autoComplete={question.autoComplete}
+      required
       error={error}
       className={styles.question}
     />

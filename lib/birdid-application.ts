@@ -34,7 +34,6 @@ export const ACCOMMODATION_VALUES = ACCOMMODATION_OPTIONS.map(o => o.value) as [
 export type BirdIdApplication = {
   email: string
   name: string
-  latinName: string
   birthDate: string
   phone: string
   education: string
@@ -67,7 +66,6 @@ export type BirdIdQuestion = {
 export const BIRDID_QUESTIONS: readonly BirdIdQuestion[] = [
   { field: 'email',          label: 'Имейл адреса', control: 'email', autoComplete: 'email' },
   { field: 'name',           label: 'ФИО', control: 'text', autoComplete: 'name' },
-  { field: 'latinName',      label: 'Имя и фамилия латиницей', control: 'text' },
   { field: 'birthDate',      label: 'Дата рождения', control: 'date', autoComplete: 'bday' },
   { field: 'phone',          label: 'Мобильный телефон', control: 'tel', autoComplete: 'tel' },
   { field: 'education',      label: 'Образование', control: 'text' },
@@ -85,7 +83,6 @@ export const BIRDID_QUESTIONS: readonly BirdIdQuestion[] = [
 ]
 
 export const BIRDID_SHORT_ANSWER_MAX = 200
-export const BIRDID_LATIN_NAME_MAX   = 100
 export const BIRDID_PHONE_MIN_DIGITS = 10
 export const BIRDID_PHONE_MAX_DIGITS = 15
 export const BIRDID_MIN_BIRTH_DATE   = '1900-01-01'
@@ -93,12 +90,12 @@ export const BIRDID_MIN_BIRTH_DATE   = '1900-01-01'
 export const BIRDID_FORM_LABELS = {
   subtitle:        'Для того, чтобы подать заявку на обучение BirdID, заполните анкету.',
   required:        'Обязательный вопрос',
-  latinOnly:       'Только латинские буквы',
   phoneInvalid:    'Проверьте номер телефона',
   dateInvalid:     'Проверьте дату',
   dateTooEarly:    'Проверьте год рождения',
   dateNotPast:     'Укажите дату в прошлом',
   duplicateOption: 'Каждый вариант можно выбрать один раз',
+  pickAtLeastOne:  'Выберите хотя бы один вариант',
   successOpen:     'Спасибо! Мы получили вашу анкету и напишем вам на почту, чтобы договориться о собеседовании.',
   successClosed:   'Спасибо! Мы добавили вас в лист ожидания и напишем, когда откроется запись на следующий поток.',
 } as const
