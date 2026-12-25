@@ -16,7 +16,7 @@ import {
 import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
 import { getBirdIdRegistration } from '@/lib/birdid'
-import { birdIdFormTitle, formatBirdIdMessage } from '@/lib/birdid-application'
+import { BIRDID_FORM_LABELS, birdIdFormTitle, formatBirdIdMessage } from '@/lib/birdid-application'
 
 const log = createAppLogger('requests')
 
@@ -36,6 +36,9 @@ type RequestRecord = {
   status: RequestStatus
   /** Label in the applicant's confirmation email, when it differs from the team's label */
   confirmationLabel?: string
+  /** Main sentence and footer of the confirmation email, when the defaults don't fit */
+  confirmationBody?: string
+  confirmationNote?: string
   expeditionTitle?: string
 }
 
@@ -52,6 +55,11 @@ async function toRecord(data: RequestBody): Promise<RequestRecord | null> {
       message:           formatBirdIdMessage(data),
       status:            registrationOpen ? RequestStatus.OPEN : RequestStatus.WAITLIST,
       confirmationLabel: birdIdFormTitle(registrationOpen, birdId?.title ?? ''),
+      // On the waitlist we write when the next intake opens, not within 24 hours.
+      ...(registrationOpen ? {} : {
+        confirmationBody: BIRDID_FORM_LABELS.waitlistEmailBody,
+        confirmationNote: BIRDID_FORM_LABELS.waitlistEmailNote,
+      }),
     }
   }
 
@@ -115,7 +123,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     })
 
     const label = REQUEST_TYPE_LABEL[data.type]
-    const { expeditionTitle } = record
+    const { expeditionTitle, confirmationBody, confirmationNote } = record
 
     sendMail({
       to: ADMIN_EMAIL,
@@ -126,7 +134,12 @@ export async function POST(req: Request): Promise<NextResponse> {
     sendMail({
       to: data.email,
       kind: 'contact-confirmation',
-      data: { label: record.confirmationLabel ?? label, ...(expeditionTitle ? { expeditionTitle } : {}) },
+      data: {
+        label: record.confirmationLabel ?? label,
+        ...(expeditionTitle ? { expeditionTitle } : {}),
+        ...(confirmationBody ? { body: confirmationBody } : {}),
+        ...(confirmationNote ? { note: confirmationNote } : {}),
+      },
     }).catch(err => log.error('contact-confirmation mail failed', { err }))
 
     return NextResponse.json({ id: request.id }, { status: HTTP_STATUS_CREATED })

@@ -415,9 +415,20 @@ function errorAlertTemplate(data: Record<string, string>): MailTemplate {
   }
 }
 
+const FALLBACK_EMAIL = 'birdwatching@mail.ru'
+const FALLBACK_EMAIL_LINK = `<a href="mailto:${FALLBACK_EMAIL}" style="color: #806870; text-decoration: underline;">${FALLBACK_EMAIL}</a>`
+const DEFAULT_CONFIRMATION_BODY = 'Мы свяжемся с вами по этой почте в течение 24 часов.'
+const DEFAULT_CONFIRMATION_NOTE = `Если мы не связались — напишите нам: ${FALLBACK_EMAIL}`
+
+/**
+ * `body` and `note` are optional overrides of the main sentence and the footer: a BirdID waitlist
+ * application is answered when the next intake opens, not within 24 hours.
+ */
 function contactConfirmationTemplate(data: Record<string, string>): MailTemplate {
   const label = data.label ?? ''
   const expeditionTitle = data.expeditionTitle ?? ''
+  const body = data.body ?? DEFAULT_CONFIRMATION_BODY
+  const note = data.note ?? DEFAULT_CONFIRMATION_NOTE
 
   const subject = expeditionTitle
     ? `Ваша заявка принята — «${expeditionTitle}»`
@@ -427,10 +438,11 @@ function contactConfirmationTemplate(data: Record<string, string>): MailTemplate
     subject,
     html: emailHtml([
       rowHero('Ваша заявка принята', esc(expeditionTitle || label)),
-      rowBody('Мы свяжемся с вами по этой почте в течение 24 часов.'),
-      rowNote('Если мы не связались — напишите нам: <a href="mailto:birdwatching@mail.ru" style="color: #806870; text-decoration: underline;">birdwatching@mail.ru</a>', 8),
+      rowBody(esc(body)),
+      // The address in the footer stays a link, whatever the footer says.
+      rowNote(esc(note).replace(FALLBACK_EMAIL, FALLBACK_EMAIL_LINK), 8),
     ]),
-    text: `Ваша заявка принята.\n\n${expeditionTitle || label}\n\nМы свяжемся с вами по этой почте в течение 24 часов.\n\nЕсли мы не связались — напишите нам: birdwatching@mail.ru`,
+    text: `Ваша заявка принята.\n\n${expeditionTitle || label}\n\n${body}\n\n${note}`,
   }
 }
 

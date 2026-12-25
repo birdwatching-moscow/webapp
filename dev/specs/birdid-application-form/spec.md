@@ -204,4 +204,4 @@ applicant is on the waitlist and hears from us when the next intake opens, not "
   - `note`: «Если появятся вопросы — напишите нам: birdwatching@mail.ru» (instead of «Если мы не связались…», which doesn't fit a waitlist).
 - Draft copy, to be approved.
 
-- [ ] SC19 BirdID with registration closed → the confirmation email's HTML and text contain the waitlist sentence and note, and neither «в течение 24 часов» nor «Если мы не связались».
+- [x] SC19 BirdID with registration closed → the confirmation email's HTML and text contain the waitlist sentence and note, and neither «в течение 24 часов» nor «Если мы не связались».
