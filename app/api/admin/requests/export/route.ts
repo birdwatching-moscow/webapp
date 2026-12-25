@@ -7,6 +7,7 @@ import { RequestStatus } from '@/generated/prisma/client'
 import { buildRequestsWhere, parseRequestsParams } from '@/app/admin/requests/_params'
 import { TYPE_LABELS } from '@/app/admin/requests/_constants'
 import type { RawParams } from '@/app/admin/_shared/listUtils'
+import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
 
 const STATUS_LABELS: Record<RequestStatus, string> = {
   NEW:         'Новая',
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const params: RawParams = { q: sp.get('q') ?? undefined, status: sp.getAll('status'), type: sp.getAll('type') }
   const where = buildRequestsWhere(parseRequestsParams(params))
+  const timeZone = resolveExportTimeZone(sp.get('tz'))
 
   const requests = await prisma.request.findMany({
     where,
@@ -59,7 +61,7 @@ export async function GET(req: NextRequest) {
       email:       r.email,
       expedition:  r.expedition?.title ?? '',
       message:     r.message,
-      createdAt:   r.createdAt,
+      createdAt:   formatExportDateTime(r.createdAt, timeZone),
     })
   }
 

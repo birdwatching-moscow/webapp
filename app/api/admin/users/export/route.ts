@@ -4,19 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { isAdmin } from '@/lib/auth/permissions'
 import { buildUsersWhere, parseUsersTab } from '@/lib/admin/usersWhere'
+import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
 
 const MAX_ROWS = 10_000
-const FALLBACK_TIME_ZONE = 'Europe/Moscow'
-
-function resolveTimeZone(raw: string | null): string {
-  if (!raw) return FALLBACK_TIME_ZONE
-  try {
-    new Intl.DateTimeFormat('ru-RU', { timeZone: raw })
-    return raw
-  } catch {
-    return FALLBACK_TIME_ZONE
-  }
-}
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -26,7 +16,7 @@ export async function GET(req: NextRequest) {
 
   const sp       = req.nextUrl.searchParams
   const tab      = parseUsersTab(sp.get('tab'))
-  const timeZone = resolveTimeZone(sp.get('tz'))
+  const timeZone = resolveExportTimeZone(sp.get('tz'))
 
   const users = await prisma.user.findMany({
     where: buildUsersWhere(tab, sp.get('q') ?? ''),
@@ -54,11 +44,7 @@ export async function GET(req: NextRequest) {
       name:      u.name,
       role:      u.role,
       status:    u.blockedAt ? 'Заблокирован' : 'Активен',
-      createdAt: u.createdAt.toLocaleString('ru-RU', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
-        hour: '2-digit', minute: '2-digit',
-        timeZone,
-      }),
+      createdAt: formatExportDateTime(u.createdAt, timeZone),
     })
   }
 

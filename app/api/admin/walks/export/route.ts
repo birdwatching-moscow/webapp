@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import { SORT_ASC } from '@/lib/constants'
 import { isAdmin } from '@/lib/auth/permissions'
 import { buildWalksWhere } from '@/lib/admin/walksWhere'
+import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -18,6 +19,7 @@ export async function GET(req: NextRequest) {
   const toStr    = sp.get('to') ?? ''
   const statuses = sp.getAll('status')
   const guides   = sp.getAll('guide')
+  const timeZone = resolveExportTimeZone(sp.get('tz'))
 
   const where = buildWalksWhere({ q, fromStr, toStr, statuses, guides })
 
@@ -64,16 +66,16 @@ export async function GET(req: NextRequest) {
       title:        w.title,
       subtitle:     w.subtitle ?? '',
       description:  w.description,
-      startsAt:     w.startsAt,
-      endsAt:       w.endsAt ?? '',
+      startsAt:     formatExportDateTime(w.startsAt, timeZone),
+      endsAt:       formatExportDateTime(w.endsAt, timeZone),
       location:     w.location,
       guide:        w.guide?.name ?? '',
       priceKopecks: w.priceKopecks,
       capacity:     w.capacity,
       coverPhotoUrl: w.coverPhotoUrl,
       galleryUrl:   w.galleryUrl ?? '',
-      publishedAt:  w.publishedAt ?? '',
-      createdAt:    w.createdAt,
+      publishedAt:  formatExportDateTime(w.publishedAt, timeZone),
+      createdAt:    formatExportDateTime(w.createdAt, timeZone),
       ticketTypes:  w.ticketTypes.map(t =>
         `${t.name}: ${t.priceKopecks != null ? t.priceKopecks / 100 + '₽' : 'бесплатно'}, ${t.capacity} мест`
       ).join(' | '),
