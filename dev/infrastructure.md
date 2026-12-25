@@ -5,7 +5,7 @@ Services required to run the project, and how they are configured on the server.
 How the project works: [`docs/developer-guide.en.md`](../docs/developer-guide.en.md). Server setup from scratch and deploys: [`DEPLOY.md`](../DEPLOY.md).
 
 **Contents**
-- Services: [Selectel VPS](#selectel-vps) · [PostgreSQL](#postgresql) · [Yandex Cloud Postbox](#yandex-cloud-postbox) · [YooKassa](#yookassa)
+- Services: [Selectel VPS](#selectel-vps) · [PostgreSQL](#postgresql) · [Yandex Cloud Postbox](#yandex-cloud-postbox) · [Robokassa](#robokassa)
 - Cron jobs: [Walk reminders](#walk-reminder-cron) (also the cron secret setup for staging and production) · [Payment reconciliation](#payment-reconciliation-cron) · [Open issues digest](#open-issues-digest-cron) · [Expired token cleanup](#expired-token-cleanup-cron)
 - [Monitoring and alerts (BetterStack)](#monitoring-and-alerts-betterstack): uptime, SSL, heartbeats, server checks, DB backups, log alerts, email deliverability
 - [Production environment](#production-environment-envproduction) · [Production launch checklist](#production-launch-checklist)
@@ -86,34 +86,47 @@ POSTBOX_FROM_NAME='Birdwatching Moscow'
 
 ---
 
-## YooKassa
+## Robokassa
 
-**Role:** payment processing. Uses the embedded widget (not a redirect to a hosted page).
+**Role:** payment processing. The payment form opens in Robokassa's iframe over our checkout modal (`Robokassa.StartPayment`, script `https://auth.robokassa.ru/Merchant/bundle/robokassa_iframe.js`), not a redirect. No SDK: signatures are made with `node:crypto` (`lib/payments/robokassa/`). Spec: `dev/specs/robokassa-payment/spec.md`.
 
-The app runs in one of two modes, switched via env:
+The app runs in one of three modes, switched via env:
 
 | Mode | Behaviour |
 |---|---|
-| `stub` (default) | Full payment flow with no real YooKassa API calls |
-| `live` | Real payments; missing required variables throw at startup |
+| `stub` (default) | No requests to Robokassa; fixed stub passwords in code. The checkout modal shows `/dev/robokassa/<invId>` in its iframe, with «Оплатить» / «Отменить». Refused at startup when `APP_ENV=production` (anyone could mark orders paid) |
+| `test` | Real Robokassa form with `IsTest=1`, the cabinet's **test** passwords; no money moves. Reconciliation is off (OpStateExt does not report test payments) |
+| `live` | Real payments, the cabinet's real passwords |
 
 **Env variables:**
 ```
-YOOKASSA_MODE=stub           # or live
-YOOKASSA_SHOP_ID=            # required in live
-YOOKASSA_SECRET_KEY=         # required in live
-YOOKASSA_RECEIPT_ENABLED=true
-YOOKASSA_VAT_CODE=           # required in live when receipts are enabled (54-FZ)
+ROBOKASSA_MODE=stub              # stub | test | live
+ROBOKASSA_MERCHANT_LOGIN=        # required in test/live (shop identifier)
+ROBOKASSA_PASSWORD1=             # required in test/live: signs the payment form
+ROBOKASSA_PASSWORD2=             # required in test/live: verifies ResultURL, signs OpStateExt
+ROBOKASSA_HASH_ALGORITHM=md5     # md5 | sha1 | sha256 | sha384 | sha512 — must equal the cabinet setting (sha256 for prod)
+ROBOKASSA_VERIFY_IP=true         # false locally and on staging in stub mode
+ROBOKASSA_RECEIPT_ENABLED=true
+ROBOKASSA_RECEIPT_TAX=none       # none | vat0 | vat10 | vat110 | vat20 | vat120
 ```
+Missing login/passwords in `test`/`live`, or an unknown tax while receipts are enabled, throw at startup and name the variable. Test and live use different password pairs: switching mode means switching passwords too.
 
-⚠️ **Receipts are not settled yet.** The code sends 54-FZ receipts («Чеки от ЮKassa»: `payment_subject: service`, `payment_mode: full_payment`). «Чеки от ЮKassa» is only for companies and ИП, while the merchant currently pays the self-employed tax (НПД), and ЮKassa stopped its self-employed receipt service on 29.12.2025. Confirm with ЮKassa which receipt setup the shop will use before switching to `live`; `YOOKASSA_RECEIPT_ENABLED` / `YOOKASSA_VAT_CODE` follow from that decision.
+**Cabinet settings** (Robokassa cabinet → the shop → technical settings): ResultURL `{APP_URL}/api/payments/robokassa/result`, method POST; SuccessURL and FailURL `{APP_URL}/checkout/return` (GET); hash algorithm = `ROBOKASSA_HASH_ALGORITHM`; Password #3 unused. Checklist: [`DEPLOY.md`](../DEPLOY.md) «Robokassa cabinet».
 
-**How the webhook checks a notification.** ЮKassa does not sign notifications, so the webhook (`app/api/payments/yookassa/webhook/route.ts`, spec `dev/specs/yookassa-webhook-verification/spec.md`) does what ЮKassa's docs recommend:
-1. **Sender IP** must be in ЮKassa's ranges (`lib/payments/yookassa/allowlist.ts`, IPv4 and IPv6, from <https://yookassa.ru/developers/using-api/webhooks>). Re-check that page before going live and when the «ЮKassa IP allowlist stale» alert fires. `YOOKASSA_VERIFY_IP=false` turns the check off (local dev only).
-2. **In `live` mode the payment is re-read from the API** (`GET /v3/payments/{id}`), and its status, amount and `metadata.orderId` are used — never the notification body. API `pending` → nothing is settled (the reconciliation cron does it later). Unknown payment (404) → `400` and warn `webhook for unknown payment`. API unreachable / 5xx / 429 / our credentials rejected → `500` (ЮKassa retries for 24 h) and the usual `webhook processing failed for payment <id>` alert. API «succeeded» without an amount → `200` and one error alert `webhook payment has no amount: payment <id>`. Event and API status differ → warn `webhook status differs from API`.
-3. **In `stub` mode** (local, staging) the body is trusted: the stub API always answers `pending`.
+**How the ResultURL checks a notification** (`app/api/payments/robokassa/result/route.ts`, POST form or GET query, same handling):
+1. **Sender IP** must be Robokassa's: `185.59.216.65`, `185.59.217.65` (`lib/payments/robokassa/allowlist.ts`, from docs.robokassa.ru). Else `403` and warn `robokassa result from non-allowlisted IP`. `ROBOKASSA_VERIFY_IP=false` turns the check off.
+2. **Parameters** `OutSum`, `InvId`, `SignatureValue` must be present and valid: none at all → `400`, warn only (probes, the post-deploy smoke); malformed → `400` and error `robokassa result failed validation`.
+3. **Signature** `hash(OutSum:InvId:Password2[:Shp_* sorted])`, case-insensitive. Mismatch → `400` `bad sign` and error `robokassa result signature mismatch` — a forgery, or the hash algorithm / password #2 differs from the cabinet (then *every* payment fails until fixed).
+4. **Order:** the order is found by `paymentInvId = InvId`; `Shp_orderId` must be the same order, else `400` `bad order`. The amount is compared in `applyPaymentResult` (mismatch → flagged for review, answer still `OK`).
+5. Answer `OK<InvId>` (text/plain): Robokassa stops retrying. An internal error answers `500` (Robokassa retries) and logs `robokassa result processing failed for invoice <id>`.
 
-Widget docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
+There is **no cancel notice**: an invoice the buyer abandoned ends as `FAILED` through the reconciliation cron (live), or `EXPIRED` on read when the hold runs out. `ExpirationDate` (Moscow time, the end of the hold) is sent so Robokassa stops accepting it afterwards.
+
+⚠️ **Receipts are not settled yet.** With receipts on, the form carries a 54-FZ `Receipt` (`payment_method: full_payment`, `payment_object: service`, tax `ROBOKASSA_RECEIPT_TAX`). The merchant currently pays the self-employed tax (НПД): confirm with Robokassa which receipt setup applies before switching to `live`; `ROBOKASSA_RECEIPT_ENABLED` / `ROBOKASSA_RECEIPT_TAX` follow from that decision.
+
+**Not verified yet (no account):** receipt encoding in the signature, test-mode `OutSum` decimals, OpStateExt state codes, `ExpirationDate` time zone, CSP for the iframe script. The list to go through once the account exists: spec «Manual verification».
+
+Docs: https://docs.robokassa.ru/
 
 ---
 
@@ -247,13 +260,13 @@ The job runs at the top of every hour and relies on that cadence. The server tim
 
 ## Payment reconciliation cron
 
-**Role:** catches payments that ЮKassa charged but whose webhook never arrived (buyer charged, no tickets). Route: `GET|POST /api/cron/reconcile-payments`, implemented in `lib/jobs/reconcilePayments.ts`. Spec: `dev/specs/browser-errors-and-payment-reconciliation/spec.md` (Part B).
+**Role:** catches payments that Robokassa charged but whose ResultURL callback never arrived (buyer charged, no tickets), and fails abandoned invoices (Robokassa sends no cancel notice). Route: `GET|POST /api/cron/reconcile-payments`, implemented in `lib/jobs/reconcilePayments.ts`. Specs: `dev/specs/browser-errors-and-payment-reconciliation/spec.md` (Part B), `dev/specs/robokassa-payment/spec.md`.
 
-- Every **10 minutes** it selects up to 50 `PENDING`/`AWAITING_PAYMENT` orders that have a `yooKassaPaymentId` and were created between 48 h and 20 min ago, and asks ЮKassa (`GET /payments/{id}`, read-only) for each one, one call every 250 ms.
-- `succeeded` → `applyPaymentResult` (tickets + «order-paid» email, exactly like the webhook) and an **error** log `payment reconciled after missed webhook: order <id>` → alert email + BetterStack. `canceled` → order `FAILED`, warn log. `pending` → skipped.
-- One failing order doesn't stop the rest; a 429 from ЮKassa ends the run early. Any failure → HTTP 500 → no heartbeat ping.
+- Every **10 minutes** it selects up to 50 `PENDING`/`AWAITING_PAYMENT` orders without a `paymentIssue`, created between 48 h and 20 min ago, and asks Robokassa's OpStateExt (`InvoiceID` = `paymentInvId`, signed with password #2, read-only) for each one, one call every 250 ms.
+- Completed (state 100) → `applyPaymentResult` (tickets + «order-paid» email, exactly like the ResultURL; the `OpKey` is saved for future refunds) and an **error** log `payment reconciled after missed webhook: order <id>` → alert email + BetterStack. Canceled (10) or invoice unknown to Robokassa → order `FAILED`, warn log. Initiated / suspended / money received (5, 80, 50) → skipped.
+- One failing order doesn't stop the rest; a 429 from Robokassa ends the run early. Any failure → HTTP 500 → no heartbeat ping.
 - Same auth as the walk reminders (`Authorization: Bearer $CRON_SECRET`, shared `lib/api/cronAuth.ts`), so the existing header files are reused.
-- In `YOOKASSA_MODE=stub` every payment reads as `pending`, so the job changes nothing.
+- Runs only in `ROBOKASSA_MODE=live`; in `stub` and `test` it answers `{ skipped: true }` (OpStateExt does not see test payments).
 
 **Staging crontab line** (test once first: `curl -sS -w "\n%{http_code}\n" -X POST -H @/home/deploy/.cron-walk-reminders http://127.0.0.1:3000/api/cron/reconcile-payments` → `200` and counts):
 
@@ -478,17 +491,17 @@ The app ships every log record with the fields `level`, `message`, `scope`, `env
 | Rate-limit burst (password/code guessing) | `message = 'rate limited'` | > 50 in 10 min |
 | Email-code anomaly (one IP requesting codes for many emails) | `message = 'email-code anomaly detected'` | ≥ 1 in 10 min |
 | Probing the cron endpoints | `message IN ('unauthorized walk reminders call', 'unauthorized payment reconciliation call', 'unauthorized open issues digest call')` — quoted search: `"unauthorized walk reminders call" OR "unauthorized payment reconciliation call" OR "unauthorized open issues digest call"` | ≥ 2 in 30 min across all three cron routes; a wrong `CRON_SECRET` on the server also triggers it (then every cron run fails and its heartbeat goes red) |
-| ЮKassa webhook broken | `message = 'webhook notification failed validation'` or `message LIKE 'webhook processing failed%'` | ≥ 1 (already emails the alert recipients) |
-| ЮKassa IP allowlist stale / probing | `message = 'webhook from non-allowlisted IP'` | ≥ 3 in 30 min — if the IPs belong to ЮKassa, update `lib/payments/yookassa/allowlist.ts` |
+| Robokassa ResultURL broken | `message = 'robokassa result failed validation'` or `message = 'robokassa result signature mismatch'` or `message LIKE 'robokassa result processing failed%'` | ≥ 1 (already emails the alert recipients); context: `invId`. A signature mismatch usually means the hash algorithm or password #2 differs from the cabinet |
+| Robokassa IP allowlist stale / probing | `message = 'robokassa result from non-allowlisted IP'` | ≥ 3 in 30 min — if the IPs belong to Robokassa, update `lib/payments/robokassa/allowlist.ts` |
 | Payment with no order | `message LIKE 'payment % succeeded but matches no order%'` | ≥ 1 (already emails the alert recipients) |
-| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram). Fires once per order and mismatch text: repeats of the same flag (webhook redeliveries) are logged at `info` as `amount mismatch already flagged for order …` (not matched by this query), and the stuck-payment job no longer re-checks orders that have a `paymentIssue` |
+| Payment needs review | `message LIKE 'payment amount mismatch%'` | ≥ 1 (already emails the alert recipients; this adds a second channel, e.g. Telegram). Fires once per order and mismatch text: repeats of the same flag (ResultURL retries) are logged at `info` as `amount mismatch already flagged for order …` (not matched by this query), and the stuck-payment job no longer re-checks orders that have a `paymentIssue` |
 | Admin role change | `message = 'admin action: role changed'` | ≥ 1 — every change; context: `actorId`, `targetUserId`, `fromRole`, `toRole` |
 | User blocked / unblocked / deleted | `message IN ('admin action: user blocked', 'admin action: user unblocked', 'admin action: user deleted')` | ≥ 1 (or a daily digest if too noisy); context: `actorId`, `targetUserId`, `targetRole` |
 | Admin password guessing | `message = 'admin sign-in: wrong password'` | ≥ 5 in 15 min; context: `userId`, `role`, `flow` (`2fa` / `password`) |
 | Email sending failed (login codes, tickets not delivered) | `message = 'mail send failed'` (Explore logs → quoted search `"mail send failed"` → Create alert) | > 0 in 10 min; context: `kind`, `errorName`, `statusCode`, `errorMessage` (addresses redacted). By design **no alert email** — the `mail` logger skips `alertSink`, so this BetterStack alert is the only channel |
-| Payment reconciled (webhook missed) | `message LIKE 'payment reconciled after missed webhook%'` (quoted search `"payment reconciled after missed webhook"`) | ≥ 1 (already emails the alert recipients, one email per order); context: `orderId`, `paymentId`, `amountKopecks` |
+| Payment reconciled (ResultURL missed) | `message LIKE 'payment reconciled after missed webhook%'` (quoted search `"payment reconciled after missed webhook"`) | ≥ 1 (already emails the alert recipients, one email per order); context: `orderId`, `invId`, `amountKopecks` |
 | Browser errors spike (login / checkout) | `message LIKE 'client error on%'` (quoted search `"client error on"`) | ≥ 10 in 10 min; context: `page`, `source`, `errorMessage`, `stack`, `userAgent` (redacted). A signed-in buyer's widget failure is logged separately as error `checkout widget failed` (alert email) |
-| Walk oversold | `message LIKE 'walk oversold: order%'` (quoted search `"walk oversold"`) | ≥ 1 (already emails the alert recipients, one email per order); context: `orderId`, `walkId`, `capacity`, `paidTickets`, `minutesLate`. The order stays `PAID` with tickets issued and `Order.paymentIssue` set — a human decides (other date or manual refund in ЮKassa) |
+| Walk oversold | `message LIKE 'walk oversold: order%'` (quoted search `"walk oversold"`) | ≥ 1 (already emails the alert recipients, one email per order); context: `orderId`, `walkId`, `capacity`, `paidTickets`, `minutesLate`. The order stays `PAID` with tickets issued and `Order.paymentIssue` set — a human decides (other date or manual refund in the Robokassa cabinet) |
 
 Audit log events (warning level — shipped to BetterStack, no alert email; ids only, never emails or passwords):
 - `admin:audit` scope (`app/admin/users/_actions.ts`): `admin action: role changed | user blocked | user unblocked | user deleted`, written only after the DB change succeeded. Role changes are also kept in the `RoleChangeLog` table.
@@ -520,9 +533,9 @@ AUTH_URL="https://birdwatching.moscow"
 `APP_URL` controls:
 - robots.txt: only allows indexing when set to `https://birdwatching.moscow`
 - sitemap.xml base URL
-- ЮKassa return_url in payments
+- the stub payment page URL; the Robokassa cabinet's ResultURL / SuccessURL / FailURL are built from it
 
-**Copies of the secrets.** The server is not the only place `.env.production` (prod and staging) may exist: **at least two people on the team keep a current local copy** (e.g. in a password manager, never in the repo, chats or email). Without it, a lost server means re-issuing every key (ЮKassa, Postbox, S3, Auth, BetterStack) before the site can come back — and without the backup encryption key the off-site dumps cannot be decrypted. Whoever changes a value on the server updates both copies the same day.
+**Copies of the secrets.** The server is not the only place `.env.production` (prod and staging) may exist: **at least two people on the team keep a current local copy** (e.g. in a password manager, never in the repo, chats or email). Without it, a lost server means re-issuing every key (Robokassa, Postbox, S3, Auth, BetterStack) before the site can come back — and without the backup encryption key the off-site dumps cannot be decrypted. Whoever changes a value on the server updates both copies the same day.
 
 ---
 

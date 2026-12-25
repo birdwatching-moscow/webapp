@@ -62,6 +62,33 @@ Building in place (`pnpm build` instead of the `.next-build` swap) makes the sit
 
 ---
 
+## Robokassa cabinet
+
+Set by a human once the Robokassa account exists (details: [`dev/infrastructure.md`](dev/infrastructure.md) «Robokassa»). For each environment that leaves `stub` mode (`<APP_URL>` = that environment's `APP_URL`):
+
+1. **Technical settings of the shop:**
+   - ResultURL: `<APP_URL>/api/payments/robokassa/result`, method **POST**;
+   - SuccessURL and FailURL: `<APP_URL>/checkout/return`, method GET;
+   - hash algorithm: the same as `ROBOKASSA_HASH_ALGORITHM` (prod: `sha256`);
+   - Password #3: not used.
+2. **`.env.production`:** `ROBOKASSA_MODE=test` with the cabinet's **test** passwords, or `ROBOKASSA_MODE=live` with the real ones; `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1`, `ROBOKASSA_PASSWORD2`, `ROBOKASSA_HASH_ALGORITHM`; `ROBOKASSA_VERIFY_IP=true`. Then `pm2 restart <app> --update-env`, and update the local copies of the file the same day.
+3. **Staging only:** Robokassa calls the ResultURL from its servers, without the basic-auth password. Exempt that one path in the staging nginx site, or every test payment stays unconfirmed:
+   ```nginx
+   location = /api/payments/robokassa/result {
+       auth_basic off;
+       proxy_pass http://localhost:3000;
+       proxy_set_header Host $host;
+       proxy_set_header X-Real-IP $remote_addr;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+   }
+   ```
+4. **Check:** one test payment end to end. In BetterStack, no `robokassa result signature mismatch` (that means the algorithm or password #2 differs). Then go through the spec's «Manual verification» list (`dev/specs/robokassa-payment/spec.md`).
+
+Never run `stub` on production: the app refuses to start with `ROBOKASSA_MODE=stub` and `APP_ENV=production`.
+
+---
+
 ## Setting up a new server
 
 Only for a new or rebuilt VPS. Run as `deploy` with `sudo` unless stated otherwise.
@@ -175,7 +202,7 @@ server {
 }
 ```
 
-Production (`birdwatching-prod`) is the same with `server_name birdwatching.moscow`, `proxy_pass http://localhost:3001` and **without** the two `auth_basic` lines. The app relies on `X-Real-IP` for rate limiting and the ЮKassa IP check.
+Production (`birdwatching-prod`) is the same with `server_name birdwatching.moscow`, `proxy_pass http://localhost:3001` and **without** the two `auth_basic` lines. The app relies on `X-Real-IP` for rate limiting and the Robokassa ResultURL IP check (`ROBOKASSA_VERIFY_IP`).
 
 ```bash
 sudo htpasswd -c /etc/nginx/.htpasswd_staging <user>     # staging only

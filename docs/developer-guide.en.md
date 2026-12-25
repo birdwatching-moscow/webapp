@@ -11,7 +11,7 @@ This is the entry point for developers. It explains how the project is built and
 The website of Birdwatching Moscow (birdwatching.moscow): birdwatching walks in Moscow, expeditions, the BirdID course, private events, gift certificates, and an admin panel for the team.
 
 What a visitor can do:
-- browse walks and **buy tickets online** (ЮKassa payment widget);
+- browse walks and **buy tickets online** (Robokassa payment form in an iframe);
 - browse expeditions, private events and the BirdID course and **send a request** (no online payment — the team answers by email);
 - sign in with a one-time email code and see their tickets in the profile.
 
@@ -29,7 +29,7 @@ What the team can do in the admin panel (`/admin`):
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Database | PostgreSQL, Prisma 7 (`prisma-client` generator → `generated/prisma`, driver adapter `@prisma/adapter-pg`) |
 | Auth | Auth.js (NextAuth v5), Credentials providers, JWT sessions |
-| Payments | ЮKassa, embedded widget; `stub` mode for development |
+| Payments | Robokassa, payment form in an iframe (`Robokassa.StartPayment`), no SDK: signatures via `node:crypto`; `stub` mode for development |
 | Email | Yandex Cloud Postbox (SES-compatible API, `@aws-sdk/client-sesv2`) |
 | File storage | Yandex Object Storage (S3-compatible, `@aws-sdk/client-s3`) |
 | Validation | Zod |
@@ -61,7 +61,7 @@ Local database: `localhost:5432`, database `birdwatching_moscow`, user `postgres
 Note: `prisma.config.ts` loads only `.env.production` (the file used on the servers). Locally there is no such file, so the Prisma CLI takes `DATABASE_URL` from the shell environment — hence the `source .env.local` line (Git Bash / macOS / Linux) in the same terminal. Next.js reads `.env.local` by itself. Do not run `pnpm build` with `NODE_ENV=development` set in the shell — the build fails.
 
 Without extra configuration:
-- **payments** run in `YOOKASSA_MODE=stub`: the checkout opens a fake payment page `/dev/yookassa/<paymentId>` where you choose "paid" or "declined". Set `YOOKASSA_VERIFY_IP=false` locally so the stub webhook is accepted;
+- **payments** run in `ROBOKASSA_MODE=stub`: the checkout modal shows a test payment page `/dev/robokassa/<invId>` in its iframe, with "pay" and "cancel" buttons. Set `ROBOKASSA_VERIFY_IP=false` locally: the stub's "pay" runs the real ResultURL handler from inside the app, with no Robokassa IP;
 - **email** is not sent (`POSTBOX_KEY_ID` is empty): sends are skipped and logged.
 
 The seed creates an ADMIN user with a development password — see `prisma/seed.ts`.
@@ -90,7 +90,7 @@ app/
   (site)/            public site: home, walks, expeditions, birdid, private-*, certificates, faq, profile, checkout
   (site)/(auth)/     login, register, admin password reset (hidden path)
   admin/             admin panel: walks, expeditions, birdid, team, faq, requests, orders, users, alerts, help
-  api/               route handlers: auth, checkout, payments webhook, orders, requests, admin, cron, client-errors
+  api/               route handlers: auth, checkout, payment callback (ResultURL), orders, requests, admin, cron, client-errors
   tickets/[id]/      ticket page (owner only)
 components/          React components (one per file)
 lib/                 business logic: auth, payments, mail, jobs, admin, validation, rate limit, logging
@@ -159,17 +159,17 @@ Rate limits are in-memory per process (`lib/rateLimit.ts`, no Redis): sign-in st
 ## 7. Purchase flow (walk tickets)
 
 ```
-/walks/<slug> → POST /api/checkout → ЮKassa widget → webhook → tickets + email
+/walks/<slug> → POST /api/checkout → Robokassa iframe → ResultURL → tickets + email
 ```
 
 1. **Checkout** (`app/api/checkout/route.ts`, signed-in users only). In one transaction: lock the `Walk` row (`SELECT … FOR UPDATE`), count sold tickets plus seats held by unexpired unpaid orders, refuse with `409` if there is no room, create an `Order` in `PENDING` with `expiresAt = now + 15 min` (`PAYMENT_HOLD_MINUTES`).
-2. **Payment** is created in ЮKassa with `idempotenceKey = order.id`; the order becomes `AWAITING_PAYMENT`. The browser gets a `confirmationToken` for the widget. If ЮKassa fails, the hold is released (`FAILED`).
-3. **Result.** The webhook (`app/api/payments/yookassa/webhook/route.ts`: the sender IP must be in ЮKassa's ranges, and in `live` mode the payment is re-read from the ЮKassa API instead of trusting the notification body) and the reconciliation cron both call one state machine: `lib/payments/applyPaymentResult.ts`. It is idempotent: it locks the order, does nothing if it is already `PAID`, checks the amount, sets `PAID`, creates one `Ticket` per seat, and sends the `order-paid` email after the commit.
+2. **Payment.** No request to Robokassa: the route signs the `Robokassa.StartPayment` params with password #1 (`lib/payments/robokassa/startPayment.ts`; `InvId` = `Order.paymentInvId`, a DB sequence; `Shp_orderId` = the order id; with the 54-FZ `Receipt` when enabled) and the order becomes `AWAITING_PAYMENT`. The browser gets `{ orderId, payment }`; `components/purchase/RobokassaWidget.tsx` loads Robokassa's iframe script and opens the form. The form reports nothing back to the page, so the modal polls `GET /api/orders/<id>` until `PAID` / `FAILED` / `EXPIRED` (2 min past the hold at most). If building the params fails, the hold is released (`FAILED`).
+3. **Result.** Robokassa calls the ResultURL `/api/payments/robokassa/result` (POST or GET): the sender IP must be one of Robokassa's (`lib/payments/robokassa/allowlist.ts`, skipped with `ROBOKASSA_VERIFY_IP=false`), the signature is checked with password #2, and `Shp_orderId` must match the invoice. The answer `OK<InvId>` stops Robokassa's retries. Robokassa sends no cancel notice: an abandoned invoice ends as `FAILED` through reconciliation, or `EXPIRED` on read. The ResultURL and the reconciliation cron both call one state machine: `lib/payments/applyPaymentResult.ts` (order looked up by `paymentInvId`). It is idempotent: it locks the order, does nothing if it is already `PAID`, checks the amount, sets `PAID`, creates one `Ticket` per seat, and sends the `order-paid` email after the commit.
 4. **Problems are flagged, not refused.** An amount mismatch or an oversold walk (payment arrived after the hold expired) sets `Order.paymentIssue`, logs an error (alert email) and shows the order under "Требуют проверки" on `/admin/orders`. An admin resolves it there with a comment.
 
 Order statuses: `PENDING` → `AWAITING_PAYMENT` → `PAID` / `FAILED` / `EXPIRED`. Expiry is computed on read (`expiresAt`), there is no expiry job.
 
-ЮKassa modes (`lib/env.ts`): `YOOKASSA_MODE=stub` (default; no outgoing requests) or `live` (requires `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY`; startup fails without them). Receipts (54-FZ) are sent when `YOOKASSA_RECEIPT_ENABLED=true`. **Before going live, confirm the receipt setup with ЮKassa** — the right setup depends on the merchant's legal status (company / ИП / self-employed).
+Robokassa modes (`lib/env.ts`, `ROBOKASSA_MODE`): `stub` (default; no outgoing requests, fixed stub passwords in code; refused at startup when `APP_ENV=production`), `test` (`IsTest=1`, the cabinet's test passwords) and `live`. `test` and `live` require `ROBOKASSA_MERCHANT_LOGIN`, `ROBOKASSA_PASSWORD1` and `ROBOKASSA_PASSWORD2` (startup fails without them); `ROBOKASSA_HASH_ALGORITHM` must equal the cabinet setting. Receipts (54-FZ) are sent when `ROBOKASSA_RECEIPT_ENABLED=true`, with the tax `ROBOKASSA_RECEIPT_TAX` (`none` by default). Robokassa returns buyers to `/checkout/return`, which only polls the order. Cabinet settings: [`DEPLOY.md`](../DEPLOY.md) «Robokassa cabinet». **Before going live, confirm the receipt setup with Robokassa** — the right setup depends on the merchant's legal status (company / ИП / self-employed).
 
 Tickets have no PDF: each ticket is a page `/tickets/<id>`, visible to its owner, built from the walk's "Информация в билете" fields.
 
@@ -189,7 +189,7 @@ Without `POSTBOX_KEY_ID` nothing is sent (logged once as `mail not configured`).
 |---|---|---|
 | Close finished events | inside the app, every 15 min (`instrumentation.ts`) | Moves ended walks/expeditions from `ACTIVE` to `PAST` |
 | Walk reminders | server crontab, hourly → `/api/cron/walk-reminders` | Sends the reminder N days before a walk |
-| Payment reconciliation | crontab, every 10 min → `/api/cron/reconcile-payments` | Asks ЮKassa about orders whose webhook never came |
+| Payment reconciliation | crontab, every 10 min → `/api/cron/reconcile-payments` | Asks Robokassa (OpStateExt, `live` only) about unpaid orders: completed → `PAID`, canceled or unknown → `FAILED` |
 | Open issues digest | crontab, daily 09:00 MSK → `/api/cron/open-issues-digest` | Emails unresolved payment issues |
 | Expired token cleanup | crontab, daily → `/api/cron/cleanup-expired-tokens` | Deletes old sign-in codes and tokens |
 | Server checks, DB backup | crontab → `scripts/ops/*` | Disk, pm2, memory/CPU, encrypted DB dump every 3 h |
@@ -237,7 +237,7 @@ Manual deploy, first server setup, nginx: [`DEPLOY.md`](../DEPLOY.md). Restoring
 
 | Project | Folder | What | Runs against |
 |---|---|---|---|
-| `smoke` | `e2e/tests/smoke/` | read-only: every static public page (200, its heading, no browser errors), header and footer links, the cookie banner, the login page, the guest redirect from `/profile`, the stub payment page and webhook; no login, no database | the local app, and staging after each deploy |
+| `smoke` | `e2e/tests/smoke/` | read-only: every static public page (200, its heading, no browser errors), header and footer links, the cookie banner, the login page, the guest redirect from `/profile`, the stub payment page and the ResultURL (answers 400, not 403); no login, no database | the local app, and staging after each deploy |
 | `api` | `e2e/tests/api/` | checkout, orders, check-email, login-code and request APIs, with their rate limits (no browser) | the local app only |
 | `purchase` | `e2e/tests/purchase/` | buying a ticket, declined payment, sold-out walk, ticket page, profile | the local app only |
 | `auth` | `e2e/tests/auth/` | login and registration screens, a full code login, the admin code + password login, redirects for guests, users and hostile `returnUrl`s | the local app only |
@@ -271,7 +271,7 @@ These techniques keep the login tests honest without a backdoor in the app:
 - **Planted code.** Mail is not delivered in tests, so after the UI has asked for a code, `plantLoginCode` (`e2e/support/db.ts`) replaces the stored hash with the hash of a known code (`E2E_LOGIN_CODE`, the app's own `hashLoginCode`), and the test types it. Everything after that (CSRF token, sign-in, cookie, redirect) is production code. The helper talks to the local database only, through `pg` (Playwright cannot load the generated Prisma client).
 - **Own IP per test.** The rate limits are per IP (`X-Real-IP`, which nginx always overwrites in production) and per email, in the app's memory for the whole run. In the `api`, `auth` and `forms` projects every test sends its own `X-Real-IP` (`isolateIp`, from `198.18.0.0/15`) and uses fresh emails (`uniqueEmail`), or a seeded email no other test asks a code for. Rule: one code request per email per test.
 - **Three clocks.** A code's lifetime is the server's: `plantExpiredLoginCode` stores a row whose `expiresAt` has passed, so the app takes its real expiry path. The «Отправить код снова» timer on `/login` is the browser's: `page.clock.install()` before `goto`, then `page.clock.fastForward(...)`. Rate-limit windows (60 s) and the reset-token lifetime are never waited for: a test reaches a limit by counting requests on its own IP and email, and plants token times explicitly.
-- **A wrong code is wrong for sure.** Plant a known code before typing one that must be wrong (the app's random code is `0000` once in 10,000 runs). A test that types several wrong codes or passwords waits for each attempt's response (`page.waitForResponse`), never for the error text, which is the same every time. Payments run in `YOOKASSA_MODE=stub` with `YOOKASSA_VERIFY_IP=false`; Playwright sets both, plus `APP_URL`, for the app it starts.
+- **A wrong code is wrong for sure.** Plant a known code before typing one that must be wrong (the app's random code is `0000` once in 10,000 runs). A test that types several wrong codes or passwords waits for each attempt's response (`page.waitForResponse`), never for the error text, which is the same every time. Payments run in `ROBOKASSA_MODE=stub` with `ROBOKASSA_VERIFY_IP=false`; Playwright sets both, plus `APP_URL`, for the app it starts.
 
 Local run (use a separate database, so test data never mixes with your dev data; in Git Bash the Prisma CLI needs `DATABASE_URL` in the environment):
 
