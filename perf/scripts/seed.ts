@@ -25,7 +25,7 @@ const MS_PER_DAY = 86_400_000
 /** An image the app already serves, so next/image needs no remote host. */
 const COVER = '/images/parks/gbs.jpg'
 
-export type SeedEnv = { databaseUrl?: string; yooKassaMode?: string; yooKassaSecretKey?: string; authSecret?: string }
+export type SeedEnv = { databaseUrl?: string; robokassaMode?: string; authSecret?: string }
 export type SeededUser = { id: string; email: string; cookie: string }
 export type SeedResult = {
   walkId: string
@@ -46,7 +46,7 @@ const pad = (n: number, width: number) => String(n).padStart(width, '0')
 /** Fresh perf data in the local DB: browse content, the checkout walk with `seats` seats, `buyers` users + cookies. */
 export async function seed({ prisma, env, buyers, seats, now = new Date() }: SeedOptions): Promise<SeedResult> {
   assertLocalDatabase(env.databaseUrl)
-  assertSafePayments({ mode: env.yooKassaMode, secretKey: env.yooKassaSecretKey })
+  assertSafePayments({ mode: env.robokassaMode })
   if (!env.authSecret) throw new Error('AUTH_SECRET is not set: the session cookies could not be made')
 
   await cleanup(prisma, env)
@@ -149,8 +149,7 @@ async function main(): Promise<void> {
       prisma,
       env: {
         databaseUrl: process.env.DATABASE_URL,
-        yooKassaMode: process.env.YOOKASSA_MODE,
-        yooKassaSecretKey: process.env.YOOKASSA_SECRET_KEY,
+        robokassaMode: process.env.ROBOKASSA_MODE,
         authSecret: process.env.AUTH_SECRET,
       },
       buyers: positiveInt(process.env.PERF_BUYERS, DEFAULT_BUYERS, 'PERF_BUYERS'),

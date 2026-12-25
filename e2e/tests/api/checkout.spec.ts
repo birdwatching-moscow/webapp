@@ -107,20 +107,21 @@ test.describe.serial('POST /api/checkout as a signed-in user', () => {
   })
 
   // SC10
-  test('returns the order id and the stub confirmation URL', async ({ request }) => {
+  test('returns the order id and the signed stub payment', async ({ request }) => {
     const res = await postCheckout(request, { data: { walkId: BUY_WALK.id, quantity: 1 } })
 
     expect(res.status()).toBe(200)
     const result = CheckoutSuccessResponseSchema.safeParse(await res.json())
     expect(result.success, 'Response does not match schema').toBe(true)
-    const body = result.data!
-    if (!('confirmationUrl' in body)) throw new Error('stub mode must return confirmationUrl')
+    const { orderId, payment } = result.data!
+    expect(payment.mode).toBe('stub')
+    expect(payment.params.Shp_orderId).toBe(orderId)
+    expect(payment.params.OutSum).toBe('1500.00')
+    if (!payment.stubUrl) throw new Error('stub mode must return payment.stubUrl')
 
-    const url = new URL(body.confirmationUrl)
-    expect(url.pathname).toMatch(/^\/dev\/yookassa\/stub_[0-9a-f-]{36}$/)
-    expect(url.searchParams.get('orderId')).toBe(body.orderId)
-    expect(url.searchParams.get('amount')).toBe('1500.00')
+    const stub = parseStubPaymentUrl(payment.stubUrl)
+    expect(stub).toEqual({ invId: payment.params.InvId, orderId, amount: '1500.00' })
 
-    await cancelStubPayment(request, parseStubPaymentUrl(body.confirmationUrl))
+    await cancelStubPayment(request, stub)
   })
 })

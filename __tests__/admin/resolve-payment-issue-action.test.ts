@@ -15,7 +15,7 @@ vi.mock('next/cache', () => ({ revalidatePath: revalidatePathMock }))
 import { resolvePaymentIssue } from '@/app/admin/orders/_actions'
 
 const UUID = '3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab'
-const COMMENT = 'Вернули деньги покупателю в ЮKassa'
+const COMMENT = 'Вернули деньги покупателю в Robokassa'
 const ISSUE = 'Oversold: walk walk-1 has 11 paid tickets for capacity 10'
 
 const COPY = {

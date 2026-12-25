@@ -339,7 +339,7 @@ function alertRecipientsChangedTemplate(data: Record<string, string>): MailTempl
 
 type DigestItem = { id: string; issue: string; createdAt: string }
 
-// The «Заказ abc12345: …» short id used elsewhere in emails and ЮKassa descriptions
+// The «Заказ abc12345: …» short id used elsewhere in emails and Robokassa descriptions
 const ORDER_SHORT_ID_LENGTH = 8
 
 /** Daily list of payment issues nobody has resolved yet (lib/jobs/sendOpenIssuesDigest.ts). No buyer data. */

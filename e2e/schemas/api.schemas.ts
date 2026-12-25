@@ -27,10 +27,25 @@ export const ValidationErrorResponseSchema = z.object({
   issues: z.record(z.string(), z.array(z.string())),
 })
 
-export const CheckoutSuccessResponseSchema = z.union([
-  z.object({ orderId: z.uuid(), confirmationUrl: z.url() }),
-  z.object({ orderId: z.uuid(), confirmationToken: z.string().min(1) }),
-])
+/** POST /api/checkout: the signed Robokassa.StartPayment params; in stub mode also the dev page URL. */
+export const CheckoutSuccessResponseSchema = z.object({
+  orderId: z.uuid(),
+  payment: z.object({
+    mode: z.enum(['stub', 'test', 'live']),
+    params: z.object({
+      MerchantLogin: z.string().min(1),
+      OutSum: z.string().regex(/^\d+\.\d{2}$/),
+      InvId: z.string().regex(/^[1-9]\d*$/),
+      Description: z.string().min(1).max(100),
+      Culture: z.literal('ru'),
+      Encoding: z.literal('utf-8'),
+      ExpirationDate: z.string().min(1),
+      Shp_orderId: z.uuid(),
+      SignatureValue: z.string().min(1),
+    }),
+    stubUrl: z.string().startsWith('/dev/robokassa/').optional(),
+  }),
+})
 
 export const CheckoutErrorCodeResponseSchema = z.object({
   code: z.enum(['CAPACITY_EXCEEDED', 'INVALID_TICKET_TYPE', 'PAYMENT_PROVIDER_UNAVAILABLE']),
@@ -38,11 +53,6 @@ export const CheckoutErrorCodeResponseSchema = z.object({
 
 export const OrderStatusResponseSchema = z.object({
   status: z.enum(['PENDING', 'AWAITING_PAYMENT', 'PAID', 'FAILED', 'EXPIRED']),
-})
-
-/** The webhook's acknowledgement of a notification it accepted. */
-export const WebhookAckSchema = z.object({
-  ok: z.literal(true),
 })
 
 /** POST /api/auth/request-login-code: same answer for known and unknown emails, apart from `registered`. */

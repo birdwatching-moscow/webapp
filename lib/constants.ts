@@ -94,7 +94,7 @@ export const RECONCILE_LOOKBACK_HOURS = 48
 // Older than the hold plus a margin, so in-flight webhooks are never raced
 export const RECONCILE_MIN_AGE_MINUTES = PAYMENT_HOLD_MINUTES + 5
 export const RECONCILE_BATCH_SIZE = 50
-// Pause between ЮKassa calls — our own conservative pacing, not a documented limit
+// Pause between Robokassa calls — our own conservative pacing, not a documented limit
 export const RECONCILE_CALL_DELAY_MS = 250
 
 // Daily «Требуют проверки» digest (lib/jobs/sendOpenIssuesDigest.ts)
@@ -107,8 +107,6 @@ export const TOKEN_CLEANUP_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export const SORT_ASC = { sortOrder: 'asc' } as const
 
-// ЮKassa: `description` and receipt `items[].description` are both capped at 128 chars [verify limit]
-export const YOOKASSA_DESCRIPTION_MAX_LENGTH = 128
 
 // Robokassa (dev/specs/robokassa-payment/spec.md). Limits from docs.robokassa.ru, checked 2026-12-24.
 // `Description` on the payment form: up to 100 characters, no special characters.

@@ -47,8 +47,8 @@ export default defineConfig<{ isolateIp: boolean; cookieConsent: 'accepted' | 'u
         stdout: 'pipe',
         env: {
           PORT: port || '3000',
-          YOOKASSA_MODE: 'stub',
-          YOOKASSA_VERIFY_IP: 'false',
+          ROBOKASSA_MODE: 'stub',
+          ROBOKASSA_VERIFY_IP: 'false',
           APP_URL: BASE_URL,
           AUTH_URL: BASE_URL,
         },

@@ -53,7 +53,7 @@ export const ResolveIssueForm = ({ orderId }: { orderId: string }) => {
         className={styles.resolveComment}
       />
       <p className={styles.resolveHint}>
-        Возврат денег делается в личном кабинете ЮKassa, сайт его не выполняет. Кратко запишите, что вы сделали.
+        Возврат денег делается в личном кабинете Robokassa, сайт его не выполняет. Кратко запишите, что вы сделали.
       </p>
       <Button type="submit" fullWidth className={styles.resolveButton} disabled={pending}>
         {pending ? 'Сохраняем…' : 'Отметить решённым'}

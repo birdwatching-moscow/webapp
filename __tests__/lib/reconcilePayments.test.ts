@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Spec: dev/specs/robokassa-payment/spec.md — section 7, SC30–SC32
-// (the overlap, pacing and privacy guards are carried over from the ЮKassa version).
+// (the overlap, pacing and privacy guards are carried over from the previous provider).
 
 const { findManyMock, getOpStateMock, applyMock, log, envMock } = vi.hoisted(() => ({
   findManyMock: vi.fn(),

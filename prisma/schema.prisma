@@ -249,8 +249,6 @@ model Order {
   userId                   String
   status                   OrderStatus @default(PENDING)
   totalKopecks             Int
-  // NOTE: unique index supports idempotent webhook matching — ЮKassa may deliver the same event twice
-  yooKassaPaymentId        String?     @unique @db.VarChar(100)
   // Robokassa InvId: an integer is required (1..2^63-1) and Order.id is a UUID. Assigned on insert, so it
   // exists before the payment starts. Never pass it through JSON as a bigint — use .toString().
   paymentInvId             BigInt      @unique @default(autoincrement())

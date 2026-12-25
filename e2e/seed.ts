@@ -163,7 +163,6 @@ export async function seed({ prisma, env }: SeedOptions): Promise<void> {
         userId: order.userId,
         status: 'PAID',
         totalKopecks: walk.priceKopecks * TICKETS_PER_ORDER,
-        yooKassaPaymentId: `stub_e2e_seed_${order.id}`,
         expiresAt: SEEDED_AT,
         paidAt: SEEDED_AT,
         orderItems: {
@@ -247,7 +246,6 @@ async function seedP3(prisma: PrismaClient): Promise<void> {
       userId: P3_BUYER.id,
       status: 'PAID',
       totalKopecks: P3_SOLD_WALK.priceKopecks * TICKETS_PER_ORDER,
-      yooKassaPaymentId: `stub_e2e_seed_${P3_SOLD_ORDER.id}`,
       expiresAt: SEEDED_AT,
       paidAt: SEEDED_AT,
       orderItems: {
@@ -270,7 +268,6 @@ async function seedP3(prisma: PrismaClient): Promise<void> {
       userId: P3_ISSUE_ORDER.userId,
       status: 'PAID',
       totalKopecks: P3_SOLD_WALK.priceKopecks,
-      yooKassaPaymentId: `stub_e2e_seed_${P3_ISSUE_ORDER.id}`,
       expiresAt: SEEDED_AT,
       paidAt: SEEDED_AT,
       paymentIssue: P3_ISSUE_ORDER.paymentIssue,

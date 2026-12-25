@@ -167,7 +167,7 @@ describe('/admin/orders/[id] — data access (SC-13)', () => {
     expect(where).toEqual({ id: UUID })
     // Changed with human OK (resolve-payment-issues SC-14): three resolution fields added.
     // Changed with human OK (order-source-tracking SC-22): four source fields added.
-    // Changed with human OK (robokassa-payment SC46, spec approved): yooKassaPaymentId -> paymentInvId, robokassaOpKey.
+    // Changed with human OK (robokassa-payment SC46, spec approved): old payment id -> paymentInvId, robokassaOpKey.
     expect(Object.keys(select).sort()).toEqual([
       '_count', 'campaign', 'createdAt', 'expiresAt', 'id', 'medium', 'orderItems', 'paidAt', 'paymentInvId', 'paymentIssue',
       'paymentIssueResolution', 'paymentIssueResolvedAt', 'paymentIssueResolvedBy',
