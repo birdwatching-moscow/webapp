@@ -22,7 +22,6 @@ const PRICE_ERROR = 'Цена билета должна быть больше 0'
 const initial = {
   id: 'singleton',
   title: 'Bird ID',
-  formUrl: 'https://forms.example.com/birdid',
   startsAt: '2030-03-01',
   endsAt: '2030-05-01',
   durationDays: 62,

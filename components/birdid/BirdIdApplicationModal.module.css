@@ -1,0 +1,5 @@
+@media (min-width: 1248px) {
+  .closeBtn {
+    max-width: var(--size-col-3);
+  }
+}

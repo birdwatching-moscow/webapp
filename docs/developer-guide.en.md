@@ -121,10 +121,10 @@ Schema: [`prisma/schema.prisma`](../prisma/schema.prisma). Main models:
 | `User` | Account. `role`: `USER` / `ADMIN` / `SUPERADMIN`. `passwordHash` is null for regular users (they sign in with email codes). Email uniqueness is a partial index `WHERE "deletedAt" IS NULL` (soft delete). `sessionVersion` invalidates JWTs after a password reset or block |
 | `Walk`, `TicketType` | Walk and its ticket types (price, capacity). Status `DRAFT` / `ACTIVE` / `PAST` / `CANCELLED` / `DELETED` |
 | `Expedition`, `ExpeditionDay`, `ExpeditionTicketType` | Expedition with a day-by-day programme. Not sold online |
-| `BirdId`, `BirdIdTicketType` | BirdID course (single record); registration via an external form (`formUrl`) |
+| `BirdId`, `BirdIdTicketType` | BirdID course (single record); registration via the on-site form (request type `BIRDID`) |
 | `TeamMember` | Guides; linked to walks, expeditions, BirdID |
 | `Order`, `OrderItem`, `Ticket` | Purchase of walk tickets (see §7) |
-| `Request` | Requests from site forms: expedition, certificate, question, private walk/consultation/lecture |
+| `Request` | Requests from site forms: expedition, BirdID application, certificate, question, private walk/consultation/lecture |
 | `LoginCode`, `AdminLoginChallenge`, `PasswordResetToken` | One-time sign-in data; cleaned up daily by cron |
 | `RoleChangeLog` | History of role changes |
 | `AlertRecipient` | Who receives the site's error emails (edited on `/admin/alerts`) |

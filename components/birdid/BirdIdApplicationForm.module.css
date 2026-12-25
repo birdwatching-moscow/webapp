@@ -1,0 +1,213 @@
+/* BirdID application form — mobile-first; wider screens only cap field widths. */
+
+.honeypot {
+  display: none;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* ─── Header ────────────────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.formTitle {
+  margin: 0;
+  color: var(--color-foreground);
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.subtitle {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-lg);
+  line-height: 24px;
+  color: var(--color-muted-foreground);
+}
+
+/* ─── Questions ─────────────────────────────────────────────────────────────── */
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.questionLabel {
+  padding: 0;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 600;
+  font-size: var(--font-size-md);
+  line-height: 20px;
+  color: var(--color-foreground);
+}
+
+/* Every question is required. Screen readers already hear it from `required`, so the
+   asterisk gets empty alt text; browsers without alt-text support keep the first value. */
+.questionLabel::after,
+.question > label::after {
+  content: ' *';
+  content: ' *' / '';
+  color: var(--color-error);
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--color-muted-foreground);
+}
+
+.question input,
+.textarea {
+  border-color: var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: var(--space-3) var(--space-4);
+  border: var(--stroke-default) solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-md);
+  line-height: 20px;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.textarea:focus {
+  border-color: var(--color-primary);
+  border-width: var(--stroke-focus);
+}
+
+.textarea.textareaInvalid,
+.textarea.textareaInvalid:focus {
+  border-color: var(--color-error);
+}
+
+/* ─── Choice questions ──────────────────────────────────────────────────────── */
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choice .questionLabel {
+  margin-bottom: var(--space-3);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-md);
+  line-height: 20px;
+  color: var(--color-foreground);
+  cursor: pointer;
+}
+
+.optionInput {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.optionInput:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* ─── Errors ────────────────────────────────────────────────────────────────── */
+
+.fieldError {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
+  font-size: var(--font-size-sm);
+  line-height: 16px;
+  color: var(--color-error);
+}
+
+.serverError {
+  margin: 0;
+  color: var(--color-error);
+}
+
+/* ─── States (rate-limit / success) ─────────────────────────────────────────── */
+
+.stateBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stateTitle {
+  margin: 0;
+  font-size: 20px;
+  color: var(--color-foreground);
+}
+
+.stateText {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
+/* ─── Submit ────────────────────────────────────────────────────────────────── */
+
+.submitBtn {
+  align-self: stretch;
+}
+
+@media (min-width: 768px) {
+  .question input,
+  .textarea {
+    max-width: 406px;
+  }
+}
+
+@media (min-width: 1248px) {
+  .submitBtn {
+    max-width: var(--size-col-3);
+  }
+}

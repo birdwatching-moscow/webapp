@@ -15,9 +15,12 @@ export const STATUS_PICKER_BASE: { value: RequestStatus; label: string; cls: str
   { value: 'CLOSED',      label: 'Закрыта',  cls: 'badgeCLOSED' },
 ]
 
-/** Extra option prepended for expedition requests */
+/** Extra option prepended for request types that have a waitlist */
 export const STATUS_PICKER_WAITLIST: { value: RequestStatus; label: string; cls: string } =
   { value: 'WAITLIST', label: 'Лист ожидания', cls: 'badgeWAITLIST' }
+
+/** Types whose requests can sit on a waitlist: expeditions, and BirdID while registration is closed. */
+export const WAITLIST_TYPES: readonly RequestType[] = ['EXPEDITION', 'BIRDID']
 
 /** Options shown in the filter dropdown (excludes NEW which is set automatically) */
 export const STATUS_FILTER_OPTIONS: { value: RequestStatus; label: string }[] = [
@@ -32,7 +35,7 @@ export const PRIVATE_TYPES = ['PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_L
 export type PrivateRequestType = typeof PRIVATE_TYPES[number]
 
 /** Types listed on their own in the filter, above the «Частные» group. */
-export const STANDALONE_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION'] as const satisfies readonly RequestType[]
+export const STANDALONE_TYPES = ['EXPEDITION', 'BIRDID', 'CERTIFICATE', 'QUESTION'] as const satisfies readonly RequestType[]
 
 /** Every type, in filter order. */
 export const ALL_TYPES: readonly RequestType[] = [...STANDALONE_TYPES, ...PRIVATE_TYPES]
@@ -48,6 +51,7 @@ export const TYPE_LABELS: Record<RequestType, string> = {
   PRIVATE_WALK:         'Частная прогулка',
   PRIVATE_CONSULTATION: 'Частная консультация',
   PRIVATE_LECTURE:      'Частная лекция',
+  BIRDID:               'BirdID',
 }
 
 /** Short label inside the private group: filter children and the table's main line. */

@@ -24,7 +24,7 @@ const migrationSql = (): string => {
 describe('RequestType enum', () => {
   it('has the three private kinds and no PRIVATE_EVENT', () => {
     expect(requestTypeEnum()).toEqual([
-      'EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE',
+      'EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE', 'BIRDID',
     ])
   })
 })
