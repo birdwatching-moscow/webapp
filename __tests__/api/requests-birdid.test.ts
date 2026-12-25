@@ -256,4 +256,13 @@ describe('POST /api/requests — BIRDID emails (SC4)', () => {
     await POST(makePost(VALID_BIRDID_BODY))
     expect(mailOf('contact-confirmation')?.data.label).toBe(WAITLIST_TITLE)
   })
+
+  it('the waitlist confirmation promises contact when the next intake opens (SC19)', async () => {
+    birdIdFindMock.mockResolvedValue(CLOSED_BIRDID)
+    await POST(makePost(VALID_BIRDID_BODY))
+    expect(mailOf('contact-confirmation')?.data).toEqual(expect.objectContaining({
+      body: 'Спасибо, что заполнили анкету! Когда откроется набор на следующий поток BirdID, мы с вами свяжемся по этой почте.',
+      note: 'Если появятся вопросы — напишите нам: birdwatching@mail.ru',
+    }))
+  })
 })

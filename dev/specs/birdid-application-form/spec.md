@@ -188,3 +188,20 @@ here so it's not mistaken for weakening a test.
 
 - [x] SC17 The form has no «Имя и фамилия латиницей» field; `POST /api/requests` with `latinName` → 400; `formatBirdIdMessage` has no Latin-name block.
 - [x] SC18 Every text field and every radio is `required`; the accommodation group's description is «Выберите хотя бы один вариант».
+
+---
+
+## Change 2026-12-25 (2): waitlist confirmation email
+
+A BirdID application sent while registration is closed gets its own confirmation text: the
+applicant is on the waitlist and hears from us when the next intake opens, not "within 24 hours".
+
+- `contact-confirmation` takes two optional data keys: `body` replaces the main sentence and `note`
+  replaces the footer, in both the HTML and the text part. Without them the email is unchanged, so
+  every other request type keeps its current text.
+- The route passes them only for `BIRDID` with registration closed:
+  - `body`: «Спасибо, что заполнили анкету! Когда откроется набор на следующий поток BirdID, мы с вами свяжемся по этой почте.»
+  - `note`: «Если появятся вопросы — напишите нам: birdwatching@mail.ru» (instead of «Если мы не связались…», which doesn't fit a waitlist).
+- Draft copy, to be approved.
+
+- [ ] SC19 BirdID with registration closed → the confirmation email's HTML and text contain the waitlist sentence and note, and neither «в течение 24 часов» nor «Если мы не связались».

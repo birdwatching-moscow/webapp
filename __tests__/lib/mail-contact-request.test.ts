@@ -49,3 +49,27 @@ describe('contact-request email — line breaks (SC5)', () => {
     expect(html).toContain('a<br>&lt;script&gt;')
   })
 })
+
+describe('contact-confirmation email — body and note overrides (SC19)', () => {
+  const BODY = 'Спасибо, что заполнили анкету! Когда откроется набор на следующий поток BirdID, мы с вами свяжемся по этой почте.'
+  const NOTE = 'Если появятся вопросы — напишите нам: birdwatching@mail.ru'
+
+  const sendConfirmation = (data: Record<string, string>) =>
+    sendMail({ to: 'anna@example.com', kind: 'contact-confirmation', data })
+
+  it('a given body and note replace the default sentence and footer in HTML and text', async () => {
+    await sendConfirmation({ label: 'Запись в лист ожидания на следующий поток BirdID', body: BODY, note: NOTE })
+    const { Html, Text } = sent().Content.Simple.Body
+    for (const part of [Html.Data, Text.Data]) {
+      expect(part).toContain('Когда откроется набор на следующий поток BirdID')
+      expect(part).toContain('Если появятся вопросы')
+      expect(part).not.toContain('в течение 24 часов')
+      expect(part).not.toContain('Если мы не связались')
+    }
+  })
+
+  it('escapes the body in the HTML part', async () => {
+    await sendConfirmation({ label: 'x', body: '<b>жирный</b>', note: NOTE })
+    expect(sent().Content.Simple.Body.Html.Data).toContain('&lt;b&gt;жирный&lt;/b&gt;')
+  })
+})
