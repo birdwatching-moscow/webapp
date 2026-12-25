@@ -177,23 +177,13 @@ describe('POST /api/requests — BIRDID rejected (SC3)', () => {
   })
 
   it.each([
-    ['Cyrillic',            'Анна Ivanova'],
-    ['digits',              'Anna Ivanova 2'],
-    ['starts with hyphen',  '-Anna'],
-  ])('latinName with %s → 400', async (_case, latinName) => {
-    await expectRejected({ ...VALID_BIRDID_BODY, latinName }, 'latinName')
-  })
-
-  it.each([
     ['name',       51],
-    ['latinName',  101],
     ['education',  201],
     ['profession', 201],
     ['city',       201],
     ['source',     201],
   ])('%s over the limit (%s chars) → 400', async (field, length) => {
-    const value = field === 'latinName' ? 'a'.repeat(length) : 'а'.repeat(length)
-    await expectRejected({ ...VALID_BIRDID_BODY, [field]: value }, field)
+    await expectRejected({ ...VALID_BIRDID_BODY, [field]: 'а'.repeat(length) }, field)
   })
 
   it.each(['motivation', 'birdExperience', 'readiness', 'about'])('%s over 2000 chars → 400', async (field) => {
@@ -208,6 +198,10 @@ describe('POST /api/requests — BIRDID rejected (SC3)', () => {
     await expectRejected({ ...VALID_BIRDID_BODY, message: 'Привет' })
   })
 
+  it('a latinName field → 400: the question was removed (SC17)', async () => {
+    await expectRejected({ ...VALID_BIRDID_BODY, latinName: 'Anna Ivanova' })
+  })
+
   it('an expeditionId → 400', async () => {
     await expectRejected({ ...VALID_BIRDID_BODY, expeditionId: '00000000-0000-4000-8000-000000000001' })
   })
@@ -217,8 +211,6 @@ describe('POST /api/requests — BIRDID accepted edge values', () => {
   it.each([
     ['phone', '8 999 123 45 67'],
     ['phone', '+79991234567'],
-    ['latinName', "Anna-Maria O'Neil"],
-    ['latinName', 'J. R. Smith'],
     ['birthDate', '1900-01-01'],
     ['birthDate', '2026-12-24'],
     ['name', 'а'.repeat(50)],

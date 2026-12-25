@@ -3,7 +3,6 @@
 export const VALID_BIRDID_APPLICATION = {
   email:          'anna@example.com',
   name:           'Анна Иванова',
-  latinName:      'Anna Ivanova',
   birthDate:      '1990-05-17',
   phone:          '+7 (999) 123-45-67',
   education:      'Высшее, МГУ, биофак',
@@ -26,7 +25,6 @@ export const VALID_BIRDID_BODY = { type: 'BIRDID', ...VALID_BIRDID_APPLICATION }
 export const BIRDID_TEXT_QUESTIONS = [
   ['Имейл адреса', 'email'],
   ['ФИО', 'name'],
-  ['Имя и фамилия латиницей', 'latinName'],
   ['Дата рождения', 'birthDate'],
   ['Мобильный телефон', 'phone'],
   ['Образование', 'education'],

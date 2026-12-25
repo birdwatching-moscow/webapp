@@ -7,7 +7,6 @@ import { VALID_BIRDID_APPLICATION } from '../fixtures/birdidApplication'
 const EXPECTED_MESSAGE = [
   'Имейл адреса\nanna@example.com',
   'ФИО\nАнна Иванова',
-  'Имя и фамилия латиницей\nAnna Ivanova',
   'Дата рождения\n17.05.1990',
   'Мобильный телефон\n+7 (999) 123-45-67',
   'Образование\nВысшее, МГУ, биофак',
@@ -25,7 +24,7 @@ const EXPECTED_MESSAGE = [
 ].join('\n\n')
 
 describe('formatBirdIdMessage (SC6)', () => {
-  it('lists the 17 questions in form order with their answers', () => {
+  it('lists the 16 questions in form order with their answers', () => {
     expect(formatBirdIdMessage({ ...VALID_BIRDID_APPLICATION, accommodation: ['TENT', 'HOTEL'] })).toBe(EXPECTED_MESSAGE)
   })
 
@@ -45,6 +44,10 @@ describe('formatBirdIdMessage (SC6)', () => {
     expect(msg).toContain(
       'Какие варианты проживания вас устроят?\nГостиница, Гостевой домик со всеми удобствами, Гостевой домик, пенка и спальник свои, Палатка, Я самый неприхотливый на свете человек',
     )
+  })
+
+  it('has no Latin-name block (SC17)', () => {
+    expect(formatBirdIdMessage({ ...VALID_BIRDID_APPLICATION, accommodation: ['HOTEL'] })).not.toContain('латиницей')
   })
 
   it('keeps line breaks inside a long answer', () => {

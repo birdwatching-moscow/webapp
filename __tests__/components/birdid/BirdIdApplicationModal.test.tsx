@@ -118,6 +118,12 @@ describe('BirdIdApplicationModal — layout (SC9)', () => {
     expectOptions(HOMEWORK_QUESTION, 'radio', ['Да', 'Нет'])
   })
 
+  it('has no «Имя и фамилия латиницей» field (SC17)', () => {
+    renderModal()
+    expect(screen.queryByLabelText('Имя и фамилия латиницей')).toBeNull()
+    expect(screen.queryByText('Имя и фамилия латиницей')).toBeNull()
+  })
+
   it('has no maxlength, so pasted text is never cut silently', () => {
     renderModal()
     for (const [label] of BIRDID_TEXT_QUESTIONS) {
@@ -126,11 +132,35 @@ describe('BirdIdApplicationModal — layout (SC9)', () => {
   })
 })
 
-describe('BirdIdApplicationModal — empty submit (SC10)', () => {
-  it('marks all 17 questions and consent, sends nothing, and focuses the first question', () => {
+describe('BirdIdApplicationModal — every question is marked required (SC18)', () => {
+  it.each(BIRDID_TEXT_QUESTIONS)('«%s» is required', (label) => {
+    renderModal()
+    expect(field(label)).toBeRequired()
+  })
+
+  it.each([CAR_QUESTION, BINOCULARS_QUESTION, HOMEWORK_QUESTION])('every option of «%s» is required', (question) => {
+    renderModal()
+    for (const radio of within(group(question)).getAllByRole('radio')) expect(radio).toBeRequired()
+  })
+
+  it('the accommodation group says at least one option is needed', () => {
+    renderModal()
+    expect(group(ACCOMMODATION_QUESTION)).toHaveAccessibleDescription('Выберите хотя бы один вариант')
+    expect(within(group(ACCOMMODATION_QUESTION)).getByText('Выберите хотя бы один вариант')).toBeVisible()
+  })
+
+  it('the hint stays in the description next to the error', () => {
     renderModal()
     submit()
-    expect(screen.getAllByText(REQUIRED)).toHaveLength(17)
+    expect(group(ACCOMMODATION_QUESTION)).toHaveAccessibleDescription(/Выберите хотя бы один вариант.*Обязательный вопрос/)
+  })
+})
+
+describe('BirdIdApplicationModal — empty submit (SC10)', () => {
+  it('marks all 16 questions and consent, sends nothing, and focuses the first question', () => {
+    renderModal()
+    submit()
+    expect(screen.getAllByText(REQUIRED)).toHaveLength(16)
     expect(screen.getByText(CONTACT_FORM_LABELS.consentRequired)).toBeInTheDocument()
     expect(submitContactRequest).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(field('Имейл адреса'))
@@ -160,7 +190,6 @@ describe('BirdIdApplicationModal — empty submit (SC10)', () => {
 
 describe('BirdIdApplicationModal — format errors', () => {
   it.each([
-    ['Имя и фамилия латиницей', 'Анна Иванова', 'Только латинские буквы'],
     ['Мобильный телефон', 'позвоните мне', 'Проверьте номер телефона'],
     ['Дата рождения', '2999-01-01', 'Укажите дату в прошлом'],
     ['Имейл адреса', 'not-an-email', AUTH_ERRORS.emailInvalid],
@@ -186,7 +215,7 @@ describe('BirdIdApplicationModal — format errors', () => {
 })
 
 describe('BirdIdApplicationModal — valid submit (SC11)', () => {
-  it('sends type BIRDID with the 17 answers and no message', async () => {
+  it('sends type BIRDID with the 16 answers and no message', async () => {
     vi.mocked(submitContactRequest).mockResolvedValueOnce({ id: 'r1' })
     renderModal()
     fillValid()

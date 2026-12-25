@@ -21,7 +21,7 @@ so that I don't have to leave for Google Forms, and the team gets every applicat
 | CTA / `formUrl` | The button always shows and always opens the modal. `BirdId.formUrl` is **removed**: column, admin field, types, docs. |
 | Title and status | Registration open (`BirdId.registrationOpen`) → title «Запись на {BirdId.title}», status `OPEN`. Registration closed → title «Запись в лист ожидания на следующий поток BirdID», status `WAITLIST`. **The server decides the status** from the database, never from the browser. |
 | Car question | One radio group: «Да» / «Нет» / «Есть права». |
-| Required | **All 17 questions are required**, including the two that are optional in Google Forms («Откуда вы узнали…» and «Если Вам хочется что-то ещё…»). |
+| Required | **All 16 questions are required**, including the two that are optional in Google Forms («Откуда вы узнали…» and «Если Вам хочется что-то ещё…»). |
 
 ---
 
@@ -48,7 +48,6 @@ Keep them in one place, `lib/birdid-application.ts`. Labels are verbatim from th
 |---|---|---|---|---|
 | 1 | `email` | Имейл адреса | `type="email"` | `emailField` (same as other forms), ≤ `MAX_EMAIL` |
 | 2 | `name` | ФИО | text | 1–`MAX_REQUEST_NAME` (50) chars after trim |
-| 3 | `latinName` | Имя и фамилия латиницей | text | 1–100 chars; Latin letters, spaces, `-`, `'`, `.` only; must start with a letter |
 | 4 | `birthDate` | Дата рождения | `type="date"` | `YYYY-MM-DD`, a real calendar date, ≥ `1900-01-01` and before today (Moscow) |
 | 5 | `phone` | Мобильный телефон | `type="tel"` | only digits, spaces, `+`, `-`, `(`, `)`; 10–15 digits in total |
 | 6 | `education` | Образование | text | 1–200 chars |
@@ -68,7 +67,7 @@ Every text answer is trimmed. An answer that is only whitespace counts as empty.
 
 ### 3. API: `POST /api/requests`
 
-- `lib/validation/requests.ts`: add a `.strict()` `birdIdRequestSchema` (`type: 'BIRDID'`, the 17 fields above, `_hp`) to the discriminated union. `message` and `expeditionId` are **not** accepted for `BIRDID` (400).
+- `lib/validation/requests.ts`: add a `.strict()` `birdIdRequestSchema` (`type: 'BIRDID'`, the 16 fields above, `_hp`) to the discriminated union. `message` and `expeditionId` are **not** accepted for `BIRDID` (400).
 - The schema lives where the client form can import it too, so the browser checks exactly the same rules.
 - Route, for `BIRDID`:
   - reads `BirdId` (`select: { title, registrationOpen }`): open → `OPEN`; closed or no record → `WAITLIST`;
@@ -76,7 +75,7 @@ Every text answer is trimmed. An answer that is only whitespace counts as empty.
   - team email label: `REQUEST_TYPE_LABEL.BIRDID = 'Заявка на BirdID'`; the confirmation email to the applicant uses the modal title (open: «Запись на {title}», closed: «Запись в лист ожидания на следующий поток BirdID»).
 - Honeypot, rate limit (`checkContactFormRateLimit`) and the 500 path stay shared with the other types.
 
-`formatBirdIdMessage(data): string` (pure, in `lib/birdid-application.ts`): a block for each of the 17
+`formatBirdIdMessage(data): string` (pure, in `lib/birdid-application.ts`): a block for each of the 16
 questions in table order: `{label}\n{answer}`, blocks separated by an empty line. Choice values are
 shown by their Russian labels, accommodation values joined by `, ` in table order. The birth date is
 shown as `ДД.ММ.ГГГГ`.
@@ -88,7 +87,7 @@ they collapse into one line. This applies to every request type. The text part i
 
 ### 5. Public page `/birdid`
 
-- New client island `components/birdid/BirdIdApplyButton.tsx`: renders «Заполнить форму» (`Button`, `size="lg"`, `fullWidth`) and opens `BirdIdApplicationModal`. The modal's form is loaded with `next/dynamic` on first open, so the 17-field form is not in the initial bundle.
+- New client island `components/birdid/BirdIdApplyButton.tsx`: renders «Заполнить форму» (`Button`, `size="lg"`, `fullWidth`) and opens `BirdIdApplicationModal`. The modal's form is loaded with `next/dynamic` on first open, so the 16-field form is not in the initial bundle.
 - `BirdIdApplyButton` props: `courseTitle: string` (`BirdId.title`), `registrationOpen: boolean`. It passes them to `BirdIdApplicationModal` (`open`, `onClose`, `courseTitle`, `registrationOpen`). The modal works out its title with `birdIdFormTitle(registrationOpen, courseTitle)` (pure, in `lib/birdid-application.ts`) and picks the open or closed success text.
 - `BirdIdHeroInfo` and `BirdIdInterested` stay Server Components. They lose `formUrl` and **always** render `BirdIdApplyButton`. `BirdIdHeroInfo` gets `registrationOpen` (it already has `title`); `BirdIdInterested` gets `title` and `registrationOpen`.
 - Modal (`components/ui/modal/Modal`, same frame as `ContactModal`):
@@ -130,15 +129,14 @@ they collapse into one line. This applies to every request type. The text part i
 - Old tab after deploy still has the Google Form link → it keeps working on Google's side; nothing to do.
 - `birthDate` = today → rejected («в прошлом»); `1900-01-01` → accepted.
 - Phone `+7 (999) 123-45-67` → valid; `8 999 123 45 67` → valid.
-- Latin name `Anna-Maria O'Neil` → valid; `Анна Ivanova` → rejected.
 
 ## Error cases (all → 400, nothing written)
 
-- Any of the 17 fields missing, empty, or whitespace-only.
+- Any of the 16 fields missing, empty, or whitespace-only.
 - `accommodation: []`, a duplicate value, or an unknown value; `car: 'MAYBE'`.
 - `birthDate: '2026-02-30'`, `'30.01.1990'`, or a future date.
 - `phone: 'call me'` or 9 digits.
-- `latinName` with Cyrillic.
+- A `latinName` field (the question was removed; strict schema).
 - A text answer over its limit.
 - `BIRDID` body with `message` or `expeditionId` (strict schema).
 
@@ -151,12 +149,12 @@ they collapse into one line. This applies to every request type. The text part i
 - [x] SC3 Each error case above → 400 and `request.create` not called (one test per bullet, table-driven).
 - [x] SC4 `BIRDID` team email: subject `{ФИО} — Заявка на BirdID`. The confirmation email's subject names the open/closed title.
 - [x] SC5 `contactRequestTemplate` HTML turns `a\nb` into `a<br>b`, and still escapes `<script>`.
-- [x] SC6 `formatBirdIdMessage` returns the 17 blocks in table order, with Russian choice labels, accommodation joined by `, ` in table order, and birth date `ДД.ММ.ГГГГ`.
+- [x] SC6 `formatBirdIdMessage` returns the 16 blocks in table order, with Russian choice labels, accommodation joined by `, ` in table order, and birth date `ДД.ММ.ГГГГ`.
 - [x] SC7 `birdIdFormTitle(true, 'BirdID 2027')` → `Запись на BirdID 2027`; `birdIdFormTitle(false, …)` → `Запись в лист ожидания на следующий поток BirdID`.
 - [x] SC8 `BirdIdHeroInfo` and `BirdIdInterested` render a «Заполнить форму» **button** (not a link to an external URL), whatever registration says.
-- [x] SC9 Clicking it opens a dialog with the given title, the subtitle and all 17 questions, each reachable by its label (`getByLabelText` / `getByRole('group', { name })`).
-- [x] SC10 Submitting the empty form shows «Обязательный вопрос» for each of the 17 questions plus the consent error, sends no request, and focuses the first question.
-- [x] SC11 Filling every field validly and submitting calls `submitContactRequest` once with `type: 'BIRDID'` and the 17 fields (no `message`), then shows the success text for the open or closed case.
+- [x] SC9 Clicking it opens a dialog with the given title, the subtitle and all 16 questions, each reachable by its label (`getByLabelText` / `getByRole('group', { name })`).
+- [x] SC10 Submitting the empty form shows «Обязательный вопрос» for each of the 16 questions plus the consent error, sends no request, and focuses the first question.
+- [x] SC11 Filling every field validly and submitting calls `submitContactRequest` once with `type: 'BIRDID'` and the 16 fields (no `message`), then shows the success text for the open or closed case.
 - [x] SC12 429 → rate-limit state with minutes from `Retry-After`; 500 → `CONTACT_FORM_LABELS.serverError`.
 - [x] SC13 Signed in → ФИО and email are prefilled from the session.
 - [x] SC14 Admin: `TYPE_LABELS.BIRDID === 'BirdID'`; the type filter lists «BirdID»; «Выбрать все» selects 7 types; `parseRequestsParams` keeps `BIRDID`; `StatusPicker` for a `BIRDID` request offers «Лист ожидания»; analytics `requests.byType` has 7 entries, including `BIRDID`.
@@ -173,3 +171,20 @@ appended), `__tests__/admin/analytics-queries.test.ts` (`byType` length 6 → 7)
 `__tests__/admin/analytics-compute.test.ts` (the exact `byType` list gets `BIRDID` appended; found
 during implementation, approved by the human). This is listed
 here so it's not mistaken for weakening a test.
+
+---
+
+## Change 2026-12-25 (human request, after the PR was opened)
+
+1. **«Имя и фамилия латиницей» is removed.** The form has 16 questions. `latinName` is no longer part of
+   the schema, so a body that still sends it (an old open tab) → 400 by the strict schema.
+2. **Every question is shown as required.** Validation already required all of them; now the form says so:
+   - text inputs, textareas and the radio inputs carry the `required` attribute (the form keeps
+     `noValidate`: our own messages are shown, not the browser's);
+   - the accommodation checkboxes can't use `required` (it would make every box mandatory), so the
+     group gets a visible hint «Выберите хотя бы один вариант», linked with `aria-describedby`;
+   - each question label gets a visual `*` from CSS (`content: '*' / ''`, hidden from screen readers,
+     which already hear "required").
+
+- [ ] SC17 The form has no «Имя и фамилия латиницей» field; `POST /api/requests` with `latinName` → 400; `formatBirdIdMessage` has no Latin-name block.
+- [ ] SC18 Every text field and every radio is `required`; the accommodation group's description is «Выберите хотя бы один вариант».
