@@ -12,20 +12,11 @@ const ROOT = path.resolve(__dirname, '..')
 const EXCLUDED_PREFIXES = [
   'dev/specs/', // the spec explains the migration
   'prisma/migrations/', // history: the column existed
-  // Developer docs move to Robokassa in PR 3 (robokassa-docs), which removes these four lines.
-  'docs/',
-  'dev/runbooks/',
 ]
 const EXCLUDED_FILES = new Set([
   'dev/features/features-history.md',
   'pnpm-lock.yaml',
   '__tests__/no-yookassa.test.ts',
-  // PR 3 (robokassa-docs) as well:
-  'dev/infrastructure.md',
-  'DEPLOY.md',
-  'README.md',
-  'CLAUDE.md',
-  'figma.md',
 ])
 const BINARY = /\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|pdf|zip|gz)$/i
 const MAX_BYTES = 2 * 1024 * 1024
