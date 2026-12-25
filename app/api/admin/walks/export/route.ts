@@ -5,7 +5,7 @@ import { auth } from '@/lib/auth'
 import { SORT_ASC } from '@/lib/constants'
 import { isAdmin } from '@/lib/auth/permissions'
 import { buildWalksWhere } from '@/lib/admin/walksWhere'
-import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
+import { EXCEL_DATE_TIME_STYLE, resolveExportTimeZone, toExcelDateTime } from '@/lib/admin/exportDateTime'
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -43,16 +43,16 @@ export async function GET(req: NextRequest) {
     { header: 'Название',       key: 'title',         width: 40 },
     { header: 'Подзаголовок',   key: 'subtitle',      width: 40 },
     { header: 'Описание',       key: 'description',   width: 60 },
-    { header: 'Начало',         key: 'startsAt',      width: 20 },
-    { header: 'Окончание',      key: 'endsAt',        width: 20 },
+    { header: 'Начало',         key: 'startsAt',      width: 20, style: EXCEL_DATE_TIME_STYLE },
+    { header: 'Окончание',      key: 'endsAt',        width: 20, style: EXCEL_DATE_TIME_STYLE },
     { header: 'Локация',        key: 'location',      width: 40 },
     { header: 'Гид',            key: 'guide',         width: 20 },
     { header: 'Цена (коп.)',    key: 'priceKopecks',  width: 14 },
     { header: 'Мест всего',     key: 'capacity',      width: 12 },
     { header: 'Обложка URL',    key: 'coverPhotoUrl', width: 50 },
     { header: 'Галерея URL',    key: 'galleryUrl',    width: 50 },
-    { header: 'Опубликовано',   key: 'publishedAt',   width: 20 },
-    { header: 'Создано',        key: 'createdAt',     width: 20 },
+    { header: 'Опубликовано',   key: 'publishedAt',   width: 20, style: EXCEL_DATE_TIME_STYLE },
+    { header: 'Создано',        key: 'createdAt',     width: 20, style: EXCEL_DATE_TIME_STYLE },
     { header: 'Типы билетов',   key: 'ticketTypes',   width: 60 },
   ]
 
@@ -66,16 +66,16 @@ export async function GET(req: NextRequest) {
       title:        w.title,
       subtitle:     w.subtitle ?? '',
       description:  w.description,
-      startsAt:     formatExportDateTime(w.startsAt, timeZone),
-      endsAt:       formatExportDateTime(w.endsAt, timeZone),
+      startsAt:     toExcelDateTime(w.startsAt, timeZone),
+      endsAt:       toExcelDateTime(w.endsAt, timeZone),
       location:     w.location,
       guide:        w.guide?.name ?? '',
       priceKopecks: w.priceKopecks,
       capacity:     w.capacity,
       coverPhotoUrl: w.coverPhotoUrl,
       galleryUrl:   w.galleryUrl ?? '',
-      publishedAt:  formatExportDateTime(w.publishedAt, timeZone),
-      createdAt:    formatExportDateTime(w.createdAt, timeZone),
+      publishedAt:  toExcelDateTime(w.publishedAt, timeZone),
+      createdAt:    toExcelDateTime(w.createdAt, timeZone),
       ticketTypes:  w.ticketTypes.map(t =>
         `${t.name}: ${t.priceKopecks != null ? t.priceKopecks / 100 + '₽' : 'бесплатно'}, ${t.capacity} мест`
       ).join(' | '),

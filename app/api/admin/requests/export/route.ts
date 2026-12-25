@@ -7,7 +7,7 @@ import { RequestStatus } from '@/generated/prisma/client'
 import { buildRequestsWhere, parseRequestsParams } from '@/app/admin/requests/_params'
 import { TYPE_LABELS } from '@/app/admin/requests/_constants'
 import type { RawParams } from '@/app/admin/_shared/listUtils'
-import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
+import { EXCEL_DATE_TIME_STYLE, resolveExportTimeZone, toExcelDateTime } from '@/lib/admin/exportDateTime'
 
 const STATUS_LABELS: Record<RequestStatus, string> = {
   NEW:         'Новая',
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     { header: 'Email',      key: 'email',       width: 30 },
     { header: 'Экспедиция', key: 'expedition',  width: 40 },
     { header: 'Сообщение',  key: 'message',     width: 60 },
-    { header: 'Дата',       key: 'createdAt',   width: 20 },
+    { header: 'Дата',       key: 'createdAt',   width: 20, style: EXCEL_DATE_TIME_STYLE },
   ]
 
   ws.getRow(1).font = { bold: true }
@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       email:       r.email,
       expedition:  r.expedition?.title ?? '',
       message:     r.message,
-      createdAt:   formatExportDateTime(r.createdAt, timeZone),
+      createdAt:   toExcelDateTime(r.createdAt, timeZone),
     })
   }
 

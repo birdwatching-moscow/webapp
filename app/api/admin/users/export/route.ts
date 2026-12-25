@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/auth'
 import { isAdmin } from '@/lib/auth/permissions'
 import { buildUsersWhere, parseUsersTab } from '@/lib/admin/usersWhere'
-import { formatExportDateTime, resolveExportTimeZone } from '@/lib/admin/exportDateTime'
+import { EXCEL_DATE_TIME_STYLE, resolveExportTimeZone, toExcelDateTime } from '@/lib/admin/exportDateTime'
 
 const MAX_ROWS = 10_000
 
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     { header: 'Имя',              key: 'name',      width: 25 },
     { header: 'Роль',             key: 'role',      width: 14 },
     { header: 'Статус',           key: 'status',    width: 15 },
-    { header: 'Дата регистрации', key: 'createdAt', width: 20 },
+    { header: 'Дата регистрации', key: 'createdAt', width: 20, style: EXCEL_DATE_TIME_STYLE },
   ]
 
   ws.getRow(1).font = { bold: true }
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       name:      u.name,
       role:      u.role,
       status:    u.blockedAt ? 'Заблокирован' : 'Активен',
-      createdAt: formatExportDateTime(u.createdAt, timeZone),
+      createdAt: toExcelDateTime(u.createdAt, timeZone),
     })
   }
 
