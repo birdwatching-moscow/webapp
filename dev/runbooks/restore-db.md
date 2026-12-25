@@ -49,7 +49,7 @@ psql -h localhost -U <db-user> -d bm_restore_check -c '
          (SELECT count(*) FROM "Walk")      AS walks,
          (SELECT count(*) FROM "Expedition") AS expeditions;'
 ```
-Row counts in the backup can be lower than prod by at most the last 3 hours of activity. For the lost hours, ЮKassa's payment list is the reference: orders paid after the backup time must be recreated or reconciled by hand.
+Row counts in the backup can be lower than prod by at most the last 3 hours of activity. For the lost hours, the operations list in the Robokassa cabinet is the reference: orders paid after the backup time must be recreated or reconciled by hand.
 
 ## 5. Clean up
 ```bash

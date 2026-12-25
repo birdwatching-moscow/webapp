@@ -2,7 +2,7 @@
 
 Website of [Birdwatching Moscow](https://birdwatching.moscow): birdwatching walks in Moscow with online ticket sales, expeditions, the BirdID course, private events, gift certificates, and an admin panel for the team.
 
-Next.js 16 · React 19 · TypeScript · PostgreSQL + Prisma 7 · Auth.js · ЮKassa · Yandex Cloud (Postbox, Object Storage) · Selectel VPS
+Next.js 16 · React 19 · TypeScript · PostgreSQL + Prisma 7 · Auth.js · Robokassa · Yandex Cloud (Postbox, Object Storage) · Selectel VPS
 
 ## Quick start
 

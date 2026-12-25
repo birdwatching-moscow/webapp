@@ -152,8 +152,8 @@ pnpm exec vitest run __tests__/lib/utils.test.ts  # run a single test file
 
 ## Payments
 
-Checkout uses the **ЮKassa widget** for payment confirmation (not a redirect to a hosted page).
-Docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
+Checkout uses the **Robokassa iframe** (`Robokassa.StartPayment` with params signed by password #1; no redirect, no SDK — signatures via `node:crypto` in `lib/payments/robokassa/`). Payments are confirmed only by the **ResultURL** callback (`/api/payments/robokassa/result`, verified with password #2) or the reconciliation cron (OpStateExt) — never by the browser; the checkout modal polls the order status.
+Docs: https://docs.robokassa.ru/ · setup: `dev/infrastructure.md` «Robokassa»
 
 ## Infrastructure
 
