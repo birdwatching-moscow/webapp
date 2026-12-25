@@ -85,6 +85,9 @@ export const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60 // 2 weeks
 export const SESSION_UPDATE_AGE_SECONDS = 24 * 60 * 60 // extend at most once per day
 
 export const PAYMENT_HOLD_MINUTES = 15
+// The checkout modal keeps polling this long after the hold ends: a payment made in the last
+// seconds can still be confirmed by Robokassa's ResultURL callback.
+export const PAYMENT_POLL_GRACE_SECONDS = 120
 
 // Stuck-payment reconciliation (lib/jobs/reconcilePayments.ts, cron every 10 min)
 export const RECONCILE_LOOKBACK_HOURS = 48

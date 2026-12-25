@@ -19,6 +19,12 @@ export const CHECKOUT_LABELS = {
     buy: 'Купить',
   },
 
+  widget: {
+    reopen: 'Открыть окно оплаты',
+    hint: 'Окно оплаты Robokassa откроется поверх страницы. Если вы его закрыли, откройте снова.',
+    stubFrameTitle: 'Тестовая оплата заказа',
+  },
+
   devStub: {
     title: 'Тестовая страница оплаты Robokassa',
     description: 'Эта страница доступна только в режиме ROBOKASSA_MODE=stub.',

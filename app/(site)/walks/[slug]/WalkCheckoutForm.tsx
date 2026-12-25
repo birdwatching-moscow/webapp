@@ -7,7 +7,7 @@ import { FormError } from '@/components/ui/form-error/FormError'
 import { Dropdown, type DropdownOption } from '@/components/ui/dropdown/Dropdown'
 import { CheckoutModal } from '@/components/purchase/CheckoutModal'
 import { CHECKOUT_LABELS } from '@/lib/checkout-labels'
-import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
+import { CHECKOUT_ERROR_CODE, type CheckoutPayment, type CheckoutSuccessResponse } from '@/types/checkout'
 import { HTTP_METHOD, JSON_HEADERS } from '@/lib/constants'
 import { formatWalkDateShort } from '@/utils/formatWalkDate'
 import { ROUTES, API_ROUTES } from '@/utils/routes'
@@ -85,7 +85,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
     setModalOpen(true)
   }
 
-  async function handleProceed(): Promise<{ confirmationToken: string; orderId: string } | null> {
+  async function handleProceed(): Promise<CheckoutSuccessResponse | null> {
     const body = hasTypes
       ? {
           walkId,
@@ -101,8 +101,8 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
       body: JSON.stringify(body),
     })
     if (res.status === 401) { window.location.href = ROUTES.login; return null }
-    const data = await res.json() as { orderId?: string; confirmationToken?: string; confirmationUrl?: string; code?: string }
-    if (!res.ok || (!data.confirmationToken && !data.confirmationUrl)) {
+    const data = await res.json() as { orderId?: string; payment?: CheckoutPayment; code?: string }
+    if (!res.ok || !data.orderId || !data.payment) {
       const message = data.code ? FORM_ERROR_MESSAGES[data.code] : undefined
       if (message) {
         setModalOpen(false)
@@ -111,11 +111,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
       // For other server errors: return null so CheckoutModal shows widget error state
       return null
     }
-    if (data.confirmationUrl) {
-      window.location.href = data.confirmationUrl
-      return null
-    }
-    return { confirmationToken: data.confirmationToken!, orderId: data.orderId! }
+    return { orderId: data.orderId, payment: data.payment }
   }
 
   return (
