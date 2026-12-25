@@ -48,9 +48,9 @@ describe('ResolveIssueForm (resolve-payment-issues SC-15)', () => {
     expect(screen.getByRole('textbox', { name: LABEL })).toHaveValue('Вернули деньги')
   })
 
-  it('explains that refunds happen in ЮKassa', () => {
+  it('explains that refunds happen in Robokassa (robokassa-payment SC45)', () => {
     render(<ResolveIssueForm orderId={UUID} />)
-    expect(screen.getByText(/Возврат денег делается в личном кабинете ЮKassa/)).toBeInTheDocument()
+    expect(screen.getByText(/Возврат денег делается в личном кабинете Robokassa/)).toBeInTheDocument()
   })
 })
 

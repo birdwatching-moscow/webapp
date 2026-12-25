@@ -8,7 +8,7 @@ import { join } from 'node:path'
 type FakeOrder = { id: string; status: string; expiresAt: Date; items: { walkId: string; quantity: number }[] }
 type StatusFilter = string | { in: string[] }
 
-const { authMock, createPaymentMock, log, state, tx, prismaMock } = vi.hoisted(() => {
+const { authMock, log, state, tx, prismaMock } = vi.hoisted(() => {
   const s = { tickets: 0, orders: [] as FakeOrder[], nextId: 1 }
   const matchesStatus = (status: string, filter: StatusFilter | undefined) =>
     filter === undefined || (typeof filter === 'string' ? status === filter : filter.in.includes(status))
@@ -33,7 +33,7 @@ const { authMock, createPaymentMock, log, state, tx, prismaMock } = vi.hoisted((
           expiresAt: data.expiresAt,
           items: data.orderItems.create.map(i => ({ walkId: i.walkId ?? WALK_ID_CONST, quantity: i.quantity })),
         })
-        return { id, totalKopecks: data.totalKopecks, status: data.status, yooKassaPaymentId: null }
+        return { id, totalKopecks: data.totalKopecks, status: data.status, paymentInvId: BigInt(s.nextId - 1), expiresAt: data.expiresAt }
       }),
       update: vi.fn(async ({ where, data }: { where: { id: string }; data: { status?: string } }) => {
         const order = s.orders.find(o => o.id === where.id)
@@ -52,7 +52,6 @@ const { authMock, createPaymentMock, log, state, tx, prismaMock } = vi.hoisted((
   const WALK_ID_CONST = '00000000-0000-4000-8000-000000000000'
   return {
     authMock: vi.fn(),
-    createPaymentMock: vi.fn(),
     log: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
     state: s,
     tx: t,
@@ -63,10 +62,15 @@ const { authMock, createPaymentMock, log, state, tx, prismaMock } = vi.hoisted((
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 })) }))
-vi.mock('@/lib/payments/yookassa', () => ({ createPayment: createPaymentMock }))
+// The real builder, wrapped so a test can make building the payment params fail once.
+vi.mock('@/lib/payments/robokassa/startPayment', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/payments/robokassa/startPayment')>()
+  return { ...actual, buildStartPayment: vi.fn(actual.buildStartPayment) }
+})
 vi.mock('@/lib/appLogger', () => ({ createAppLogger: () => log }))
 
 import { POST } from '@/app/api/checkout/route'
+import { buildStartPayment } from '@/lib/payments/robokassa/startPayment'
 import { HOLDING_ORDER_STATUSES } from '@/lib/orderStatus'
 import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
 import { HTTP_METHOD, JSON_HEADERS, HTTP_STATUS_BAD_GATEWAY, HTTP_STATUS_CONFLICT } from '@/lib/constants'
@@ -107,9 +111,6 @@ beforeEach(() => {
   authMock.mockResolvedValue({ user: { id: 'user-1', email: 'a@test.com', name: 'A', role: 'USER' } })
   tx.walk.findMany.mockResolvedValue([WALK])
   tx.ticketType.findMany.mockResolvedValue(TYPES)
-  createPaymentMock.mockImplementation(async ({ idempotenceKey }: { idempotenceKey: string }) => ({
-    id: `pay-${idempotenceKey}`, status: 'pending', confirmationToken: 'ct',
-  }))
 })
 
 describe.each([['single-type', single], ['multi-type', multi]])('%s checkout — PENDING orders hold seats', (_name, body) => {
@@ -153,15 +154,14 @@ describe.each([['single-type', single], ['multi-type', multi]])('%s checkout —
 describe('SC-5: two checkouts for the last seat', () => {
   it('the first gets it, the second gets 409 while the first is still PENDING', async () => {
     state.tickets = 9
-    // Payment creation of the first buyer is still in flight: its order stays PENDING.
-    let releaseFirstPayment!: () => void
-    createPaymentMock.mockImplementationOnce(({ idempotenceKey }: { idempotenceKey: string }) =>
-      new Promise(resolve => { releaseFirstPayment = () => resolve({ id: `pay-${idempotenceKey}`, status: 'pending', confirmationToken: 'ct' }) }))
+    // The first buyer's AWAITING_PAYMENT write is still in flight: its order stays PENDING.
+    let releaseFirstWrite!: () => void
+    tx.order.update.mockImplementationOnce(() => new Promise(resolve => { releaseFirstWrite = () => resolve(undefined) }))
 
     const first = post(single(1))
-    await vi.waitFor(() => expect(createPaymentMock).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(tx.order.update).toHaveBeenCalledTimes(1))
     const second = await post(single(1))
-    releaseFirstPayment()
+    releaseFirstWrite()
 
     expect((await first).status).toBe(200)
     expect(second.status).toBe(HTTP_STATUS_CONFLICT)
@@ -181,10 +181,10 @@ describe('SC-7: one list of hold statuses', () => {
   })
 })
 
-describe('SC-8/SC-9: a failed payment creation releases the hold', () => {
+describe('SC-8/SC-9: payment params that cannot be built release the hold', () => {
   it('marks the PENDING order FAILED (guarded by status) and a retry gets the seat', async () => {
     state.tickets = 9
-    createPaymentMock.mockRejectedValueOnce(Object.assign(new Error('Provider error'), { code: 'PROVIDER_5XX' }))
+    vi.mocked(buildStartPayment).mockImplementationOnce(() => { throw new Error('Receipt lines do not sum') })
 
     const res = await post(single(1))
     expect(res.status).toBe(HTTP_STATUS_BAD_GATEWAY)
@@ -196,7 +196,7 @@ describe('SC-8/SC-9: a failed payment creation releases the hold', () => {
   })
 
   it('still answers 502 and logs when the release itself fails', async () => {
-    createPaymentMock.mockRejectedValueOnce(new Error('Timeout'))
+    vi.mocked(buildStartPayment).mockImplementationOnce(() => { throw new Error('bad config') })
     tx.order.updateMany.mockRejectedValueOnce(new Error('db down'))
     const res = await post(single(1))
     expect(res.status).toBe(HTTP_STATUS_BAD_GATEWAY)
@@ -205,14 +205,13 @@ describe('SC-8/SC-9: a failed payment creation releases the hold', () => {
 })
 
 describe('SC-10: happy path unchanged', () => {
-  it('200, no FAILED write, order becomes AWAITING_PAYMENT with the payment id', async () => {
+  it('200, no FAILED write, order becomes AWAITING_PAYMENT', async () => {
     const res = await post(single(2))
     expect(res.status).toBe(200)
     expect(failedWrites()).toHaveLength(0)
-    expect(createPaymentMock.mock.calls[0][0].idempotenceKey).toBe('order-1')
     expect(tx.order.update).toHaveBeenCalledWith({
       where: { id: 'order-1' },
-      data: { status: 'AWAITING_PAYMENT', yooKassaPaymentId: 'pay-order-1' },
+      data: { status: 'AWAITING_PAYMENT' },
     })
     expect(state.orders[0].status).toBe('AWAITING_PAYMENT')
   })

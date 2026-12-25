@@ -3,17 +3,21 @@ import { sendMail } from '@/lib/mail'
 import { createAppLogger } from '@/lib/appLogger'
 import { formatMoscowDayMonth, formatMoscowTime } from '@/lib/moscowTime'
 import type { Prisma, OrderStatus } from '@/generated/prisma/client'
-import type { ProviderPaymentStatus } from '@/lib/payments/yookassa/types'
+import type { ProviderPaymentStatus } from '@/lib/payments/types'
 
 const log = createAppLogger('payments:apply-result')
 
 export type { ProviderPaymentStatus }
 
 export interface ApplyPaymentResultInput {
-  paymentId: string
+  /** Robokassa InvId = Order.paymentInvId. */
+  invId: bigint
   status: ProviderPaymentStatus
   amountKopecks: number
+  /** Shp_orderId echoed by Robokassa: a consistency check only — the order is found by invId. */
   orderId?: string
+  /** Robokassa operation key, saved when the order becomes PAID (future refunds). */
+  opKey?: string
 }
 
 interface OrderRecord {
@@ -71,7 +75,14 @@ function logOversold(orderId: string, oversold: OversoldWalk[], minutesLate: num
 }
 
 /** What applyPaymentResult did — lets the reconciliation job tell "settled now" from "a webhook beat me". */
-export type ApplyPaymentOutcome = 'paid' | 'already-paid' | 'canceled' | 'amount-mismatch' | 'no-order' | 'pending'
+export type ApplyPaymentOutcome =
+  | 'paid'
+  | 'already-paid'
+  | 'canceled'
+  | 'amount-mismatch'
+  | 'no-order'
+  | 'order-mismatch'
+  | 'pending'
 
 type TransactionResult =
   | { outcome: 'paid'; orderId: string; userId: string; oversold: OversoldWalk[]; minutesLate: number }
@@ -84,25 +95,28 @@ type TransactionResult =
  */
 export async function applyPaymentResult(input: ApplyPaymentResultInput): Promise<ApplyPaymentOutcome> {
   const result = await prisma.$transaction(async (tx): Promise<TransactionResult> => {
-    const order = await findOrder(tx, input)
+    const invId = input.invId.toString()
+    const order = await findOrder(tx, input.invId)
     if (!order) {
       if (input.status === 'succeeded') {
         // Money was taken but there is no order to settle — needs a human.
-        log.error(`payment ${input.paymentId} succeeded but matches no order — manual review needed`, {
-          paymentId: input.paymentId,
+        log.error(`payment ${invId} succeeded but matches no order — manual review needed`, {
+          invId,
           orderId: input.orderId,
           amountKopecks: input.amountKopecks,
         })
       }
       return { outcome: 'no-order' }
     }
+    // The caller logs it: the route knows the request, the order is not touched.
+    if (input.orderId !== undefined && input.orderId !== order.id) return { outcome: 'order-mismatch' }
 
     if (input.status === 'pending') return { outcome: 'pending' }
     if (input.status === 'canceled') {
       await handleCanceled(tx, order)
       return { outcome: 'canceled' }
     }
-    return handleSucceeded(tx, order, input.amountKopecks, input.paymentId)
+    return handleSucceeded(tx, order, input.amountKopecks, invId, input.opKey)
   })
 
   if (result.outcome === 'paid') {
@@ -158,19 +172,12 @@ async function sendOrderPaidMail(orderId: string, userId: string): Promise<void>
   await sendMail({ kind: 'order-paid', to: user.email, data })
 }
 
-async function findOrder(
-  tx: Prisma.TransactionClient,
-  input: ApplyPaymentResultInput
-): Promise<OrderRecord | null> {
-  const byPaymentId = await tx.order.findUnique({ where: { yooKassaPaymentId: input.paymentId } })
-  if (byPaymentId) return byPaymentId as OrderRecord
-
-  if (input.orderId) {
-    const byOrderId = await tx.order.findUnique({ where: { id: input.orderId } })
-    if (byOrderId) return byOrderId as OrderRecord
-  }
-
-  return null
+/** paymentInvId exists from the moment the order row does, so there is no fallback lookup. */
+async function findOrder(tx: Prisma.TransactionClient, invId: bigint): Promise<OrderRecord | null> {
+  return tx.order.findUnique({
+    where: { paymentInvId: invId },
+    select: { id: true, userId: true, status: true, totalKopecks: true, expiresAt: true, paymentIssue: true },
+  })
 }
 
 async function handleCanceled(tx: Prisma.TransactionClient, order: OrderRecord): Promise<void> {
@@ -182,7 +189,8 @@ async function handleSucceeded(
   tx: Prisma.TransactionClient,
   order: OrderRecord,
   amountKopecks: number,
-  paymentId: string
+  invId: string,
+  opKey: string | undefined,
 ): Promise<TransactionResult> {
   // Pessimistic lock — concurrent webhook deliveries queue here; the second one
   // reads the PAID status committed by the first and exits without re-issuing tickets.
@@ -196,7 +204,7 @@ async function handleSucceeded(
     const alreadyFlagged = order.paymentIssue === issue
     await tx.order.update({ where: { id: order.id }, data: paymentIssueData(order, issue) })
 
-    const context = { orderId: order.id, paymentId, expectedKopecks: order.totalKopecks, receivedKopecks: amountKopecks }
+    const context = { orderId: order.id, invId, expectedKopecks: order.totalKopecks, receivedKopecks: amountKopecks }
     if (alreadyFlagged) {
       // Info, not error: no second alert email. Must not start like the «payment amount mismatch» alert query.
       log.info(`amount mismatch already flagged for order ${order.id}`, context)
@@ -212,7 +220,7 @@ async function handleSucceeded(
   // money was taken, so the order settles regardless of AWAITING_PAYMENT/EXPIRED.
   await tx.order.update({
     where: { id: order.id },
-    data: { status: 'PAID', paidAt: new Date() },
+    data: { status: 'PAID', paidAt: new Date(), ...(opKey !== undefined && { robokassaOpKey: opKey }) },
   })
 
   const items = await tx.orderItem.findMany({ where: { orderId: order.id } })

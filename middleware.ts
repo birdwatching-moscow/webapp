@@ -53,7 +53,8 @@ export default auth((req) => {
     "font-src 'self' https://api.fontshare.com https://cdn.fontshare.com https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://flagcdn.com https://upload.wikimedia.org https://unpkg.com https://storage.yandexcloud.net",
     "connect-src 'self'",
-    "frame-src 'self' https://music.yandex.ru https://embed.podcasts.apple.com",
+    // auth.robokassa.ru: the payment iframe. Its script needs no host: our nonce'd code adds it ('strict-dynamic').
+    "frame-src 'self' https://music.yandex.ru https://embed.podcasts.apple.com https://auth.robokassa.ru",
     "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",

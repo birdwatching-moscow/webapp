@@ -14,19 +14,14 @@ export function assertLocalDatabase(databaseUrl: string | undefined): void {
   }
 }
 
-/** A checkout rush creates one payment per winning buyer: only with a YooKassa test shop. Never echoes the key. */
-export function assertTestYooKassaKey(secretKey: string | undefined): void {
-  if (!secretKey?.startsWith('test_')) {
-    throw new Error('YOOKASSA_SECRET_KEY must be a YooKassa test-shop key (test_…); refusing to create real payments')
-  }
-}
+const SAFE_PAYMENT_MODES = new Set(['stub', 'test'])
 
 /**
  * A checkout rush creates one payment per winner. Safe when the app runs the built-in stub
- * (`YOOKASSA_MODE` unset or `stub`, the default in lib/env.ts), or live mode with a test shop.
+ * (`ROBOKASSA_MODE` unset or `stub`, the default in lib/env.ts) or Robokassa's test mode (IsTest=1,
+ * no money moves); `live` would create real invoices.
  */
-export function assertSafePayments({ mode, secretKey }: { mode?: string; secretKey?: string }): void {
-  if (mode === undefined || mode === '' || mode === 'stub') return
-  if (mode !== 'live') throw new Error(`YOOKASSA_MODE must be stub or live, got ${mode}`)
-  assertTestYooKassaKey(secretKey)
+export function assertSafePayments({ mode }: { mode?: string }): void {
+  if (mode === undefined || mode === '' || SAFE_PAYMENT_MODES.has(mode)) return
+  throw new Error(`ROBOKASSA_MODE must be stub or test for perf runs, got ${mode}`)
 }

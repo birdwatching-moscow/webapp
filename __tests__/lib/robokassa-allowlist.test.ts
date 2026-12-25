@@ -22,7 +22,7 @@ describe('isRobokassaIp (SC10)', () => {
     },
   )
 
-  it.each(['185.71.76.1', '77.75.156.11', '2a02:5180::1'])('YooKassa address %s is not allowed', (ip) => {
+  it.each(['185.71.76.1', '77.75.156.11', '2a02:5180::1'])('a former payment provider address %s is not allowed', (ip) => {
     expect(isRobokassaIp(ip)).toBe(false)
   })
 

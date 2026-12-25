@@ -26,7 +26,7 @@ async function explainNoUpdate(orderId: string): Promise<string> {
 
 /**
  * ADMIN or SUPERADMIN: mark an order's payment issue resolved with a short comment. Only records the
- * outcome — refunds happen in the ЮKassa dashboard. One conditional update, so two admins pressing at
+ * outcome — refunds happen in the Robokassa cabinet. One conditional update, so two admins pressing at
  * once cannot both "win". The audit line carries ids only, never the comment or the issue text.
  */
 export async function resolvePaymentIssue(

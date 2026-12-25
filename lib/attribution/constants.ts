@@ -22,7 +22,7 @@ export const UTM_VALUE_PATTERN = /^[a-z0-9_.-]+$/
 export const HOST_PATTERN = /^[a-z0-9.-]+$/
 
 /** Payment provider hosts: a buyer coming back from payment must never record them as the source. */
-export const PAYMENT_PROVIDER_HOSTS = ['yookassa.ru', 'yoomoney.ru'] as const
+export const PAYMENT_PROVIDER_HOSTS = ['robokassa.ru'] as const
 
 /**
  * Case-insensitive user-agent substrings of bots and link-preview fetchers.

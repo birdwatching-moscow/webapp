@@ -37,7 +37,7 @@ const order = (overrides: Record<string, unknown> = {}) => ({
   userId: 'user-1',
   status: 'AWAITING_PAYMENT',
   totalKopecks: 150000,
-  yooKassaPaymentId: 'pay-1',
+  paymentInvId: BigInt(101),
   expiresAt: new Date(Date.now() + 60_000),
   paymentIssue: null as string | null,
   ...overrides,
@@ -49,7 +49,7 @@ const stored = (overrides: Record<string, unknown>) => {
 }
 
 const pay = (amountKopecks: number) =>
-  applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks, orderId: 'order-1' })
+  applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks, orderId: 'order-1' })
 
 const issueWrite = () => tx.order.update.mock.calls.find(([a]) => typeof a.data?.paymentIssue === 'string')?.[0].data as Record<string, unknown>
 const mismatchAlerts = () => log.error.mock.calls.filter(([m]) => String(m).startsWith('payment amount mismatch'))
@@ -90,7 +90,7 @@ describe('the same mismatch again is not re-alerted (SC-2, SC-4)', () => {
     expect(log.error).not.toHaveBeenCalled()
     expect(log.info).toHaveBeenCalledTimes(1)
     expect(log.info).toHaveBeenCalledWith(REPEAT, {
-      orderId: 'order-1', paymentId: 'pay-1', expectedKopecks: 150000, receivedKopecks: 100,
+      orderId: 'order-1', invId: '101', expectedKopecks: 150000, receivedKopecks: 100,
     })
     const data = issueWrite()
     expect(data.paymentIssue).toBe(TEXT_100)
@@ -144,7 +144,7 @@ describe('unchanged paths (SC-7)', () => {
 
   it('canceled still marks the order FAILED', async () => {
     stored({ paymentIssue: TEXT_100 })
-    await expect(applyPaymentResult({ paymentId: 'pay-1', status: 'canceled', amountKopecks: 100, orderId: 'order-1' })).resolves.toBe('canceled')
+    await expect(applyPaymentResult({ invId: BigInt(101), status: 'canceled', amountKopecks: 100, orderId: 'order-1' })).resolves.toBe('canceled')
     expect(tx.order.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'FAILED' } }))
   })
 })

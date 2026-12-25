@@ -17,9 +17,11 @@ const ALERTS_LABEL = 'Алерты'
 const SITE_EMAILS = [
   'payment amount mismatch for order …',
   'payment … succeeded but matches no order',
-  'webhook processing failed for payment … / webhook notification failed validation',
+  'robokassa result processing failed for invoice … / robokassa result failed validation',
+  'robokassa result signature mismatch',
+  'robokassa result order mismatch: invoice … / robokassa result has invalid amount: invoice …',
   'payment reconciliation failed for order … / payment reconciliation run failed',
-  'ЮKassa create payment failed',
+  'Robokassa create payment failed',
   'checkout widget failed',
   'unhandled server error in …',
   'walk reminder not sent / walk reminders run failed',
@@ -48,7 +50,7 @@ const EXPECTED_ALERTS = [
   'Rate-limit burst',
   'Email-code anomaly',
   'Cron endpoint probing',
-  'ЮKassa IP not allowlisted',
+  'Robokassa IP not allowlisted',
   'Email sending failed',
   'Payment reconciled',
   'Browser errors spike',
@@ -113,6 +115,19 @@ describe('alerts content — order lookup hint (admin-order-lookup SC-16)', () =
   it.each(['Payment reconciled', 'Walk oversold'])('«%s» tells the admin to look the order up in «Покупки»', (name) => {
     const alert = allAlerts().find(a => a.name === name)
     expect(alert?.action).toContain('Покупки')
+  })
+})
+
+describe('alerts content — Robokassa (robokassa-payment SC46)', () => {
+  it('names the payment provider as Robokassa only', () => {
+    const text = JSON.stringify(ALERT_GROUPS)
+    expect(text).toContain('Robokassa')
+    expect(text).not.toMatch(/Kassa/)
+  })
+
+  it('the signature mismatch entry says payments stop until the passwords are fixed', () => {
+    const alert = allAlerts().find(a => a.name === 'robokassa result signature mismatch')
+    expect(`${alert?.when} ${alert?.action}`).toMatch(/парол/)
   })
 })
 

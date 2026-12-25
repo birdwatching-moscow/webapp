@@ -31,7 +31,7 @@ describe('perf.yml (SC16)', () => {
   })
 
   it('pays only through the stub and uses no repository secrets', () => {
-    expect(workflow()).toMatch(/YOOKASSA_MODE: stub/)
+    expect(workflow()).toMatch(/ROBOKASSA_MODE: stub/)
     expect(workflow()).not.toContain('secrets.')
   })
 

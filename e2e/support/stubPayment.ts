@@ -1,8 +1,10 @@
-// Helpers for the YOOKASSA_MODE=stub payment flow. No Playwright runtime import: Vitest tests this file.
+// Helpers for the ROBOKASSA_MODE=stub payment flow. No Playwright runtime import: Vitest tests this file.
 
 const CHECKOUT = '/api/checkout'
-const WEBHOOK = '/api/payments/yookassa/webhook'
-const STUB_PAGE = /^\/dev\/yookassa\/(stub_[^/]+)$/
+const STUB_CANCEL = '/api/dev/robokassa/cancel'
+const STUB_PAGE = /^\/dev\/robokassa\/(\d+)$/
+// stubUrl is same-origin and relative; any base resolves it
+const URL_BASE = 'http://localhost'
 
 const HTTP_TOO_MANY_REQUESTS = 429
 const MAX_RETRIES = 2
@@ -14,7 +16,7 @@ type ResponseLike = { status(): number; headers(): Record<string, string> }
 type RequestOptions = { data: unknown; headers?: Record<string, string> }
 type PostClient<R extends ResponseLike> = { post(url: string, options: RequestOptions): Promise<R> }
 
-export type StubPayment = { paymentId: string; orderId: string; amount: string }
+export type StubPayment = { invId: string; orderId: string; amount: string }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -40,27 +42,21 @@ export async function postCheckout<R extends ResponseLike>(
   return res
 }
 
-/** The payment the stub confirmation URL (/dev/yookassa/<paymentId>?orderId=…&amount=…) stands for. */
+/** The payment the stub page URL (/dev/robokassa/<invId>?orderId=…&amount=…, relative or absolute) stands for. */
 export function parseStubPaymentUrl(url: string): StubPayment {
-  const parsed = new URL(url)
-  const paymentId = STUB_PAGE.exec(parsed.pathname)?.[1]
+  const parsed = new URL(url, URL_BASE)
+  const invId = STUB_PAGE.exec(parsed.pathname)?.[1]
   const orderId = parsed.searchParams.get('orderId')
   const amount = parsed.searchParams.get('amount')
-  if (!paymentId || !orderId || !amount) throw new Error(`Not a stub payment URL: ${url}`)
-  return { paymentId, orderId, amount }
+  if (!invId || !orderId || !amount) throw new Error(`Not a stub payment URL: ${url}`)
+  return { invId, orderId, amount }
 }
 
-/** Sends the stub page's «Отменить» notification: the order becomes FAILED and its seats are free again. */
+/** Presses the stub page's «Отменить» through its route: the order becomes FAILED and its seats are free again. */
 export async function cancelStubPayment<R extends ResponseLike>(
   client: PostClient<R>,
-  { paymentId, orderId, amount }: StubPayment,
+  { invId, orderId }: StubPayment,
 ): Promise<void> {
-  const res = await client.post(WEBHOOK, {
-    data: {
-      type: 'notification',
-      event: 'payment.canceled',
-      object: { id: paymentId, status: 'canceled', amount: { value: amount, currency: 'RUB' }, metadata: { orderId } },
-    },
-  })
-  if (res.status() !== 200) throw new Error(`Cancelling stub payment ${paymentId} failed with ${res.status()}`)
+  const res = await client.post(STUB_CANCEL, { data: { invId, orderId } })
+  if (res.status() !== 200) throw new Error(`Cancelling stub invoice ${invId} failed with ${res.status()}`)
 }

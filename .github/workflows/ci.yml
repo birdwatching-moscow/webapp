@@ -89,8 +89,8 @@ jobs:
       APP_URL: http://localhost:3000
       BASE_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      YOOKASSA_MODE: stub
-      YOOKASSA_VERIFY_IP: 'false'
+      ROBOKASSA_MODE: stub
+      ROBOKASSA_VERIFY_IP: 'false'
 
     steps:
       - uses: actions/checkout@v4
@@ -181,8 +181,8 @@ jobs:
       APP_URL: http://localhost:3000
       BASE_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      YOOKASSA_MODE: stub
-      YOOKASSA_VERIFY_IP: 'false'
+      ROBOKASSA_MODE: stub
+      ROBOKASSA_VERIFY_IP: 'false'
 
     steps:
       - uses: actions/checkout@v4

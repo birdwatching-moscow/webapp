@@ -10,9 +10,12 @@ vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated'
 vi.mock('@/lib/api/reportClientError', () => ({ reportClientError: reportMock }))
 vi.mock('@/hooks/useClientErrorReporter', () => ({ useClientErrorReporter: reporterHookMock }))
 vi.mock('@/components/auth/AuthFlow', () => ({ AuthFlow: () => null }))
-vi.mock('@/components/purchase/YookassaWidget', () => ({
-  YookassaWidget: ({ onFail }: { onFail: (error: string) => void }) => (
-    <button type="button" onClick={() => onFail('widget_error')}>fail widget</button>
+vi.mock('@/hooks/useOrderStatus', () => ({
+  useOrderStatus: () => ({ status: null, error: false, timedOut: false, retry: vi.fn() }),
+}))
+vi.mock('@/components/purchase/RobokassaWidget', () => ({
+  RobokassaWidget: ({ onFail }: { onFail: (error: string) => void }) => (
+    <button type="button" onClick={() => onFail('script_load_error')}>fail widget</button>
   ),
 }))
 
@@ -21,7 +24,9 @@ import { CheckoutModal } from '@/components/purchase/CheckoutModal'
 const ORDER_ID = '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab'
 const EXPECTED_REF = 'BW-90AB'
 
-const renderModal = (onProceed = vi.fn().mockResolvedValue({ confirmationToken: 'ct_1', orderId: ORDER_ID })) =>
+const PAYMENT = { mode: 'live', params: { InvId: '101', Shp_orderId: ORDER_ID } }
+
+const renderModal = (onProceed = vi.fn().mockResolvedValue({ orderId: ORDER_ID, payment: PAYMENT })) =>
   render(
     <CheckoutModal
       open
@@ -50,7 +55,7 @@ describe('CheckoutModal — widget failure is reported (SC-A13)', () => {
       page: 'checkout',
       source: 'checkout-widget',
       errorRef: EXPECTED_REF,
-      detail: 'widget_error',
+      detail: 'script_load_error',
     }))
     expect(screen.getByText('Не удалось загрузить оплату')).toBeInTheDocument()
   })
@@ -70,6 +75,16 @@ describe('CheckoutModal — widget failure is reported (SC-A13)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Попробовать ещё раз' }))
     fireEvent.click(await screen.findByRole('button', { name: 'fail widget' }))
     expect(await screen.findByText(`Номер обращения: ${EXPECTED_REF}`)).toBeInTheDocument()
+  })
+
+  it('retrying after the first failure remounts the widget for the same order (SC35)', async () => {
+    const onProceed = vi.fn().mockResolvedValue({ orderId: ORDER_ID, payment: PAYMENT })
+    renderModal(onProceed)
+    fireEvent.click(screen.getByRole('button', { name: 'Оплатить' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'fail widget' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Попробовать ещё раз' }))
+    expect(await screen.findByRole('button', { name: 'fail widget' })).toBeInTheDocument()
+    expect(onProceed).toHaveBeenCalledTimes(1)
   })
 
   it('mounts the window error reporter for the checkout page while open', () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { assertLocalDatabase, assertSafePayments, assertTestYooKassaKey } from '@/perf/scripts/lib/guards'
+import { assertLocalDatabase, assertSafePayments } from '@/perf/scripts/lib/guards'
 
-// performance-testing SC3: perf scripts write only to a local DB, and only with a YooKassa test shop.
+// performance-testing SC3: perf scripts write only to a local DB, and never with real payments.
 
 describe('assertLocalDatabase', () => {
   it.each([
@@ -34,43 +34,22 @@ describe('assertLocalDatabase', () => {
   })
 })
 
-describe('assertTestYooKassaKey', () => {
-  it('accepts a test-shop key', () => {
-    expect(() => assertTestYooKassaKey('test_abc123')).not.toThrow()
-  })
-
-  it.each(['live_abc123', '', undefined])('rejects %s', (key) => {
-    expect(() => assertTestYooKassaKey(key)).toThrow(/test/i)
-  })
-
-  it('never echoes the key', () => {
-    try {
-      assertTestYooKassaKey('live_topsecret')
-    } catch (err) {
-      expect(String(err)).not.toContain('topsecret')
-    }
-  })
-})
-
-// [R2] SC3: the app's stub (default) never reaches YooKassa; live mode only with a test shop.
+// [R2] SC3 + robokassa-payment SC47: the stub (default) never reaches Robokassa, and test mode
+// (IsTest=1) moves no money; live mode would create real invoices.
 describe('assertSafePayments', () => {
   it.each([
-    ['unset', undefined, undefined],
-    ['stub', 'stub', undefined],
-    ['stub, even with a live key lying around', 'stub', 'live_abc'],
-    ['live with a test-shop key', 'live', 'test_abc'],
-  ])('accepts %s', (_name, mode, secretKey) => {
-    expect(() => assertSafePayments({ mode, secretKey })).not.toThrow()
+    ['unset', undefined],
+    ['stub', 'stub'],
+    ['test', 'test'],
+  ])('accepts %s', (_name, mode) => {
+    expect(() => assertSafePayments({ mode })).not.toThrow()
   })
 
-  it.each([
-    ['live with a live key', 'live', 'live_abc'],
-    ['live without a key', 'live', undefined],
-  ])('rejects %s', (_name, mode, secretKey) => {
-    expect(() => assertSafePayments({ mode, secretKey })).toThrow(/test/i)
+  it('rejects live mode', () => {
+    expect(() => assertSafePayments({ mode: 'live' })).toThrow(/ROBOKASSA_MODE/)
   })
 
   it('rejects an unknown mode', () => {
-    expect(() => assertSafePayments({ mode: 'sandbox', secretKey: 'test_abc' })).toThrow(/YOOKASSA_MODE/)
+    expect(() => assertSafePayments({ mode: 'sandbox' })).toThrow(/ROBOKASSA_MODE/)
   })
 })

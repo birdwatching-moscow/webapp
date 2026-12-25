@@ -1,5 +1,4 @@
 import { test, expect } from '../../fixtures'
-import { CHECKOUT_LABELS } from '@/lib/checkout-labels'
 import {
   CheckoutErrorCodeResponseSchema,
   CheckoutSuccessResponseSchema,
@@ -16,15 +15,15 @@ import {
 // SC3, SC4 on the hold walk (capacity 1, never paid for). Every order a test opens is
 // cancelled afterwards, also when the test fails, so the next test (or retry) finds the seat free.
 
-const RETURN_TIMEOUT_MS = 15_000
+const STATUS_TIMEOUT_MS = 15_000 // the modal polls the order every 2 s
 const HOLD_ONE = { data: { walkId: HOLD_WALK.id, quantity: 1 } }
 
 let opened: StubPayment[] = []
 
-const confirmationOf = (body: unknown): StubPayment => {
-  const checkout = CheckoutSuccessResponseSchema.parse(body)
-  if (!('confirmationUrl' in checkout)) throw new Error('stub mode must return confirmationUrl')
-  return parseStubPaymentUrl(checkout.confirmationUrl)
+const stubPaymentOf = (body: unknown): StubPayment => {
+  const { payment } = CheckoutSuccessResponseSchema.parse(body)
+  if (!payment.stubUrl) throw new Error('stub mode must return payment.stubUrl')
+  return parseStubPaymentUrl(payment.stubUrl)
 }
 
 test.afterEach(async ({ request }) => {
@@ -37,14 +36,13 @@ test('a declined payment shows the failure and releases the seat', async ({
   walkPage,
   checkoutModal,
   stubPaymentPage,
-  checkoutReturnPage,
   profilePage,
 }) => {
   await walkPage.goto(HOLD_WALK.slug)
   await walkPage.setQuantity(ADULT_TICKET, 1)
   await walkPage.buyButton.click()
   await checkoutModal.payButton.click()
-  const payment = await stubPaymentPage.waitForRedirect()
+  const payment = await stubPaymentPage.waitForPayment()
   opened.push(payment)
 
   // While the order waits for payment, its seat is held
@@ -53,10 +51,8 @@ test('a declined payment shows the failure and releases the seat', async ({
   expect(CheckoutErrorCodeResponseSchema.parse(await held.json()).code).toBe('CAPACITY_EXCEEDED')
 
   await stubPaymentPage.cancelButton.click()
-  await expect(stubPaymentPage.status).toHaveText(CHECKOUT_LABELS.devStub.result)
 
-  await checkoutReturnPage.goto(payment.orderId)
-  await expect(checkoutReturnPage.message).toHaveText(CHECKOUT_LABELS.return.failed, { timeout: RETURN_TIMEOUT_MS })
+  await expect(checkoutModal.failedMessage).toBeVisible({ timeout: STATUS_TIMEOUT_MS })
 
   const order = await page.request.get(`/api/orders/${payment.orderId}`)
   expect(OrderStatusResponseSchema.parse(await order.json()).status).toBe('FAILED')
@@ -68,7 +64,7 @@ test('a declined payment shows the failure and releases the seat', async ({
   // The seat is free again
   const again = await postCheckout(page.request, HOLD_ONE)
   expect(again.status()).toBe(200)
-  opened.push(confirmationOf(await again.json()))
+  opened.push(stubPaymentOf(await again.json()))
 })
 
 test('a walk that filled up meanwhile closes the modal and says so', async ({ page, walkPage, checkoutModal }) => {
@@ -79,7 +75,7 @@ test('a walk that filled up meanwhile closes the modal and says so', async ({ pa
   // Someone else takes the last seat after the page was loaded
   const hold = await postCheckout(page.request, HOLD_ONE)
   expect(hold.status()).toBe(200)
-  opened.push(confirmationOf(await hold.json()))
+  opened.push(stubPaymentOf(await hold.json()))
 
   await walkPage.buyButton.click()
   await checkoutModal.payButton.click()

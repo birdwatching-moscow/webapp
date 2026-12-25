@@ -27,7 +27,8 @@ const ORDER = {
   createdAt: new Date('2026-12-10T10:00:00Z'),
   paidAt: new Date('2026-12-10T10:05:00Z'),
   expiresAt: new Date('2026-12-10T10:15:00Z'),
-  yooKassaPaymentId: 'pay-abc',
+  paymentInvId: BigInt(101),
+  robokassaOpKey: 'op-key-1' as string | null,
   paymentIssue: null as string | null,
   _count: { tickets: 3 },
   orderItems: [
@@ -79,15 +80,17 @@ describe('/admin/orders/[id] — order fields (SC-8)', () => {
     expect(fieldValue('Создан').querySelector('time')).toHaveAttribute('dateTime', ORDER.createdAt.toISOString())
     expect(fieldValue('Оплачен').querySelector('time')).toHaveAttribute('dateTime', ORDER.paidAt.toISOString())
     expect(fieldValue('Оплатить до').querySelector('time')).toHaveAttribute('dateTime', ORDER.expiresAt.toISOString())
-    expect(fieldValue('Платёж ЮKassa')).toHaveTextContent('pay-abc')
+    expect(fieldValue('Счёт Robokassa')).toHaveTextContent('101')
+    expect(fieldValue('OpKey Robokassa')).toHaveTextContent('op-key-1')
     expect(fieldValue('Билетов')).toHaveTextContent('3')
   })
 
-  it('shows «—» for a missing payment time and payment id', async () => {
-    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, status: 'PENDING', paidAt: null, yooKassaPaymentId: null })
+  it('shows «—» for a missing payment time and OpKey (robokassa-payment SC46)', async () => {
+    prismaMock.order.findUnique.mockResolvedValue({ ...ORDER, status: 'PENDING', paidAt: null, robokassaOpKey: null })
     await renderPage()
     expect(fieldValue('Оплачен')).toHaveTextContent('—')
-    expect(fieldValue('Платёж ЮKassa')).toHaveTextContent('—')
+    expect(fieldValue('Счёт Robokassa')).toHaveTextContent('101')
+    expect(fieldValue('OpKey Robokassa')).toHaveTextContent('—')
   })
 })
 
@@ -164,10 +167,11 @@ describe('/admin/orders/[id] — data access (SC-13)', () => {
     expect(where).toEqual({ id: UUID })
     // Changed with human OK (resolve-payment-issues SC-14): three resolution fields added.
     // Changed with human OK (order-source-tracking SC-22): four source fields added.
+    // Changed with human OK (robokassa-payment SC46, spec approved): old payment id -> paymentInvId, robokassaOpKey.
     expect(Object.keys(select).sort()).toEqual([
-      '_count', 'campaign', 'createdAt', 'expiresAt', 'id', 'medium', 'orderItems', 'paidAt', 'paymentIssue',
+      '_count', 'campaign', 'createdAt', 'expiresAt', 'id', 'medium', 'orderItems', 'paidAt', 'paymentInvId', 'paymentIssue',
       'paymentIssueResolution', 'paymentIssueResolvedAt', 'paymentIssueResolvedBy',
-      'referrerHost', 'source', 'status', 'totalKopecks', 'user', 'yooKassaPaymentId',
+      'referrerHost', 'robokassaOpKey', 'source', 'status', 'totalKopecks', 'user',
     ])
     expect(select.paymentIssueResolvedBy).toEqual({ select: { name: true } })
     expect(Object.keys(select.user.select).sort()).toEqual(['deletedAt', 'email', 'id', 'name', 'role'])

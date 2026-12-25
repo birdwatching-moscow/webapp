@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { authMock, checkRateLimitMock, createPaymentMock } = vi.hoisted(() => ({
+const { authMock, checkRateLimitMock } = vi.hoisted(() => ({
   authMock: vi.fn(),
   checkRateLimitMock: vi.fn(),
-  createPaymentMock: vi.fn(),
 }))
 
 const txMock = {
@@ -21,7 +20,6 @@ const prismaMock = {
 vi.mock('@/lib/auth', () => ({ auth: authMock }))
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: checkRateLimitMock }))
-vi.mock('@/lib/payments/yookassa', () => ({ createPayment: createPaymentMock }))
 
 import { POST } from '@/app/api/checkout/route'
 import { ATTRIBUTION_COOKIE_NAME } from '@/lib/attribution/constants'
@@ -31,7 +29,7 @@ const SESSION = { user: { id: 'user-1', email: 'a@test.com', name: 'A', role: 'U
 const WALK_ID = '00000000-0000-4000-8000-000000000000'
 const FUTURE = new Date(Date.now() + 24 * 60 * 60 * 1000)
 const WALK = { id: WALK_ID, title: 'Лесная прогулка', priceKopecks: 75000, capacity: 10, status: 'ACTIVE', startsAt: FUTURE }
-const ORDER = { id: 'order-1', totalKopecks: 150000, status: 'PENDING', yooKassaPaymentId: null }
+const ORDER = { id: 'order-1', totalKopecks: 150000, status: 'PENDING', paymentInvId: BigInt(101), expiresAt: FUTURE }
 const NONE = { source: null, medium: null, campaign: null, referrerHost: null }
 
 const SINGLE = { walkId: WALK_ID, quantity: 2, hasBinoculars: true }
@@ -64,9 +62,8 @@ beforeEach(() => {
     ...ORDER, totalKopecks: data.totalKopecks,
   }))
   txMock.order.findFirst.mockResolvedValue(null)
-  txMock.order.update.mockResolvedValue({ ...ORDER, status: 'AWAITING_PAYMENT', yooKassaPaymentId: 'pay-abc' })
+  txMock.order.update.mockResolvedValue({ ...ORDER, status: 'AWAITING_PAYMENT' })
   txMock.$executeRaw.mockResolvedValue(undefined)
-  createPaymentMock.mockResolvedValue({ id: 'pay-abc', status: 'pending', confirmationToken: 'tok' })
 })
 
 describe('checkout saves the source from bw_src (SC-11)', () => {
@@ -81,7 +78,7 @@ describe('checkout never fails because of bw_src (SC-12, SC-13)', () => {
   it('no cookie header → four nulls, same response', async () => {
     const res = await POST(makeRequest(SINGLE))
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ orderId: 'order-1', confirmationToken: 'tok' })
+    expect(await res.json()).toMatchObject({ orderId: 'order-1', payment: { params: { InvId: '101' } } })
     expect(savedSource()).toEqual(NONE)
   })
 

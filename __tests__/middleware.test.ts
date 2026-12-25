@@ -103,3 +103,26 @@ describe('middleware CSP headers', () => {
     expect(csp).toContain('https://storage.yandexcloud.net')
   })
 })
+
+// Spec: dev/specs/robokassa-payment/spec.md — SC41.
+describe('middleware CSP — Robokassa iframe (SC41)', () => {
+  const directive = (csp: string, name: string) =>
+    csp.split(';').map(part => part.trim()).find(part => part.startsWith(`${name} `)) ?? ''
+
+  const cspFor = async (pathname: string) => {
+    const res = await (middleware as unknown as (r: FakeReq) => Promise<Response>)(makeReq(pathname))
+    return res.headers.get('content-security-policy') ?? ''
+  }
+
+  it('frame-src allows auth.robokassa.ru and keeps the existing embeds; script-src gains no host', async () => {
+    const csp = await cspFor('/walks/some-walk')
+    expect(directive(csp, 'frame-src').split(/\s+/)).toEqual(expect.arrayContaining([
+      "'self'", 'https://auth.robokassa.ru', 'https://music.yandex.ru', 'https://embed.podcasts.apple.com',
+    ]))
+    // The iframe script is added from our own nonce'd code, which 'strict-dynamic' trusts: no host needed.
+    const scriptSrc = directive(csp, 'script-src')
+    expect(scriptSrc).toMatch(/'nonce-[^']+'/)
+    expect(scriptSrc).toContain("'strict-dynamic'")
+    expect(scriptSrc).not.toMatch(/https?:/)
+  })
+})

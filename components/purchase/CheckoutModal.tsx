@@ -5,33 +5,39 @@ import { useSession } from 'next-auth/react'
 import { CloseIcon } from '@/components/icons/CloseIcon'
 import { Button } from '@/components/ui/buttons/Button'
 import { AuthFlow, type AuthFlowStep } from '@/components/auth/AuthFlow'
-import { YookassaWidget } from './YookassaWidget'
+import { RobokassaWidget } from './RobokassaWidget'
 import { formatKopecksShort } from '@/utils/formatMoney'
-import { API_ROUTES, ROUTES } from '@/utils/routes'
+import { ROUTES } from '@/utils/routes'
 import { reportClientError } from '@/lib/api/reportClientError'
 import { makeSupportReference } from '@/utils/supportReference'
 import { useClientErrorReporter } from '@/hooks/useClientErrorReporter'
+import { useOrderStatus } from '@/hooks/useOrderStatus'
+import { PAYMENT_HOLD_MINUTES, PAYMENT_POLL_GRACE_SECONDS } from '@/lib/constants'
+import type { CheckoutSuccessResponse } from '@/types/checkout'
 import styles from './CheckoutModal.module.css'
 
-const PAYMENT_HOLD_SECONDS = 15 * 60
-const POLL_INTERVAL_MS = 3000
-const MAX_POLL_ATTEMPTS = 20
+const SECONDS_PER_MINUTE = 60
+const MS_PER_SECOND = 1000
+const PAYMENT_HOLD_SECONDS = PAYMENT_HOLD_MINUTES * SECONDS_PER_MINUTE
+// Polling outlives the countdown by the grace period: a last-second payment still shows as paid.
+const MAX_POLL_MS = (PAYMENT_HOLD_SECONDS + PAYMENT_POLL_GRACE_SECONDS) * MS_PER_SECOND
+const TIMER_URGENT_SECONDS = 120
 const SUPPORT_EMAIL = 'birdwatching@mail.ru'
 
 function formatTimer(seconds: number): string {
-  const m = Math.floor(seconds / 60).toString().padStart(2, '0')
-  const s = (seconds % 60).toString().padStart(2, '0')
+  const m = Math.floor(seconds / SECONDS_PER_MINUTE).toString().padStart(2, '0')
+  const s = (seconds % SECONDS_PER_MINUTE).toString().padStart(2, '0')
   return `${m}:${s}`
 }
 
 export type TicketLine = { label: string; quantity: number }
 
-type PaymentCheck = 'idle' | 'checking' | 'paid' | 'failed' | 'stopped'
+type View = 'start' | 'awaiting' | 'widget-error' | 'paid' | 'failed' | 'expired' | 'stopped'
 
 type Props = {
   open: boolean
   onClose: () => void
-  onProceed: () => Promise<{ confirmationToken: string; orderId: string } | null>
+  onProceed: () => Promise<CheckoutSuccessResponse | null>
   walkSlug: string
   walkTitle: string
   walkDate: string
@@ -42,8 +48,6 @@ type Props = {
 export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, walkDate, tickets, totalKopecks }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
-  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pollAttemptsRef = useRef(0)
 
   const { status } = useSession()
   const isLoggedIn = status === 'authenticated'
@@ -52,15 +56,24 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
   const [flow, setFlow] = useState<AuthFlowStep>('sign-in')
   const [authEmail, setAuthEmail] = useState('')
   const [proceedLoading, setProceedLoading] = useState(false)
-  const [confirmationToken, setConfirmationToken] = useState<string | null>(null)
-  const [orderId, setOrderId] = useState<string | null>(null)
-  const [paymentCheck, setPaymentCheck] = useState<PaymentCheck>('idle')
+  const [checkout, setCheckout] = useState<CheckoutSuccessResponse | null>(null)
   const [widgetError, setWidgetError] = useState<string | null>(null)
   const [widgetFailCount, setWidgetFailCount] = useState(0)
+  const [widgetKey, setWidgetKey] = useState(0)
   const [errorRef, setErrorRef] = useState<string | null>(null)
   const [timeLeft, setTimeLeft] = useState(PAYMENT_HOLD_SECONDS)
-  const [isExpired, setIsExpired] = useState(false)
-  const [isCanceled, setIsCanceled] = useState(false)
+
+  const orderId = checkout?.orderId ?? null
+  // Robokassa's form reports nothing to the page: the order status is the only source of the outcome.
+  const order = useOrderStatus(open ? orderId : null, { maxPollMs: MAX_POLL_MS })
+
+  const resetPayment = () => {
+    setCheckout(null)
+    setWidgetError(null)
+    setWidgetFailCount(0)
+    setErrorRef(null)
+    setTimeLeft(PAYMENT_HOLD_SECONDS)
+  }
 
   // Reset all state when the modal closes (adjusting state on a prop change during render,
   // as recommended over an effect: https://react.dev/learn/you-might-not-need-an-effect).
@@ -70,94 +83,38 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
     if (!open) {
       setFlow('sign-in')
       setAuthEmail('')
-      setConfirmationToken(null)
-      setOrderId(null)
-      setPaymentCheck('idle')
-      setWidgetError(null)
-      setWidgetFailCount(0)
-      setErrorRef(null)
-      setTimeLeft(PAYMENT_HOLD_SECONDS)
-      setIsExpired(false)
-      setIsCanceled(false)
+      resetPayment()
     }
   }
 
-  // Refs are not render state — clear pending polling after the modal closes.
-  useEffect(() => {
-    if (open) return
-    pollAttemptsRef.current = 0
-    if (pollTimeoutRef.current) {
-      clearTimeout(pollTimeoutRef.current)
-      pollTimeoutRef.current = null
-    }
-  }, [open])
+  const view: View =
+    order.status === 'PAID' ? 'paid'
+    : order.status === 'FAILED' ? 'failed'
+    : order.status === 'EXPIRED' || (checkout && timeLeft <= 0) ? 'expired'
+    : order.timedOut ? 'stopped'
+    : widgetError ? 'widget-error'
+    : checkout ? 'awaiting'
+    : 'start'
 
-  // Restart the countdown each time the widget becomes visible.
-  const timerToken = confirmationToken && paymentCheck === 'idle' ? confirmationToken : null
-  const [prevTimerToken, setPrevTimerToken] = useState(timerToken)
-  if (timerToken !== prevTimerToken) {
-    setPrevTimerToken(timerToken)
-    if (timerToken) setTimeLeft(PAYMENT_HOLD_SECONDS)
-  }
-
-  // Timer — only while widget is visible
+  // Countdown for each new payment (resetPayment put timeLeft back to the full hold before it was
+  // created); it stops at 0 while polling goes on through the grace period.
   useEffect(() => {
-    if (!confirmationToken || paymentCheck !== 'idle') return
+    if (!orderId) return
     let remaining = PAYMENT_HOLD_SECONDS
     const id = setInterval(() => {
       remaining -= 1
       setTimeLeft(remaining)
-      if (remaining <= 0) {
-        clearInterval(id)
-        setIsExpired(true)
-      }
-    }, 1000)
+      if (remaining <= 0) clearInterval(id)
+    }, MS_PER_SECOND)
     return () => clearInterval(id)
-  }, [confirmationToken, paymentCheck])
-
-  // Poll order status while checking
-  useEffect(() => {
-    if (paymentCheck !== 'checking' || !orderId) return
-
-    pollAttemptsRef.current = 0
-
-    const poll = async () => {
-      if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) {
-        setPaymentCheck('stopped')
-        return
-      }
-      pollAttemptsRef.current += 1
-
-      try {
-        const res = await fetch(API_ROUTES.orders(orderId))
-        if (res.ok) {
-          const data = await res.json() as { status: string }
-          if (data.status === 'PAID') { setPaymentCheck('paid'); return }
-          if (data.status === 'FAILED') { setPaymentCheck('failed'); return }
-          if (data.status === 'EXPIRED') { setIsExpired(true); return }
-        }
-      } catch {
-        // network error — keep polling
-      }
-
-      pollTimeoutRef.current = setTimeout(poll, POLL_INTERVAL_MS)
-    }
-
-    pollTimeoutRef.current = setTimeout(poll, POLL_INTERVAL_MS)
-    return () => {
-      if (pollTimeoutRef.current) {
-        clearTimeout(pollTimeoutRef.current)
-        pollTimeoutRef.current = null
-      }
-    }
-  }, [paymentCheck, orderId])
+  }, [orderId])
 
   // Return focus to close button after resolution
   useEffect(() => {
-    if (paymentCheck === 'paid' || paymentCheck === 'failed' || paymentCheck === 'stopped') {
+    if (view === 'paid' || view === 'failed' || view === 'stopped') {
       closeBtnRef.current?.focus()
     }
-  }, [paymentCheck])
+  }, [view])
 
   useEffect(() => {
     if (!open) return
@@ -166,13 +123,12 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
     return () => { document.body.style.overflow = prev }
   }, [open])
 
-  // Escape — disabled during payment checking
   useEffect(() => {
-    if (!open || paymentCheck === 'checking') return
+    if (!open) return
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [open, onClose, paymentCheck])
+  }, [open, onClose])
 
   // Focus trap — excludes disabled buttons
   useEffect(() => {
@@ -180,7 +136,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
     const el = dialogRef.current
     if (!el) return
     const focusable = el.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      'button:not([disabled]), [href], input, select, textarea, iframe, [tabindex]:not([tabindex="-1"])'
     )
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
@@ -192,22 +148,9 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
       }
     }
     document.addEventListener('keydown', trap)
-    // When no focusable elements (checking state), focus the dialog itself
     ;(first ?? el).focus()
     return () => document.removeEventListener('keydown', trap)
-  }, [open, flow, isLoggedIn, paymentCheck])
-
-  const resetForRetry = () => {
-    setPaymentCheck('idle')
-    setConfirmationToken(null)
-    setOrderId(null)
-    setWidgetError(null)
-    setWidgetFailCount(0)
-    setErrorRef(null)
-    setTimeLeft(PAYMENT_HOLD_SECONDS)
-    setIsExpired(false)
-    setIsCanceled(false)
-  }
+  }, [open, flow, isLoggedIn, view])
 
   const triggerWidgetError = (error: string, currentOrderId: string | null) => {
     const ref = errorRef ?? (currentOrderId ? makeSupportReference(currentOrderId) : 'BW-' + Math.random().toString(36).slice(2, 6).toUpperCase())
@@ -222,14 +165,26 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
     try {
       const result = await onProceed()
       if (result) {
-        setConfirmationToken(result.confirmationToken)
-        setOrderId(result.orderId)
+        setCheckout(result)
       } else {
         triggerWidgetError('load_error', orderId)
       }
     } finally {
       setProceedLoading(false)
     }
+  }
+
+  // A failed payment cannot be retried on the same invoice: start a new order.
+  const retryWithNewOrder = () => {
+    resetPayment()
+    void handleProceed()
+  }
+
+  // The first load failure retries the widget for the same order.
+  const retryWidget = () => {
+    setWidgetError(null)
+    setWidgetFailCount(c => c + 1)
+    setWidgetKey(k => k + 1)
   }
 
   const ticketSummary = tickets
@@ -239,10 +194,11 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
 
   if (!open) return null
 
-  const isChecking = paymentCheck === 'checking'
-  const isPaid = paymentCheck === 'paid'
-  const titleId = (isChecking || isPaid) ? 'checkout-checking-title' : 'checkout-title'
-  const modalTitle = (isChecking || isPaid) ? 'Билет куплен' : 'Оплата билетов'
+  const isPaid = view === 'paid'
+  const titleId = isPaid ? 'checkout-checking-title' : 'checkout-title'
+  const modalTitle = isPaid ? 'Билет куплен' : 'Оплата билетов'
+  const supportHref = (ref: string | null) =>
+    `mailto:${SUPPORT_EMAIL}${ref ? `?subject=${encodeURIComponent(`Обращение ${ref}`)}` : ''}`
 
   return (
     <div className={styles.overlay}>
@@ -259,10 +215,8 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
           <button
             ref={closeBtnRef}
             className={styles.closeBtn}
-            onClick={isChecking ? undefined : onClose}
+            onClick={onClose}
             aria-label="Закрыть"
-            disabled={isChecking}
-            aria-disabled={isChecking}
           >
             <CloseIcon />
           </button>
@@ -289,14 +243,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
           </dl>
         </div>
 
-        {isChecking ? (
-          <div className={styles.checkingCard} role="status" aria-live="polite" aria-atomic="true">
-            <p className={styles.checkingTitle}>Проверяем оплату</p>
-            <p className={styles.checkingSubtitle}>
-              Не закрывайте страницу и не повторяйте платёж. Это может занять некоторое время.
-            </p>
-          </div>
-        ) : isPaid ? (
+        {isPaid ? (
           <>
             <div className={styles.successContent}>
               <p className={styles.successTitle}>Спасибо за покупку билета на прогулку!</p>
@@ -311,7 +258,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
               </Button>
             </div>
           </>
-        ) : paymentCheck === 'failed' ? (
+        ) : view === 'failed' ? (
           <>
             <div className={styles.checkingCard}>
               <p className={styles.checkingTitle}>Оплата не прошла</p>
@@ -320,38 +267,15 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
               </p>
             </div>
             <div className={styles.widgetErrorButtons}>
-              <Button size="lg" fullWidth onClick={resetForRetry}>
+              <Button size="lg" fullWidth loading={proceedLoading} onClick={retryWithNewOrder}>
                 Повторить оплату
               </Button>
-              <Button size="lg" fullWidth variant="outline" onClick={resetForRetry}>
-                Выбрать другой способ
+              <Button as="a" size="lg" fullWidth variant="outline" href={ROUTES.walk(walkSlug)}>
+                Вернуться к прогулке
               </Button>
             </div>
           </>
-        ) : paymentCheck === 'stopped' ? (
-          <>
-            <div className={styles.checkingCard}>
-              <p className={styles.checkingTitle}>Не удалось проверить оплату</p>
-              <p className={styles.checkingSubtitle}>
-                Проверьте статус ещё раз. Если ожидание затянулось, напишите в поддержку.
-              </p>
-            </div>
-            <div className={styles.widgetErrorButtons}>
-              <Button size="lg" fullWidth onClick={() => setPaymentCheck('checking')}>
-                Проверить ещё раз
-              </Button>
-              <Button
-                as="a"
-                size="lg"
-                fullWidth
-                variant="outline"
-                href={`mailto:${SUPPORT_EMAIL}${orderId ? `?subject=${encodeURIComponent(`Обращение ${makeSupportReference(orderId)}`)}` : ''}`}
-              >
-                Написать в поддержку
-              </Button>
-            </div>
-          </>
-        ) : isExpired ? (
+        ) : view === 'expired' ? (
           <>
             <div className={styles.checkingCard}>
               <p className={styles.checkingTitle}>Время оплаты истекло</p>
@@ -360,7 +284,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
               </p>
             </div>
             <div className={styles.widgetErrorButtons}>
-              <Button size="lg" fullWidth onClick={resetForRetry}>
+              <Button size="lg" fullWidth onClick={resetPayment}>
                 Попробовать снова
               </Button>
               <Button as="a" size="lg" fullWidth variant="outline" href={ROUTES.walk(walkSlug)}>
@@ -368,24 +292,30 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
               </Button>
             </div>
           </>
-        ) : isCanceled ? (
+        ) : view === 'stopped' ? (
           <>
             <div className={styles.checkingCard}>
-              <p className={styles.checkingTitle}>Оплата отменена</p>
+              <p className={styles.checkingTitle}>Не удалось проверить оплату</p>
               <p className={styles.checkingSubtitle}>
-                Вы отменили оплату. Деньги не списаны. Можно начать заново.
+                Проверьте статус ещё раз. Если ожидание затянулось, напишите в поддержку.
               </p>
             </div>
             <div className={styles.widgetErrorButtons}>
-              <Button size="lg" fullWidth onClick={resetForRetry}>
-                Повторить оплату
+              <Button size="lg" fullWidth onClick={order.retry}>
+                Проверить ещё раз
               </Button>
-              <Button as="a" size="lg" fullWidth variant="outline" href={ROUTES.walk(walkSlug)}>
-                Вернуться к прогулке
+              <Button
+                as="a"
+                size="lg"
+                fullWidth
+                variant="outline"
+                href={supportHref(orderId ? makeSupportReference(orderId) : null)}
+              >
+                Написать в поддержку
               </Button>
             </div>
           </>
-        ) : widgetError ? (
+        ) : view === 'widget-error' ? (
           widgetFailCount === 0 ? (
               <>
                 <div className={styles.checkingCard}>
@@ -395,7 +325,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
                   </p>
                 </div>
                 <div className={styles.widgetErrorButtons}>
-                  <Button size="lg" fullWidth onClick={() => { setWidgetError(null); setWidgetFailCount(c => c + 1) }}>
+                  <Button size="lg" fullWidth onClick={retryWidget}>
                     Попробовать ещё раз
                   </Button>
                   <Button as="a" size="lg" fullWidth variant="outline" href={ROUTES.walk(walkSlug)}>
@@ -421,7 +351,7 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
                     as="a"
                     size="lg"
                     fullWidth
-                    href={`mailto:${SUPPORT_EMAIL}${errorRef ? `?subject=${encodeURIComponent(`Обращение ${errorRef}`)}` : ''}`}
+                    href={supportHref(errorRef)}
                   >
                     Написать в поддержку
                   </Button>
@@ -431,17 +361,15 @@ export const CheckoutModal = ({ open, onClose, onProceed, walkSlug, walkTitle, w
                 </div>
               </>
             )
-        ) : confirmationToken ? (
+        ) : view === 'awaiting' && checkout ? (
             <>
-              <p className={`${styles.timer} ${timeLeft <= 120 ? styles.timerUrgent : ''}`}>
+              <p className={`${styles.timer} ${timeLeft <= TIMER_URGENT_SECONDS ? styles.timerUrgent : ''}`}>
                 Оплатите в течение {formatTimer(timeLeft)}
               </p>
-              <YookassaWidget
-                confirmationToken={confirmationToken}
-                onSuccess={() => setPaymentCheck('checking')}
+              <RobokassaWidget
+                key={widgetKey}
+                payment={checkout.payment}
                 onFail={(err) => triggerWidgetError(err, orderId)}
-                onDecline={() => setPaymentCheck('failed')}
-                onCancel={() => setIsCanceled(true)}
               />
             </>
         ) : isLoggedIn ? (

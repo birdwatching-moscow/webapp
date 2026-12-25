@@ -41,7 +41,8 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       createdAt: true,
       paidAt: true,
       expiresAt: true,
-      yooKassaPaymentId: true,
+      paymentInvId: true,
+      robokassaOpKey: true,
       paymentIssue: true,
       paymentIssueResolvedAt: true,
       paymentIssueResolution: true,
@@ -113,8 +114,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <Field label="Создан"><LocalDateTime iso={order.createdAt.toISOString()} /></Field>
         <Field label="Оплачен">{order.paidAt ? <LocalDateTime iso={order.paidAt.toISOString()} /> : NO_VALUE}</Field>
         <Field label="Оплатить до"><LocalDateTime iso={order.expiresAt.toISOString()} /></Field>
-        <Field label="Платёж ЮKassa">
-          <span className={styles.idValue}>{order.yooKassaPaymentId ?? NO_VALUE}</span>
+        <Field label="Счёт Robokassa">
+          <span className={styles.idValue}>{order.paymentInvId.toString()}</span>
+        </Field>
+        <Field label="OpKey Robokassa">
+          <span className={styles.idValue}>{order.robokassaOpKey ?? NO_VALUE}</span>
         </Field>
         <Field label="Билетов">{order._count.tickets}</Field>
         <Field label="Источник">

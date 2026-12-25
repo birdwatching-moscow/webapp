@@ -27,7 +27,7 @@ export const DETAIL_PAGES: readonly string[] = ['/walks/[slug]', '/expeditions/[
 export const NON_PUBLIC_ROUTES: readonly { route: string; reason: string }[] = [
   { route: '/profile', reason: 'needs a login; covered by the purchase and auth projects' },
   { route: '/checkout/return', reason: 'reached only after a payment; covered by the purchase project' },
-  { route: '/dev/yookassa/[paymentId]', reason: 'stub payment page, only with YOOKASSA_MODE=stub; covered by smoke and purchase' },
+  { route: '/dev/robokassa/[invId]', reason: 'stub payment page shown in the checkout iframe, only with ROBOKASSA_MODE=stub; covered by smoke and purchase' },
 ]
 
 /** Old addresses kept as permanent redirects in next.config.ts. */
