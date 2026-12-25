@@ -191,7 +191,8 @@ describe('getAnalytics — requests and sign-ups (SC-12, SC-13)', () => {
     const data = await getAnalytics(RANGE, NOW)
     expect(prismaMock.request.groupBy.mock.calls[0][0]).toEqual({ by: ['type'], where: { createdAt: IN_RANGE }, _count: { _all: true } })
     expect(data.requests.total).toBe(4)
-    expect(data.requests.byType).toHaveLength(6)
+    expect(data.requests.byType).toHaveLength(7)
+    expect(data.requests.byType.map(t => t.type)).toContain('BIRDID')
   })
 
   it('counts sign-ups of non-deleted USER accounts, bucketed in Moscow time', async () => {

@@ -16,7 +16,6 @@ import { saveBirdId, type BirdIdInput } from '@/app/admin/birdid/_actions'
 
 const input = (priceKopecks: number | null): BirdIdInput => ({
   title: 'Bird ID',
-  formUrl: 'https://forms.example.com/birdid',
   startsAt: '2030-03-01',
   endsAt: '2030-05-01',
   durationHours: 40,
