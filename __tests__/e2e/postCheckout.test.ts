@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { parseStubPaymentUrl, postCheckout } from '@/e2e/support/stubPayment'
+import { cancelStubPayment, parseStubPaymentUrl, postCheckout } from '@/e2e/support/stubPayment'
 
 // e2e-coverage SC11: the E2E suite's checkout calls wait out the 10/min rate limit instead of failing.
 
@@ -72,17 +72,25 @@ describe('postCheckout', () => {
 })
 
 describe('parseStubPaymentUrl', () => {
-  it('reads the payment id, order id and amount from the stub confirmation URL', () => {
-    const url = 'http://localhost:3000/dev/yookassa/stub_0b7e6a52-6f2c-4b55-9d8c-1f1c2b3a4d5e?orderId=o-1&amount=3500.00'
-
-    expect(parseStubPaymentUrl(url)).toEqual({
-      paymentId: 'stub_0b7e6a52-6f2c-4b55-9d8c-1f1c2b3a4d5e',
-      orderId: 'o-1',
-      amount: '3500.00',
-    })
+  it('reads the invoice, order id and amount from the stub payment page URL', () => {
+    const url = 'http://localhost:3000/dev/robokassa/101?orderId=o-1&amount=3500.00'
+    expect(parseStubPaymentUrl(url)).toEqual({ invId: '101', orderId: 'o-1', amount: '3500.00' })
   })
 
   it('rejects a URL that is not a stub payment page', () => {
     expect(() => parseStubPaymentUrl('http://localhost:3000/walks/x')).toThrow(/stub/)
+  })
+})
+
+describe('cancelStubPayment', () => {
+  it('posts the invoice and order to the dev cancel route', async () => {
+    const client = fakeClient(response(200))
+    await cancelStubPayment(client, { invId: '101', orderId: 'o-1', amount: '3500.00' })
+    expect(client.post).toHaveBeenCalledWith('/api/dev/robokassa/cancel', { data: { invId: '101', orderId: 'o-1' } })
+  })
+
+  it('throws when the cancel route refuses', async () => {
+    const client = fakeClient(response(409))
+    await expect(cancelStubPayment(client, { invId: '101', orderId: 'o-1', amount: '3500.00' })).rejects.toThrow(/409/)
   })
 })

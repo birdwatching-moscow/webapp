@@ -30,3 +30,22 @@ describe('Order Robokassa columns', () => {
     expect(sql).not.toMatch(/DROP/i)
   })
 })
+
+// robokassa-payment PR 2: the old provider's payment id column is dropped (SC45, SC49).
+const OLD_PAYMENT_ID = /^yoo\w*PaymentId$/i
+
+describe('Order without the old payment id', () => {
+  it('Order has no field for the old provider', () => {
+    expect(Object.keys(orderFields()).filter(field => OLD_PAYMENT_ID.test(field))).toEqual([])
+  })
+
+  it('a later migration drops the column and its unique index, and nothing else', () => {
+    const drops = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => readFileSync(join(MIGRATIONS_DIR, d.name, 'migration.sql'), 'utf8'))
+      .filter(sql => /DROP COLUMN\s+"yoo\w*PaymentId"/i.test(sql))
+    expect(drops).toHaveLength(1)
+    expect(drops[0]).not.toMatch(/(UPDATE|DELETE|INSERT|CREATE)/i)
+    expect(drops[0].match(/DROP COLUMN/gi)).toHaveLength(1)
+  })
+})

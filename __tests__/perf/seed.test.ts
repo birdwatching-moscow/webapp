@@ -11,8 +11,7 @@ const NOW = new Date('2026-12-14T10:00:00Z')
 const SECRET = 'perf-test-secret-0123456789abcdef0123456789'
 const ENV = {
   databaseUrl: 'postgresql://postgres:devpassword@localhost:5432/birdwatching_moscow',
-  yooKassaMode: 'stub',
-  yooKassaSecretKey: undefined,
+  robokassaMode: 'stub',
   authSecret: SECRET,
 }
 
@@ -28,8 +27,8 @@ const creates = (calls: RecordedCall[], model: string) =>
 describe('seed — guards write nothing (SC3)', () => {
   it.each([
     ['a remote DB', { ...ENV, databaseUrl: 'postgresql://u:p@10.0.0.5:5432/db' }, /local/i],
-    ['live YooKassa mode with a live key', { ...ENV, yooKassaMode: 'live', yooKassaSecretKey: 'live_abc' }, /test/i],
-    ['an unknown YooKassa mode', { ...ENV, yooKassaMode: 'sandbox' }, /YOOKASSA_MODE/],
+    ['live Robokassa mode', { ...ENV, robokassaMode: 'live' }, /ROBOKASSA_MODE/],
+    ['an unknown Robokassa mode', { ...ENV, robokassaMode: 'sandbox' }, /ROBOKASSA_MODE/],
     ['no AUTH_SECRET', { ...ENV, authSecret: '' }, /AUTH_SECRET/],
   ])('rejects %s before any DB call', async (_name, env, message) => {
     const { prisma, calls } = recordingPrisma()
@@ -40,9 +39,9 @@ describe('seed — guards write nothing (SC3)', () => {
 
 describe('seed — payment modes it runs with (SC3, R2)', () => {
   it.each([
-    ['stub mode (the app default)', { ...ENV, yooKassaMode: 'stub' }],
-    ['no YOOKASSA_MODE at all', { ...ENV, yooKassaMode: undefined }],
-    ['live mode with a test-shop key', { ...ENV, yooKassaMode: 'live', yooKassaSecretKey: 'test_abc' }],
+    ['stub mode (the app default)', { ...ENV, robokassaMode: 'stub' }],
+    ['no ROBOKASSA_MODE at all', { ...ENV, robokassaMode: undefined }],
+    ['test mode (IsTest=1, no money moves)', { ...ENV, robokassaMode: 'test' }],
   ])('seeds with %s', async (_name, env) => {
     const { prisma, calls } = recordingPrisma()
     await seed({ prisma: prisma as never, env, buyers: 1, seats: 1, now: NOW })

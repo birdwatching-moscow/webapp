@@ -45,7 +45,7 @@ describe('robots — production', () => {
     '/profile',
     '/login',
     '/register',
-    '/dev/yookassa/1',
+    '/dev/robokassa/1',
   ])('keeps bots out of %s', async (path) => {
     expect(isBlocked(await prodDisallow(), path)).toBe(true)
   })

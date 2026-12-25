@@ -69,8 +69,8 @@ describe('playwright.yml: post-deploy smoke of staging (e2e-coverage SC15)', () 
 /** Every E2E job runs the app with the same CI-only values (none of them a secret). */
 const LOCAL_APP_ENV = [
   ['DATABASE_URL', 'postgresql://postgres:postgres@localhost:5432/e2e'],
-  ['YOOKASSA_MODE', 'stub'],
-  ['YOOKASSA_VERIFY_IP', "'false'"],
+  ['ROBOKASSA_MODE', 'stub'],
+  ['ROBOKASSA_VERIFY_IP', "'false'"],
   ['APP_URL', 'http://localhost:3000'],
   ['AUTH_URL', 'http://localhost:3000'],
   ['NEXT_PUBLIC_APP_URL', 'http://localhost:3000'],

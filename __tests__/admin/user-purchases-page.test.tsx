@@ -179,7 +179,7 @@ describe('/admin/users/[id] — data access', () => {
     expect(userSelect).toBeDefined()
     expect(orderSelect).toBeDefined()
     const json = JSON.stringify({ userSelect, orderSelect })
-    for (const field of ['passwordHash', 'sessionVersion', 'yooKassaPaymentId']) {
+    for (const field of ['passwordHash', 'sessionVersion', 'paymentInvId', 'robokassaOpKey']) {
       expect(json).not.toContain(field)
     }
   })
