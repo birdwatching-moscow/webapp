@@ -311,7 +311,8 @@ function contactRequestTemplate(data: Record<string, string>): MailTemplate {
   const { label, name, email, message } = data
   return {
     subject: `${name} — ${label}`,
-    html: `<p><b>Имя:</b> ${esc(name)}</p><p><b>Почта:</b> ${esc(email)}</p><p><b>Комментарий:</b> ${esc(message)}</p>`,
+    // Line breaks matter: a BirdID application is one «question / answer» block per line pair.
+    html: `<p><b>Имя:</b> ${esc(name)}</p><p><b>Почта:</b> ${esc(email)}</p><p><b>Комментарий:</b> ${esc(message).replace(/\r?\n/g, '<br>')}</p>`,
     text: `Имя: ${name}\nПочта: ${email}\nКомментарий: ${message}`,
   }
 }

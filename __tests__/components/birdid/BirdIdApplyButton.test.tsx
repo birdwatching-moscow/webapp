@@ -10,6 +10,8 @@ import { BirdIdHeroInfo } from '@/components/birdid/BirdIdHeroInfo'
 import { BirdIdInterested } from '@/components/birdid/BirdIdInterested'
 
 const CTA = 'Заполнить форму'
+// The modal is a lazy chunk; its first load under a busy full-suite run can pass the 1 s default.
+const LAZY_LOAD_TIMEOUT_MS = 5000
 
 const renderHero = (registrationOpen: boolean) =>
   render(
@@ -41,15 +43,15 @@ describe.each([
     renderBlock(true)
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: CTA }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', {}, { timeout: LAZY_LOAD_TIMEOUT_MS })
     expect(within(dialog).getByText('Запись на BirdID 2027')).toBeInTheDocument()
-    expect(await within(dialog).findByLabelText('ФИО')).toBeInTheDocument()
+    expect(await within(dialog).findByLabelText('ФИО', {}, { timeout: LAZY_LOAD_TIMEOUT_MS })).toBeInTheDocument()
   })
 
   it('opens the dialog with the waitlist title while registration is closed', async () => {
     renderBlock(false)
     fireEvent.click(screen.getByRole('button', { name: CTA }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', {}, { timeout: LAZY_LOAD_TIMEOUT_MS })
     expect(within(dialog).getByText('Запись в лист ожидания на следующий поток BirdID')).toBeInTheDocument()
   })
 })

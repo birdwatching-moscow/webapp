@@ -14,7 +14,8 @@ import { CONTACT_FORM_LABELS } from '@/lib/contact-form-labels'
 import type { RequestType } from '@/lib/enums'
 import styles from './ContactForm.module.css'
 
-export type ContactRequestType = RequestType
+/** BirdID applications have their own form (`components/birdid/BirdIdApplicationForm`). */
+export type ContactRequestType = Exclude<RequestType, 'BIRDID'>
 /** Each form is stored as the request type of the same name. */
 export type ContactFormType = ContactRequestType
 

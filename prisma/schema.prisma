@@ -37,6 +37,7 @@ enum RequestType {
   PRIVATE_WALK
   PRIVATE_CONSULTATION
   PRIVATE_LECTURE
+  BIRDID
 }
 
 enum RequestStatus {
@@ -210,7 +211,6 @@ model TeamMember {
 model BirdId {
   id                   String    @id @default(uuid())
   title                String    @default("") @db.VarChar(150)
-  formUrl              String?   @db.VarChar(2048)
   startsAt             DateTime? @db.Timestamptz
   endsAt               DateTime? @db.Timestamptz
   schedule             String?   @db.Text

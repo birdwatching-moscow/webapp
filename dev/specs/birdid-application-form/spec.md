@@ -146,22 +146,22 @@ they collapse into one line. This applies to every request type. The text part i
 
 ## Success criteria
 
-- [ ] SC1 `POST /api/requests` with a valid `BIRDID` body while `registrationOpen = true` → 201; `prisma.request.create` gets `type: 'BIRDID'`, `status: 'OPEN'`, `expeditionId: null`, `name` = ФИО, `email`, and `message` = `formatBirdIdMessage(body)`.
-- [ ] SC2 Same with `registrationOpen = false` → `status: 'WAITLIST'`; with no `BirdId` record → `WAITLIST`.
-- [ ] SC3 Each error case above → 400 and `request.create` not called (one test per bullet, table-driven).
-- [ ] SC4 `BIRDID` team email: subject `{ФИО} — Заявка на BirdID`. The confirmation email's subject names the open/closed title.
-- [ ] SC5 `contactRequestTemplate` HTML turns `a\nb` into `a<br>b`, and still escapes `<script>`.
-- [ ] SC6 `formatBirdIdMessage` returns the 17 blocks in table order, with Russian choice labels, accommodation joined by `, ` in table order, and birth date `ДД.ММ.ГГГГ`.
-- [ ] SC7 `birdIdFormTitle(true, 'BirdID 2027')` → `Запись на BirdID 2027`; `birdIdFormTitle(false, …)` → `Запись в лист ожидания на следующий поток BirdID`.
-- [ ] SC8 `BirdIdHeroInfo` and `BirdIdInterested` render a «Заполнить форму» **button** (not a link to an external URL), whatever registration says.
-- [ ] SC9 Clicking it opens a dialog with the given title, the subtitle and all 17 questions, each reachable by its label (`getByLabelText` / `getByRole('group', { name })`).
-- [ ] SC10 Submitting the empty form shows «Обязательный вопрос» for each of the 17 questions plus the consent error, sends no request, and focuses the first question.
-- [ ] SC11 Filling every field validly and submitting calls `submitContactRequest` once with `type: 'BIRDID'` and the 17 fields (no `message`), then shows the success text for the open or closed case.
-- [ ] SC12 429 → rate-limit state with minutes from `Retry-After`; 500 → `CONTACT_FORM_LABELS.serverError`.
-- [ ] SC13 Signed in → ФИО and email are prefilled from the session.
-- [ ] SC14 Admin: `TYPE_LABELS.BIRDID === 'BirdID'`; the type filter lists «BirdID»; «Выбрать все» selects 7 types; `parseRequestsParams` keeps `BIRDID`; `StatusPicker` for a `BIRDID` request offers «Лист ожидания»; analytics `requests.byType` has 7 entries, including `BIRDID`.
-- [ ] SC15 `/admin/birdid` has no «Ссылка на форму» field, and `saveBirdId` saves without `formUrl`; `formUrl` no longer appears in `app/`, `components/`, `lib/`, `prisma/schema.prisma`, `docs/`.
-- [ ] SC16 Migration SQL adds `BIRDID` and drops `BirdId.formUrl`. `pnpm test:run`, `pnpm lint`, `pnpm typecheck` pass.
+- [x] SC1 `POST /api/requests` with a valid `BIRDID` body while `registrationOpen = true` → 201; `prisma.request.create` gets `type: 'BIRDID'`, `status: 'OPEN'`, `expeditionId: null`, `name` = ФИО, `email`, and `message` = `formatBirdIdMessage(body)`.
+- [x] SC2 Same with `registrationOpen = false` → `status: 'WAITLIST'`; with no `BirdId` record → `WAITLIST`.
+- [x] SC3 Each error case above → 400 and `request.create` not called (one test per bullet, table-driven).
+- [x] SC4 `BIRDID` team email: subject `{ФИО} — Заявка на BirdID`. The confirmation email's subject names the open/closed title.
+- [x] SC5 `contactRequestTemplate` HTML turns `a\nb` into `a<br>b`, and still escapes `<script>`.
+- [x] SC6 `formatBirdIdMessage` returns the 17 blocks in table order, with Russian choice labels, accommodation joined by `, ` in table order, and birth date `ДД.ММ.ГГГГ`.
+- [x] SC7 `birdIdFormTitle(true, 'BirdID 2027')` → `Запись на BirdID 2027`; `birdIdFormTitle(false, …)` → `Запись в лист ожидания на следующий поток BirdID`.
+- [x] SC8 `BirdIdHeroInfo` and `BirdIdInterested` render a «Заполнить форму» **button** (not a link to an external URL), whatever registration says.
+- [x] SC9 Clicking it opens a dialog with the given title, the subtitle and all 17 questions, each reachable by its label (`getByLabelText` / `getByRole('group', { name })`).
+- [x] SC10 Submitting the empty form shows «Обязательный вопрос» for each of the 17 questions plus the consent error, sends no request, and focuses the first question.
+- [x] SC11 Filling every field validly and submitting calls `submitContactRequest` once with `type: 'BIRDID'` and the 17 fields (no `message`), then shows the success text for the open or closed case.
+- [x] SC12 429 → rate-limit state with minutes from `Retry-After`; 500 → `CONTACT_FORM_LABELS.serverError`.
+- [x] SC13 Signed in → ФИО and email are prefilled from the session.
+- [x] SC14 Admin: `TYPE_LABELS.BIRDID === 'BirdID'`; the type filter lists «BirdID»; «Выбрать все» selects 7 types; `parseRequestsParams` keeps `BIRDID`; `StatusPicker` for a `BIRDID` request offers «Лист ожидания»; analytics `requests.byType` has 7 entries, including `BIRDID`.
+- [x] SC15 `/admin/birdid` has no «Ссылка на форму» field, and `saveBirdId` saves without `formUrl`; `formUrl` no longer appears in `app/`, `components/`, `lib/`, `prisma/schema.prisma`, `docs/`.
+- [x] SC16 Migration SQL adds `BIRDID` and drops `BirdId.formUrl`. `pnpm test:run`, `pnpm lint`, `pnpm typecheck` pass.
 
 ### Note on existing tests
 
@@ -169,5 +169,7 @@ they collapse into one line. This applies to every request type. The text part i
 `BirdIdInput` with `formUrl`. Removing the field from the type means **deleting that one fixture
 line**; the assertions stay. Two tests pin the old set of six request types and are updated to the
 new seven: `__tests__/schema/private-request-types-schema.test.ts` (the exact enum list gets `BIRDID`
-appended) and `__tests__/admin/analytics-queries.test.ts` (`byType` length 6 → 7). This is listed
+appended), `__tests__/admin/analytics-queries.test.ts` (`byType` length 6 → 7) and
+`__tests__/admin/analytics-compute.test.ts` (the exact `byType` list gets `BIRDID` appended; found
+during implementation, approved by the human). This is listed
 here so it's not mistaken for weakening a test.

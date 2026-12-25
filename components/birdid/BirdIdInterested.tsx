@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/buttons/Button'
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
 import { IMAGE_SIZES } from '@/utils/imageSizes'
+import { BirdIdApplyButton } from './BirdIdApplyButton'
 import styles from './BirdIdInterested.module.css'
 
 const HEADING = 'Интересно?'
@@ -10,12 +10,12 @@ const PARAGRAPHS = [
 ]
 
 type Props = {
-  formUrl: string | null
+  /** BirdId.title */
+  title: string
+  registrationOpen: boolean
 }
 
-export const BirdIdInterested = ({ formUrl }: Props) => {
-  const showCta = formUrl
-
+export const BirdIdInterested = ({ title, registrationOpen }: Props) => {
   return (
     <section className={styles.section}>
       <div className={styles.content}>
@@ -27,19 +27,7 @@ export const BirdIdInterested = ({ formUrl }: Props) => {
           ))}
         </div>
 
-        {showCta && (
-          <Button
-            as="a"
-            href={formUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            size="lg"
-            fullWidth
-            className={styles.cta}
-          >
-            Заполнить форму
-          </Button>
-        )}
+        <BirdIdApplyButton courseTitle={title} registrationOpen={registrationOpen} className={styles.cta} />
       </div>
 
       <div className={styles.photoCol}>

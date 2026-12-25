@@ -121,10 +121,10 @@ docs/                это руководство (на английском и
 | `User` | Аккаунт. `role`: `USER` / `ADMIN` / `SUPERADMIN`. У обычных пользователей `passwordHash` пустой (они входят по коду из письма). Уникальность email — частичный индекс `WHERE "deletedAt" IS NULL` (мягкое удаление). `sessionVersion` делает JWT недействительными после сброса пароля или блокировки |
 | `Walk`, `TicketType` | Прогулка и её типы билетов (цена, количество мест). Статус `DRAFT` / `ACTIVE` / `PAST` / `CANCELLED` / `DELETED` |
 | `Expedition`, `ExpeditionDay`, `ExpeditionTicketType` | Экспедиция с программой по дням. Онлайн не продаётся |
-| `BirdId`, `BirdIdTicketType` | Курс BirdID (одна запись); запись через внешнюю форму (`formUrl`) |
+| `BirdId`, `BirdIdTicketType` | Курс BirdID (одна запись); запись через форму на сайте (тип заявки `BIRDID`) |
 | `TeamMember` | Гиды; связаны с прогулками, экспедициями, BirdID |
 | `Order`, `OrderItem`, `Ticket` | Покупка билетов на прогулки (см. §7) |
-| `Request` | Заявки с форм сайта: экспедиция, сертификат, вопрос, частная прогулка/консультация/лекция |
+| `Request` | Заявки с форм сайта: экспедиция, анкета BirdID, сертификат, вопрос, частная прогулка/консультация/лекция |
 | `LoginCode`, `AdminLoginChallenge`, `PasswordResetToken` | Одноразовые данные для входа; ежедневно чистятся cron-задачей |
 | `RoleChangeLog` | История смены ролей |
 | `AlertRecipient` | Кто получает письма об ошибках сайта (редактируется на `/admin/alerts`) |

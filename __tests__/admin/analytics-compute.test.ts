@@ -254,11 +254,11 @@ describe('computeLeadTime (SC-11)', () => {
 })
 
 describe('countRequestsByType (SC-12)', () => {
-  it('lists all six types with 0 where absent and the total', () => {
+  it('lists all seven types with 0 where absent and the total', () => {
     const r = countRequestsByType([{ type: 'QUESTION', count: 3 }, { type: 'EXPEDITION', count: 2 }])
     expect(r.total).toBe(5)
     expect(r.byType.map(t => t.type)).toEqual([
-      'EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE',
+      'EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE', 'BIRDID',
     ])
     expect(r.byType.find(t => t.type === 'CERTIFICATE')?.count).toBe(0)
     expect(r.byType.find(t => t.type === 'QUESTION')?.count).toBe(3)

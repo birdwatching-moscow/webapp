@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { validateRequest } from '@/lib/api/validate'
 import { EventStatus, RequestStatus, RequestType } from '@/generated/prisma/client'
@@ -14,6 +15,8 @@ import {
 } from '@/lib/constants'
 import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
+import { getBirdIdRegistration } from '@/lib/birdid'
+import { birdIdFormTitle, formatBirdIdMessage } from '@/lib/birdid-application'
 
 const log = createAppLogger('requests')
 
@@ -24,6 +27,53 @@ const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   PRIVATE_WALK:         'Заявка на частную прогулку',
   PRIVATE_CONSULTATION: 'Заявка на консультацию',
   PRIVATE_LECTURE:      'Заявка на лекцию',
+  BIRDID:               'Заявка на BirdID',
+}
+
+type RequestRecord = {
+  expeditionId: string | null
+  message: string
+  status: RequestStatus
+  /** Label in the applicant's confirmation email, when it differs from the team's label */
+  confirmationLabel?: string
+  expeditionTitle?: string
+}
+
+type RequestBody = z.infer<typeof requestBodySchema>
+
+/** What to store for a validated body; null when its expedition is not open for requests. */
+async function toRecord(data: RequestBody): Promise<RequestRecord | null> {
+  if (data.type === RequestType.BIRDID) {
+    // Registration state comes from the database, never from the browser.
+    const birdId = await getBirdIdRegistration()
+    const registrationOpen = birdId?.registrationOpen === true
+    return {
+      expeditionId:      null,
+      message:           formatBirdIdMessage(data),
+      status:            registrationOpen ? RequestStatus.OPEN : RequestStatus.WAITLIST,
+      confirmationLabel: birdIdFormTitle(registrationOpen, birdId?.title ?? ''),
+    }
+  }
+
+  if (data.type === RequestType.EXPEDITION) {
+    let expeditionTitle: string | undefined
+    if (data.expeditionId) {
+      const expedition = await prisma.expedition.findUnique({
+        where: { id: data.expeditionId },
+        select: { id: true, status: true, title: true },
+      })
+      if (!expedition || expedition.status !== EventStatus.ACTIVE) return null
+      expeditionTitle = expedition.title
+    }
+    return {
+      expeditionId: data.expeditionId ?? null,
+      message:      data.message ?? '',
+      status:       data.isWaitlist === true ? RequestStatus.WAITLIST : RequestStatus.OPEN,
+      expeditionTitle,
+    }
+  }
+
+  return { expeditionId: null, message: data.message, status: RequestStatus.OPEN }
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
@@ -48,43 +98,35 @@ export async function POST(req: Request): Promise<NextResponse> {
   const data = validation.data
 
   try {
-    let expeditionTitle: string | undefined
-
-    if (data.type === RequestType.EXPEDITION && data.expeditionId) {
-      const expedition = await prisma.expedition.findUnique({
-        where: { id: data.expeditionId },
-        select: { id: true, status: true, title: true },
-      })
-      if (!expedition || expedition.status !== EventStatus.ACTIVE) {
-        return NextResponse.json({ error: 'Expedition not found' }, { status: HTTP_STATUS_NOT_FOUND })
-      }
-      expeditionTitle = expedition.title
+    const record = await toRecord(data)
+    if (!record) {
+      return NextResponse.json({ error: 'Expedition not found' }, { status: HTTP_STATUS_NOT_FOUND })
     }
 
-    const isWaitlist = data.type === RequestType.EXPEDITION && 'isWaitlist' in data && data.isWaitlist === true
     const request = await prisma.request.create({
       data: {
-        type:        data.type,
-        expeditionId: data.type === RequestType.EXPEDITION && 'expeditionId' in data ? (data.expeditionId ?? null) : null,
-        name:        data.name,
-        email:       data.email,
-        message:     data.message ?? '',
-        status:      isWaitlist ? RequestStatus.WAITLIST : RequestStatus.OPEN,
+        type:         data.type,
+        expeditionId: record.expeditionId,
+        name:         data.name,
+        email:        data.email,
+        message:      record.message,
+        status:       record.status,
       },
     })
 
     const label = REQUEST_TYPE_LABEL[data.type]
+    const { expeditionTitle } = record
 
     sendMail({
       to: ADMIN_EMAIL,
       kind: 'contact-request',
-      data: { label, name: data.name, email: data.email, message: data.message ?? '' },
+      data: { label, name: data.name, email: data.email, message: record.message },
     }).catch(err => log.error('contact-request mail failed', { err }))
 
     sendMail({
       to: data.email,
       kind: 'contact-confirmation',
-      data: { label, ...(expeditionTitle ? { expeditionTitle } : {}) },
+      data: { label: record.confirmationLabel ?? label, ...(expeditionTitle ? { expeditionTitle } : {}) },
     }).catch(err => log.error('contact-confirmation mail failed', { err }))
 
     return NextResponse.json({ id: request.id }, { status: HTTP_STATUS_CREATED })

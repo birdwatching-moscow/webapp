@@ -60,7 +60,7 @@ export default async function BirdIDPage() {
       {birdId && (
         <BirdIdHeroInfo
           title={birdId.title}
-          formUrl={birdId.formUrl}
+          registrationOpen={birdId.registrationOpen}
           startsAt={birdId.startsAt}
           endsAt={birdId.endsAt}
           durationDays={birdId.durationDays}
@@ -116,9 +116,7 @@ export default async function BirdIDPage() {
       )}
 
       {birdId && (
-        <BirdIdInterested
-          formUrl={birdId.formUrl}
-        />
+        <BirdIdInterested title={birdId.title} registrationOpen={birdId.registrationOpen} />
       )}
 
       <CTABand

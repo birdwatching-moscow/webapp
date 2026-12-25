@@ -170,7 +170,7 @@ describe('POST /api/requests — BIRDID rejected (SC3)', () => {
   it.each([
     ['letters',    'call me'],
     ['9 digits',   '999 123 45 6'],
-    ['16 digits',  '+7 999 123 45 67 89 01'],
+    ['16 digits',  '+7 999 123 45 67 89 012'],
     ['bad symbol', '+7 999 123-45-67 #2'],
   ])('phone %s → 400', async (_case, phone) => {
     await expectRejected({ ...VALID_BIRDID_BODY, phone }, 'phone')
