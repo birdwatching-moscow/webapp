@@ -21,6 +21,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
+            # Stop at the first failed step: a failed build must never be swapped in (and the run turns red)
+            set -e
             cd ~/staging/birdwatching_moscow
             git fetch origin staging
             git checkout staging
@@ -30,6 +32,8 @@ jobs:
             pnpm exec prisma migrate deploy
             # Build aside: the live site keeps serving the old .next until the swap right before the restart
             rm -rf .next-build
+            # The live build's generated route types (in tsconfig) break the type check once a route is deleted; unused at runtime
+            rm -rf .next/types
             # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
             NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
             rm -rf .next-prev
@@ -51,6 +55,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
+            # Stop at the first failed step: a failed build must never be swapped in (and the run turns red)
+            set -e
             cd ~/prod/birdwatching_moscow
             git fetch origin main
             git checkout main
@@ -60,6 +66,8 @@ jobs:
             pnpm exec prisma migrate deploy
             # Build aside: the live site keeps serving the old .next until the swap right before the restart
             rm -rf .next-build
+            # The live build's generated route types (in tsconfig) break the type check once a route is deleted; unused at runtime
+            rm -rf .next/types
             # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
             NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
             rm -rf .next-prev

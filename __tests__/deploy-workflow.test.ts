@@ -70,3 +70,25 @@ describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']]
     expect(nextLine).toBe(`node scripts/ops/check-pm2.mjs --deployed ${app} || true`)
   })
 })
+
+// 2026-12-25, PR #240: the staging build failed type checking, yet the script went on, swapped the
+// half-built .next-build in, deleted the working build and restarted — a green run and a 502 site.
+describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']])('deploy workflow — %s stops on the first failure', (_env, app) => {
+  it('turns on set -e before the first command, so a failed step leaves the live build serving', () => {
+    const script = scriptFor(app)
+    const lines = script.split('\n').slice(1).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+    expect(lines[0]).toMatch(/^set -e(uo pipefail)?$/)
+  })
+})
+
+// tsconfig includes .next/types: the live build's generated route types. After a route is deleted they
+// point at files that no longer exist, and the new build's type check fails (TS2307). They are not used at
+// runtime, so the deploy drops them before building.
+describe.each([['staging', 'birdwatching'], ['production', 'birdwatching-prod']])('deploy workflow — %s ignores the live build\'s types', (_env, app) => {
+  it('removes .next/types before building', () => {
+    const script = scriptFor(app)
+    const removal = script.indexOf('rm -rf .next/types')
+    expect(removal).toBeGreaterThan(-1)
+    expect(removal).toBeLessThan(script.indexOf('NEXT_DIST_DIR=.next-build pnpm build'))
+  })
+})
