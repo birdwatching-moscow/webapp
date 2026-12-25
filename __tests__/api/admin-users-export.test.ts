@@ -110,24 +110,24 @@ describe('GET /api/admin/users/export — workbook', () => {
     expect(filename).toMatch(/^users-\d{4}-\d{2}-\d{2}\.xlsx$/)
   })
 
-  it('has a header row and one row per user', async () => {
+  it('has a header row and one row per user; the date is a real Excel date in the viewer’s local time', async () => {
     const { rows } = await readSheet(await call('tz=Europe/Moscow'))
     expect(rows[0]).toEqual(['Email', 'Имя', 'Роль', 'Статус', 'Дата регистрации'])
     expect(rows.slice(1)).toEqual([
-      ['anna@test.com', 'Анна', 'USER', 'Активен', '09.12.2026, 01:30'],
-      ['boris@test.com', 'Борис', 'ADMIN', 'Заблокирован', '15.01.2026, 12:05'],
+      ['anna@test.com', 'Анна', 'USER', 'Активен', new Date('2026-12-09T01:30:00Z')],
+      ['boris@test.com', 'Борис', 'ADMIN', 'Заблокирован', new Date('2026-01-15T12:05:00Z')],
     ])
   })
 
   it('formats registration time in the viewer’s time zone', async () => {
     const { rows } = await readSheet(await call('tz=America/New_York'))
-    expect(rows[1][4]).toBe('08.12.2026, 17:30')
+    expect(rows[1][4]).toEqual(new Date('2026-12-08T17:30:00Z'))
   })
 
   it('falls back to Moscow time for a missing or invalid time zone', async () => {
     for (const query of ['', 'tz=Not/AZone']) {
       const { rows } = await readSheet(await call(query))
-      expect(rows[1][4]).toBe('09.12.2026, 01:30')
+      expect(rows[1][4]).toEqual(new Date('2026-12-09T01:30:00Z'))
     }
   })
 })
