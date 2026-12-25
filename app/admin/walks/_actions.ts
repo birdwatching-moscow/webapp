@@ -12,6 +12,7 @@ import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
 import { ActionError, runAction } from '@/lib/admin/actionResult'
 import type { ActionResult } from '@/types/actionResult'
+import { EXCEL_DATE_TIME_STYLE, resolveExportTimeZone, toExcelDateTime } from '@/lib/admin/exportDateTime'
 
 const WALK_NOT_FOUND = 'Прогулка не найдена'
 const PUBLISH_NEEDS_GUIDE = 'Нельзя опубликовать: не выбран гид'
@@ -315,22 +316,14 @@ export async function exportWalkParticipants(walkId: string, timeZone?: string):
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('Участники')
 
-  const tz = timeZone ?? 'UTC'
-
-  function formatDateTz(date: Date) {
-    return date.toLocaleString('ru-RU', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-      timeZone: tz,
-    })
-  }
+  const tz = resolveExportTimeZone(timeZone)
 
   ws.columns = [
     { header: 'Имя',                        key: 'name',         width: 30 },
     { header: 'Email',                       key: 'email',        width: 36 },
     { header: 'Статус',                      key: 'status',       width: 18 },
     { header: 'Сумма (₽)',                   key: 'price',        width: 14 },
-    { header: `Дата покупки (${tz})`,        key: 'date',         width: 26 },
+    { header: `Дата покупки (${tz})`,        key: 'date',         width: 26, style: EXCEL_DATE_TIME_STYLE },
     { header: 'Бинокль',                     key: 'binoculars',   width: 12 },
   ]
   ws.getRow(1).font = { bold: true }
@@ -342,7 +335,7 @@ export async function exportWalkParticipants(walkId: string, timeZone?: string):
       email:      t.user.email,
       status:     ORDER_STATUS_LABELS[t.order.status],
       price:      kopecks != null ? kopecks / 100 : '',
-      date:       formatDateTz(t.order.paidAt ?? t.createdAt),
+      date:       toExcelDateTime(t.order.paidAt ?? t.createdAt, tz),
       binoculars: t.hasBinoculars == null ? '—' : t.hasBinoculars ? 'Да' : 'Нет',
     })
   }
