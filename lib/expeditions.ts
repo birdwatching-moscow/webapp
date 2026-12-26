@@ -65,12 +65,14 @@ export type ExpeditionPageRow = {
   ticketTypes: ExpeditionTicketTypeRow[]
 }
 
-export async function getExpeditionTitle(slug: string): Promise<string | null> {
-  const row = await prisma.expedition.findFirst({
+export type ExpeditionSeo = { title: string; startsAt: Date; endsAt: Date | null }
+
+/** The fields the expedition page's <title> and meta description need. */
+export async function getExpeditionSeo(slug: string): Promise<ExpeditionSeo | null> {
+  return prisma.expedition.findFirst({
     where: { slug, status: EventStatus.ACTIVE },
-    select: { title: true },
+    select: { title: true, startsAt: true, endsAt: true },
   })
-  return row?.title ?? null
 }
 
 export async function getActiveExpeditions(options?: { limit?: number }): Promise<ExpeditionCardRow[]> {

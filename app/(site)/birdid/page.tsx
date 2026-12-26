@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
+import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
 import { PhotoCard } from '@/components/PhotoCard/PhotoCard'
 import { BirdIdHeroInfo } from '@/components/birdid/BirdIdHeroInfo'
 import { BirdIdHeading } from '@/components/birdid/BirdIdHeading'
@@ -21,7 +22,7 @@ import styles from './page.module.css'
 
 export const metadata: Metadata = {
   title: PAGE_TITLES.birdid,
-  description: 'Бердвотчинг в Москве, экспедиции по России и за границей',
+  description: PAGE_DESCRIPTIONS.birdid,
 }
 
 const ABOUT_HIGHLIGHTS: readonly PrivateHighlight[] = [

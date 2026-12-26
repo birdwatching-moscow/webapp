@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
+import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
 import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { CertificatesCTA } from './CertificatesCTA'
 import styles from './certificates.module.css'
 
 export const metadata: Metadata = {
   title: PAGE_TITLES.certificates,
-  description: 'Сертификат — удобный подарок для друзей, коллег и близких. Действует 1 год, от 1000 до 15000 рублей.',
+  description: PAGE_DESCRIPTIONS.certificates,
 }
 
 const EMAIL = 'birdwatching@mail.ru'

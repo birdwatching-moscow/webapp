@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
+import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
 import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateConsultations } from '@/components/private/PrivateConsultations'
@@ -14,7 +15,7 @@ const INTRO = [
 
 export const metadata: Metadata = {
   title: PAGE_TITLES.privateConsultations,
-  description: INTRO[0],
+  description: PAGE_DESCRIPTIONS.privateConsultations,
 }
 
 export default function PrivateConsultationsPage() {
