@@ -32,7 +32,7 @@ describe('BIRDID labels and params', () => {
 
   it('stands on its own in the filter, right after Экспедиция', () => {
     expect(STANDALONE_TYPES).toEqual(['EXPEDITION', 'BIRDID', 'CERTIFICATE'])
-    expect(ALL_TYPES).toHaveLength(7)
+    expect(ALL_TYPES).toHaveLength(6)
   })
 
   it('parseRequestsParams keeps BIRDID', () => {
