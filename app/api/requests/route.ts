@@ -17,13 +17,14 @@ import { createAppLogger } from '@/lib/appLogger'
 import { getClientIp } from '@/lib/clientIp'
 import { getBirdIdRegistration } from '@/lib/birdid'
 import { BIRDID_FORM_LABELS, birdIdFormTitle, formatBirdIdMessage } from '@/lib/birdid-application'
+import { CONTACT_FORM_LABELS, REQUEST_TOPIC_LABELS } from '@/lib/contact-form-labels'
 
 const log = createAppLogger('requests')
 
+/** Label in the team's notification email; the applicant's email names the topic instead. */
 const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   EXPEDITION:           'Заявка на экспедицию',
   CERTIFICATE:          'Заявка на сертификат',
-  QUESTION:             'Задать вопрос',
   PRIVATE_WALK:         'Заявка на частную прогулку',
   PRIVATE_CONSULTATION: 'Заявка на консультацию',
   PRIVATE_LECTURE:      'Заявка на лекцию',
@@ -34,8 +35,8 @@ type RequestRecord = {
   expeditionId: string | null
   message: string
   status: RequestStatus
-  /** Label in the applicant's confirmation email, when it differs from the team's label */
-  confirmationLabel?: string
+  /** Label in the applicant's confirmation email: the topic, or BirdID's title */
+  confirmationLabel: string
   /** Main sentence and footer of the confirmation email, when the defaults don't fit */
   confirmationBody?: string
   confirmationNote?: string
@@ -55,11 +56,13 @@ async function toRecord(data: RequestBody): Promise<RequestRecord | null> {
       message:           formatBirdIdMessage(data),
       status:            registrationOpen ? RequestStatus.OPEN : RequestStatus.WAITLIST,
       confirmationLabel: birdIdFormTitle(registrationOpen, birdId?.title ?? ''),
-      // On the waitlist we write when the next intake opens, not within 24 hours.
-      ...(registrationOpen ? {} : {
-        confirmationBody: BIRDID_FORM_LABELS.waitlistEmailBody,
-        confirmationNote: BIRDID_FORM_LABELS.waitlistEmailNote,
-      }),
+      // Open: we write to arrange the interview. Waitlist: we write when the next intake opens.
+      ...(registrationOpen
+        ? { confirmationBody: BIRDID_FORM_LABELS.openEmailBody }
+        : {
+            confirmationBody: BIRDID_FORM_LABELS.waitlistEmailBody,
+            confirmationNote: CONTACT_FORM_LABELS.waitlistEmailNote,
+          }),
     }
   }
 
@@ -73,15 +76,27 @@ async function toRecord(data: RequestBody): Promise<RequestRecord | null> {
       if (!expedition || expedition.status !== EventStatus.ACTIVE) return null
       expeditionTitle = expedition.title
     }
+    const isWaitlist = data.isWaitlist === true
     return {
-      expeditionId: data.expeditionId ?? null,
-      message:      data.message ?? '',
-      status:       data.isWaitlist === true ? RequestStatus.WAITLIST : RequestStatus.OPEN,
+      expeditionId:      data.expeditionId ?? null,
+      message:           data.message ?? '',
+      status:            isWaitlist ? RequestStatus.WAITLIST : RequestStatus.OPEN,
+      confirmationLabel: REQUEST_TOPIC_LABELS.EXPEDITION,
       expeditionTitle,
+      // On the waitlist we write when places open up, not within 24 hours.
+      ...(isWaitlist ? {
+        confirmationBody: CONTACT_FORM_LABELS.expeditionWaitlistEmailBody,
+        confirmationNote: CONTACT_FORM_LABELS.waitlistEmailNote,
+      } : {}),
     }
   }
 
-  return { expeditionId: null, message: data.message, status: RequestStatus.OPEN }
+  return {
+    expeditionId:      null,
+    message:           data.message,
+    status:            RequestStatus.OPEN,
+    confirmationLabel: REQUEST_TOPIC_LABELS[data.type],
+  }
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
@@ -135,7 +150,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       to: data.email,
       kind: 'contact-confirmation',
       data: {
-        label: record.confirmationLabel ?? label,
+        label: record.confirmationLabel,
         ...(expeditionTitle ? { expeditionTitle } : {}),
         ...(confirmationBody ? { body: confirmationBody } : {}),
         ...(confirmationNote ? { note: confirmationNote } : {}),

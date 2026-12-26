@@ -2,11 +2,11 @@ import { test, expect } from '../../fixtures'
 import { insertRequest, requestStatus } from '../../support/adminDb'
 import { uniqueEmail } from '../../support/isolation'
 
-// e2e-p3 SC9: a request's status is changed from the list; a QUESTION has no waiting-list option.
+// e2e-p3 SC9: a request's status is changed from the list; a CERTIFICATE has no waiting-list option.
 
 test('the status of a question request is changed and kept', async ({ page, p3, db }) => {
   const email = uniqueEmail('p3-request')
-  const id = await insertRequest(db, { type: 'QUESTION', name: p3.name('Request'), email })
+  const id = await insertRequest(db, { type: 'CERTIFICATE', name: p3.name('Request'), email })
   await page.goto(`/admin/requests?q=${encodeURIComponent(email)}`)
 
   const trigger = page.getByRole('row').filter({ hasText: email }).locator('button[aria-haspopup="true"]')

@@ -24,7 +24,6 @@ export type RequestStatus = typeof RequestStatus[keyof typeof RequestStatus]
 export const RequestType = {
   EXPEDITION:    'EXPEDITION',
   CERTIFICATE:   'CERTIFICATE',
-  QUESTION:      'QUESTION',
   PRIVATE_WALK:         'PRIVATE_WALK',
   PRIVATE_CONSULTATION: 'PRIVATE_CONSULTATION',
   PRIVATE_LECTURE:      'PRIVATE_LECTURE',

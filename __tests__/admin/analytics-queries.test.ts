@@ -187,11 +187,11 @@ describe('getAnalytics — repeat customers (SC-10)', () => {
 
 describe('getAnalytics — requests and sign-ups (SC-12, SC-13)', () => {
   it('counts requests by type over createdAt only (any status)', async () => {
-    prismaMock.request.groupBy.mockResolvedValue([{ type: 'QUESTION', _count: { _all: 4 } }])
+    prismaMock.request.groupBy.mockResolvedValue([{ type: 'CERTIFICATE', _count: { _all: 4 } }])
     const data = await getAnalytics(RANGE, NOW)
     expect(prismaMock.request.groupBy.mock.calls[0][0]).toEqual({ by: ['type'], where: { createdAt: IN_RANGE }, _count: { _all: true } })
     expect(data.requests.total).toBe(4)
-    expect(data.requests.byType).toHaveLength(7)
+    expect(data.requests.byType).toHaveLength(6)
     expect(data.requests.byType.map(t => t.type)).toContain('BIRDID')
   })
 

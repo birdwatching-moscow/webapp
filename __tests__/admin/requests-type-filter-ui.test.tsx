@@ -37,7 +37,7 @@ describe('type filter — «Частные» group (SC11)', () => {
     for (const name of ['Прогулка', 'Консультация', 'Лекция']) {
       expect(childBox(name)).toBeInTheDocument()
     }
-    for (const name of ['Экспедиция', 'Сертификат', 'Вопрос']) {
+    for (const name of ['Экспедиция', 'Сертификат']) {
       expect(childBox(name)).toBeInTheDocument()
     }
   })
@@ -99,7 +99,7 @@ describe('type filter — «Частные» group (SC11)', () => {
 })
 
 const row = (over: Partial<RequestRow>): RequestRow => ({
-  id: 'req-a', name: 'Анна', email: 'a@test.com', type: 'QUESTION', expeditionTitle: null,
+  id: 'req-a', name: 'Анна', email: 'a@test.com', type: 'CERTIFICATE', expeditionTitle: null,
   status: 'NEW', createdAt: '1 дек. 2026, 10:00', ...over,
 })
 
@@ -110,9 +110,9 @@ describe('requests table — private type cell (SC12)', () => {
     expect(within(cell).getByText('Частная заявка')).toBeInTheDocument()
   })
 
-  it('a question row has no private hint', () => {
-    render(<RequestsTable requests={[row({ type: 'QUESTION' })]} />)
-    expect(screen.getByText('Вопрос')).toBeInTheDocument()
+  it('a certificate row has no private hint', () => {
+    render(<RequestsTable requests={[row({ type: 'CERTIFICATE' })]} />)
+    expect(screen.getByText('Сертификат')).toBeInTheDocument()
     expect(screen.queryByText('Частная заявка')).toBeNull()
   })
 

@@ -17,6 +17,10 @@
   color: var(--color-muted-foreground);
 }
 
+.subtitle p {
+  margin: 0 0 var(--space-2);
+}
+
 .subtitle ul {
   margin: 0;
   padding-left: var(--space-5);

@@ -92,7 +92,7 @@ test('the contact limit is explained, and nothing is stored', async ({ page, req
   // Use up this test's own budget with honeypot posts (they count, but store nothing)
   for (let i = 0; i < CONTACT_LIMIT; i++) {
     const res = await request.post(REQUESTS, {
-      data: { type: 'QUESTION', name: 'Bot', email: uniqueEmail('bot'), message: 'x', _hp: 'filled' },
+      data: { type: 'CERTIFICATE', name: 'Bot', email: uniqueEmail('bot'), message: 'x', _hp: 'filled' },
     })
     expect(res.status()).toBe(201)
   }

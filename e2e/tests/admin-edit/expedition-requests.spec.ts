@@ -2,7 +2,7 @@ import { test, expect } from '../../fixtures'
 import { insertExpedition, insertRequest, requestStatus } from '../../support/adminDb'
 import { uniqueEmail } from '../../support/isolation'
 
-// e2e-p3c SC9: an expedition request offers «Лист ожидания» (a QUESTION does not, P3 SC9).
+// e2e-p3c SC9: an expedition request offers «Лист ожидания» (a CERTIFICATE does not, P3 SC9).
 
 test('an expedition request can be moved in and out of the waiting list', async ({ page, p3, db }) => {
   const { id: expeditionId } = await insertExpedition(db, { title: p3.name('Req exp'), status: 'ACTIVE', complete: true })

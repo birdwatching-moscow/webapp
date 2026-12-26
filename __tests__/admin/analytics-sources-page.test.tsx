@@ -14,7 +14,7 @@ import AnalyticsPage from '@/app/admin/analytics/page'
 import { resolveServerTree } from './helpers/resolveServerTree'
 
 const TITLE = 'Откуда покупатели'
-const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
+const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 const EMPTY_SOURCES: AnalyticsData['sources'] = {
   channels: [], campaigns: [], campaignsTotal: 0, totalKopecks: 0, unknownOrders: 0, orders: 0, countingStartedOn: null,
 }

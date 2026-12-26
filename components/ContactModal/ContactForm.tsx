@@ -10,7 +10,7 @@ import { MAX_REQUEST_NAME, MAX_REQUEST_MESSAGE } from '@/lib/validation/requests
 import { MAX_EMAIL } from '@/lib/constants'
 import { pluralRu } from '@/utils/pluralRu'
 import { validateEmail, validateName } from '@/utils/validateAuthFields'
-import { CONTACT_FORM_LABELS } from '@/lib/contact-form-labels'
+import { CONTACT_FORM_LABELS, REQUEST_TOPIC_LABELS } from '@/lib/contact-form-labels'
 import type { RequestType } from '@/lib/enums'
 import styles from './ContactForm.module.css'
 
@@ -26,58 +26,57 @@ export type TypeConfig = {
   formNote?: string
 }
 
+/** A private form's subtitle: a lead-in, then the details to put in the message. */
+const detailsList = (items: readonly string[]): React.ReactNode => (
+  <>
+    <p>{CONTACT_FORM_LABELS.privateDetailsLead}</p>
+    <ul>
+      {items.map(item => <li key={item}>{item}</li>)}
+    </ul>
+  </>
+)
+
 export const TYPE_CONFIG: Record<ContactFormType, TypeConfig> = {
   EXPEDITION: {
-    label: 'Заявка на экспедицию',
+    label: REQUEST_TOPIC_LABELS.EXPEDITION,
     subtitle: 'Оставьте контакты — координатор уточнит детали.',
     successText: 'Спасибо, что написали. Мы свяжемся с вами в течение 24 часов, чтобы уточнить детали участия.',
   },
   CERTIFICATE: {
-    label: 'Заявка на сертификат',
+    label: REQUEST_TOPIC_LABELS.CERTIFICATE,
     subtitle: 'Оставьте контакты — мы свяжемся в течение 24 часов.',
     successText: 'Спасибо! Мы свяжемся с вами в течение 24 часов.',
   },
-  QUESTION: {
-    label: 'Задать вопрос',
-    subtitle: 'Напишите вопрос — мы ответим в течение 24 часов.',
-    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов.',
-  },
   PRIVATE_WALK: {
-    label: 'Заявка на частную прогулку',
-    subtitle: (
-      <ul>
-        <li>желаемый диапазон дат для прогулки,</li>
-        <li>желаемое время начала</li>
-        <li>локацию,</li>
-        <li>количество участников,</li>
-        <li>какой вид прогулки нужен: наблюдение за птицами или натуралистика.</li>
-      </ul>
-    ),
-    successText: 'Спасибо, что написали. Мы отвечаем обычно в течение дня после предоставления данных и отвечаем в зависимости от: есть ли свободный гид для ваших критериев или что мы можем предложить, если нет.',
-    formNote: 'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле - июне - за 2-3 недели, так как график у гидов плотный.',
+    label: REQUEST_TOPIC_LABELS.PRIVATE_WALK,
+    subtitle: detailsList([
+      'желаемый диапазон дат для прогулки,',
+      'желаемое время начала,',
+      'локацию,',
+      'количество участников,',
+      'какой вид прогулки нужен: наблюдение за птицами или натуралистика.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов: проверим, есть ли свободный гид на ваши даты и место, а если нет — предложим другие варианты.',
+    formNote: 'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле–июне — за 2–3 недели, так как график у гидов плотный.',
   },
   PRIVATE_LECTURE: {
-    label: 'Заявка на лекцию',
-    subtitle: (
-      <ul>
-        <li>желаемую дату или диапазон дат,</li>
-        <li>место проведения или онлайн-формат,</li>
-        <li>аудиторию и примерное количество слушателей,</li>
-        <li>тему лекции или задачу, которую она должна решить.</li>
-      </ul>
-    ),
-    successText: 'Спасибо, что написали. Обычно мы отвечаем в течение дня, чтобы обсудить тему, формат и дату лекции.',
+    label: REQUEST_TOPIC_LABELS.PRIVATE_LECTURE,
+    subtitle: detailsList([
+      'желаемую дату или диапазон дат,',
+      'место проведения или онлайн-формат,',
+      'аудиторию и примерное количество слушателей,',
+      'тему лекции или задачу, которую она должна решить.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов, чтобы обсудить тему, формат и дату лекции.',
   },
   PRIVATE_CONSULTATION: {
-    label: 'Заявка на консультацию',
-    subtitle: (
-      <ul>
-        <li>тему или задачу, с которой нужна помощь,</li>
-        <li>сроки, к которым нужен результат,</li>
-        <li>удобный формат: онлайн или встреча.</li>
-      </ul>
-    ),
-    successText: 'Спасибо, что написали. Обычно мы отвечаем в течение дня, чтобы обсудить задачу и формат консультации.',
+    label: REQUEST_TOPIC_LABELS.PRIVATE_CONSULTATION,
+    subtitle: detailsList([
+      'тему или задачу, с которой нужна помощь,',
+      'сроки, к которым нужен результат,',
+      'удобный формат: онлайн или встреча.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов, чтобы обсудить задачу и формат консультации.',
   },
 }
 

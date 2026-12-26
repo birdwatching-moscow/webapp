@@ -28,7 +28,7 @@ import { exportWalkParticipants } from '@/app/admin/walks/_actions'
 const DATE_TIME_FORMAT = 'dd.mm.yyyy hh:mm'
 
 const REQUEST = {
-  id: 'r1', type: 'QUESTION', status: 'OPEN', name: 'Анна', email: 'anna@example.com',
+  id: 'r1', type: 'CERTIFICATE', status: 'OPEN', name: 'Анна', email: 'anna@example.com',
   message: 'Вопрос', createdAt: new Date('2026-12-25T10:30:00Z'), expedition: null,
 }
 

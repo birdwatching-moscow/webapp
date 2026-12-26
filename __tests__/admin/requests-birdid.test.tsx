@@ -31,13 +31,13 @@ describe('BIRDID labels and params', () => {
   })
 
   it('stands on its own in the filter, right after Экспедиция', () => {
-    expect(STANDALONE_TYPES).toEqual(['EXPEDITION', 'BIRDID', 'CERTIFICATE', 'QUESTION'])
-    expect(ALL_TYPES).toHaveLength(7)
+    expect(STANDALONE_TYPES).toEqual(['EXPEDITION', 'BIRDID', 'CERTIFICATE'])
+    expect(ALL_TYPES).toHaveLength(6)
   })
 
   it('parseRequestsParams keeps BIRDID', () => {
     expect(parseRequestsParams({ type: 'BIRDID' }).types).toEqual(['BIRDID'])
-    expect(parseRequestsParams({ type: ['BIRDID', 'QUESTION'] }).types).toEqual(['BIRDID', 'QUESTION'])
+    expect(parseRequestsParams({ type: ['BIRDID', 'CERTIFICATE'] }).types).toEqual(['BIRDID', 'CERTIFICATE'])
   })
 
   it('typeFilterLabel shows «BirdID» when only it is selected', () => {

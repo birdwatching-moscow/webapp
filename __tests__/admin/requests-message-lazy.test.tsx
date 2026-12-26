@@ -15,7 +15,7 @@ const LOADING = 'Загрузка…'
 const LOAD_ERROR = 'Не удалось загрузить сообщение'
 
 const row = (id: string, name: string): RequestRow => ({
-  id, name, email: `${id}@test.com`, type: 'QUESTION', expeditionTitle: null,
+  id, name, email: `${id}@test.com`, type: 'CERTIFICATE', expeditionTitle: null,
   status: 'NEW', createdAt: '1 дек. 2026, 10:00',
 })
 
