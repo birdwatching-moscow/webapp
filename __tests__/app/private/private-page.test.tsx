@@ -5,7 +5,7 @@ import PrivatePage, { metadata } from '@/app/(site)/private/page'
 describe('/private page', () => {
   it('renders the page heading', () => {
     render(<PrivatePage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Частные события' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Частные прогулки и лекции о птицах' })).toBeInTheDocument()
   })
 
   it.each([

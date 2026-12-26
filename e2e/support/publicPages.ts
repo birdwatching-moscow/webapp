@@ -4,19 +4,19 @@
 
 /** Public pages whose h1 does not depend on data: smoke-tested locally and on staging. */
 export const STATIC_PUBLIC_PAGES: readonly { path: string; heading: string }[] = [
-  { path: '/', heading: 'Помогаем природе через образование людей' },
-  { path: '/walks', heading: 'Прогулки по Москве' },
-  { path: '/expeditions', heading: 'Экспедиции' },
-  { path: '/about', heading: 'О проекте' },
-  { path: '/faq', heading: 'FAQ' },
-  { path: '/certificates', heading: 'Подарочные сертификаты' },
+  { path: '/', heading: 'Бёрдвотчинг в Москве — помогаем природе через образование людей' },
+  { path: '/walks', heading: 'Прогулки за птицами в Москве' },
+  { path: '/expeditions', heading: 'Экспедиции за птицами по России и миру' },
+  { path: '/about', heading: 'О проекте: бёрдвотчинг в Москве' },
+  { path: '/faq', heading: 'Вопросы и ответы о бёрдвотчинге' },
+  { path: '/certificates', heading: 'Подарочный сертификат на бёрдвотчинг' },
   { path: '/media', heading: 'СМИ и материалы о бердвотчинге' },
   { path: '/partners', heading: 'Друзья и партнёры проекта' },
-  { path: '/oferta', heading: 'Политика в отношении обработки персональных данных' },
-  { path: '/private', heading: 'Частные события' },
-  { path: '/private-parks', heading: 'Парки Москвы и окрестностей' },
-  { path: '/private-lectures', heading: 'Лекции' },
-  { path: '/private-consultations', heading: 'Персональные консультации' },
+  { path: '/oferta', heading: 'Публичная оферта' },
+  { path: '/private', heading: 'Частные прогулки и лекции о птицах' },
+  { path: '/private-parks', heading: 'Прогулки с гидом в парках Москвы' },
+  { path: '/private-lectures', heading: 'Лекции о птицах и бёрдвотчинге' },
+  { path: '/private-consultations', heading: 'Консультации орнитологов' },
   { path: '/book', heading: 'Книга «В том дереве слева»' },
 ]
 

@@ -11,7 +11,7 @@ for (const { path, heading } of STATIC_PUBLIC_PAGES) {
     const res = await page.goto(path)
 
     expect(res?.status()).toBe(200)
-    // Some pages keep a second h1 hidden by CSS (mobile/desktop headers): only the visible one counts
+    await expect(page.locator('h1')).toHaveCount(1)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
 
     await health.settle()
