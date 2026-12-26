@@ -1,3 +1,4 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { VideoPlayer } from '@/components/VideoPlayer/VideoPlayer'
 import styles from './WalksPageHero.module.css'
 
@@ -18,7 +19,7 @@ export const WalksPageHero = () => (
     </div>
 
     <div className={styles.text}>
-      <h1 className={`text-display ${styles.heading}`}>Прогулки по Москве</h1>
+      <h1 className={`text-display ${styles.heading}`}>{PAGE_H1.walks}</h1>
 
       <div className={styles.paragraphs}>
         <p className={`text-body-l ${styles.paragraph}`}>

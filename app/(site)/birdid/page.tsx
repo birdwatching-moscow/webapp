@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { PhotoCard } from '@/components/PhotoCard/PhotoCard'
 import { BirdIdHeroInfo } from '@/components/birdid/BirdIdHeroInfo'
+import { BirdIdHeading } from '@/components/birdid/BirdIdHeading'
 import { BirdIdTextSection } from '@/components/birdid/BirdIdTextSection'
 import { BirdIdPhotoRow } from '@/components/birdid/BirdIdPhotoRow'
 import { BirdIdSchedule } from '@/components/birdid/BirdIdSchedule'
@@ -58,7 +59,7 @@ export default async function BirdIDPage() {
         priority
       />
 
-      {birdId && (
+      {birdId ? (
         <BirdIdHeroInfo
           title={birdId.title}
           registrationOpen={birdId.registrationOpen}
@@ -68,6 +69,8 @@ export default async function BirdIDPage() {
           durationHours={birdId.durationHours}
           difficulty={birdId.difficulty}
         />
+      ) : (
+        <BirdIdHeading className={styles.heading} />
       )}
 
       <PrivateHighlights title="Коротко о курсе" highlights={ABOUT_HIGHLIGHTS} />

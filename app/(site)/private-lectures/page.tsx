@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateLectures } from '@/components/private/PrivateLectures'
 import { PrivateRequestButton } from '@/components/private/PrivateRequestButton'
 import { PRIVATE_LECTURES } from '@/lib/private/lectures'
 
-const TITLE = 'Лекции'
 
 const INTRO = [
   'Пригласите эксперта Birdwatching Moscow провести лекцию о птицах, бёрдвотчинге и городской природе.',
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function PrivateLecturesPage() {
   return (
     <main className="container">
-      <PageHero title={TITLE} description={INTRO} action={<PrivateRequestButton formType="PRIVATE_LECTURE" />} />
+      <PageHero title={PAGE_H1.privateLectures} description={INTRO} action={<PrivateRequestButton formType="PRIVATE_LECTURE" />} />
       <PrivateLectures lectures={PRIVATE_LECTURES} />
     </main>
   )

@@ -1,3 +1,4 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { getTeamMembers } from '@/lib/team'
 import { TeamMemberGrid } from '@/components/team/TeamMemberGrid'
 import { VoronyeGnezdoBanner } from '@/components/VoronyeGnezdoBanner/VoronyeGnezdoBanner'
@@ -13,7 +14,7 @@ export const Team = async () => {
     <main className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.heroContent}>
-          <h1 className={styles.heroTitle}>О проекте</h1>
+          <h1 className={styles.heroTitle}>{PAGE_H1.about}</h1>
           <p className={styles.heroDesc}>{HERO_DESC}</p>
         </div>
       </section>

@@ -1,10 +1,10 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { BirdPicture } from '@/components/BirdPicture'
 import { Button } from '@/components/ui/buttons/Button'
 import { getHeroBird } from '@/lib/footer-birds'
 import { ROUTES } from '@/utils/routes'
 import styles from './Hero.module.css'
 
-const HEADING = 'Помогаем природе через образование людей'
 const SUBHEADING = 'Знакомим людей с птицами. Организуем бердвотчерские прогулки в Москве и поездки по миру. Повышаем квалификацию через BirdID'
 
 export const Hero = () => {
@@ -12,7 +12,7 @@ export const Hero = () => {
 
   return (
   <section className={styles.hero}>
-    <h1 className={`text-display ${styles.heading}`}>{HEADING}</h1>
+    <h1 className={`text-display ${styles.heading}`}>{PAGE_H1.home}</h1>
 
     {/* Image: full width between heading and subtext on mobile; pinned bottom-right on desktop */}
     <div

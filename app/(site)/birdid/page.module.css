@@ -1,3 +1,8 @@
+/* Shown only when no course is in the database; matches the hero's top spacing */
+.heading {
+  padding-top: var(--space-6);
+}
+
 .closedNotice {
   margin-top: var(--space-8);
   margin-bottom: var(--space-8);

@@ -1,24 +1,12 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import styles from './Offer.module.css'
 
 export const Offer = () => (
   <main className={styles.page}>
     <div className={styles.content}>
 
-      {/* Mobile: company tagline as the visual heading */}
-      <header className={styles.mobileHeader}>
-        <h1 className={`text-display ${styles.heading}`}>
-          Политика в отношении обработки персональных данных
-        </h1>
-        <p className={`text-body-l ${styles.subtitle}`}>
-          Условия использования сайта и оформления участия в прогулках, лекциях и экспедициях.
-        </p>
-      </header>
-
-      {/* Desktop: full legal document title */}
-      <header className={styles.desktopHeader}>
-        <h1 className={`text-display ${styles.heading}`}>
-          Политика в отношении обработки персональных данных
-        </h1>
+      <header className={styles.header}>
+        <h1 className={`text-display ${styles.heading}`}>{PAGE_H1.oferta}</h1>
         <p className={`text-body-l ${styles.subtitle}`}>
           Условия использования сайта и оформления участия в прогулках, лекциях и экспедициях.
         </p>
