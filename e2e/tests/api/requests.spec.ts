@@ -28,7 +28,7 @@ const valid = (type: string) => ({
 })
 
 test.describe('valid requests', () => {
-  for (const type of ['CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE']) {
+  for (const type of ['CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE']) {
     test(`stores a ${type} request`, async ({ request }) => {
       const res = await request.post(ENDPOINT, { data: valid(type) })
 
@@ -47,7 +47,7 @@ test.describe('valid requests', () => {
   })
 
   test('answers a filled honeypot like a success, and stores nothing', async ({ request, db }) => {
-    const body = { ...valid('QUESTION'), _hp: 'filled by a bot' }
+    const body = { ...valid('CERTIFICATE'), _hp: 'filled by a bot' }
     const res = await request.post(ENDPOINT, { data: body })
 
     expect(res.status()).toBe(201)
@@ -60,17 +60,17 @@ test.describe('invalid requests', () => {
   // [name, body, issues key]; null = an error that is not about one field
   const CASES: [string, unknown, string | null][] = [
     ['an empty body', {}, 'type'],
-    ['an unknown type', { ...valid('QUESTION'), type: 'SPAM' }, 'type'],
-    ['no name', { ...valid('QUESTION'), name: undefined }, 'name'],
-    ['a 51-character name', { ...valid('QUESTION'), name: 'x'.repeat(51) }, 'name'],
-    ['an invalid email', { ...valid('QUESTION'), email: 'not-an-email' }, 'email'],
-    ['a 255-character email', { ...valid('QUESTION'), email: `${'x'.repeat(242)}@example.test` }, 'email'],
-    ['a QUESTION without a message', { ...valid('QUESTION'), message: '' }, 'message'],
+    ['an unknown type', { ...valid('CERTIFICATE'), type: 'SPAM' }, 'type'],
+    ['no name', { ...valid('CERTIFICATE'), name: undefined }, 'name'],
+    ['a 51-character name', { ...valid('CERTIFICATE'), name: 'x'.repeat(51) }, 'name'],
+    ['an invalid email', { ...valid('CERTIFICATE'), email: 'not-an-email' }, 'email'],
+    ['a 255-character email', { ...valid('CERTIFICATE'), email: `${'x'.repeat(242)}@example.test` }, 'email'],
+    ['a CERTIFICATE without a message', { ...valid('CERTIFICATE'), message: '' }, 'message'],
     ['a PRIVATE_WALK without a message', { ...valid('PRIVATE_WALK'), message: '' }, 'message'],
     ['a PRIVATE_CONSULTATION without a message', { ...valid('PRIVATE_CONSULTATION'), message: '' }, 'message'],
     ['a PRIVATE_LECTURE without a message', { ...valid('PRIVATE_LECTURE'), message: '' }, 'message'],
-    ['a 2001-character message', { ...valid('QUESTION'), message: 'x'.repeat(2001) }, 'message'],
-    ['an extra field', { ...valid('QUESTION'), phone: '+7 900 000-00-00' }, null],
+    ['a 2001-character message', { ...valid('CERTIFICATE'), message: 'x'.repeat(2001) }, 'message'],
+    ['an extra field', { ...valid('CERTIFICATE'), phone: '+7 900 000-00-00' }, null],
     ['an expedition id that is not a uuid', { ...valid('EXPEDITION'), expeditionId: 'abc' }, 'expeditionId'],
     ['isWaitlist that is not a boolean', { ...valid('EXPEDITION'), isWaitlist: 'yes' }, 'isWaitlist'],
   ]
@@ -103,11 +103,11 @@ test.describe('invalid requests', () => {
 
 test(`limits one address to ${CONTACT_LIMIT} requests, before any validation`, async ({ request }) => {
   for (let i = 0; i < CONTACT_LIMIT; i++) {
-    const res = await request.post(ENDPOINT, { data: { ...valid('QUESTION'), _hp: 'filled' } })
+    const res = await request.post(ENDPOINT, { data: { ...valid('CERTIFICATE'), _hp: 'filled' } })
     expect(res.status(), `request ${i + 1}`).toBe(201)
   }
 
-  const limited = await request.post(ENDPOINT, { data: { ...valid('QUESTION'), _hp: 'filled' } })
+  const limited = await request.post(ENDPOINT, { data: { ...valid('CERTIFICATE'), _hp: 'filled' } })
   expect(limited.status()).toBe(429)
   expect(RateLimitErrorSchema.safeParse(await limited.json()).success, 'Response does not match schema').toBe(true)
   const retryAfter = Number(limited.headers()['retry-after'])

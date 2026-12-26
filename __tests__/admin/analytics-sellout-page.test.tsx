@@ -20,7 +20,7 @@ type Row = SellOut['rows'][number]
 const TITLE = 'Как быстро раскупают'
 const HEADERS = ['Прогулка', 'Начало', 'Раскуплена', 'Продано за 7 дней до', 'Продано за 1 день до']
 const NOT_REACHED_NOTE = '«—» в столбцах «Продано за…» — срок ещё не наступил'
-const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
+const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 
 const data = (sellOut: SellOut): AnalyticsData => ({
   revenue: { totalKopecks: 0, orderCount: 0, byBucket: [], needsReview: { count: 0, kopecks: 0 }, missingPaidAt: 0 },

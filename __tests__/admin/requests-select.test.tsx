@@ -18,7 +18,7 @@ import { RequestsTable } from '@/app/admin/requests/RequestsTable'
 
 // What the DB would return if the query still selected everything: the section must not ask for it.
 const DB_ROW = {
-  id: 'req-a', type: 'QUESTION', name: 'Анна', email: 'a@test.com', status: 'NEW',
+  id: 'req-a', type: 'CERTIFICATE', name: 'Анна', email: 'a@test.com', status: 'NEW',
   createdAt: new Date('2026-12-01T07:00:00Z'), expedition: { title: 'Байкал' },
 }
 

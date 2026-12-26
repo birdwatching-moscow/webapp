@@ -28,7 +28,7 @@ const SHELL_TIMEOUT_MS = 1000
 const NEVER = () => new Promise<never>(() => {})
 
 const requestRow = (n: number) => ({
-  id: `req-${n}`, type: 'QUESTION', expeditionId: null, expedition: null,
+  id: `req-${n}`, type: 'CERTIFICATE', expeditionId: null, expedition: null,
   name: `Заявитель ${n}`, email: `person${n}@test.com`, message: 'Вопрос',
   status: 'NEW', createdAt: new Date(Date.UTC(2026, 11, 1, 10, n % 60)),
 })

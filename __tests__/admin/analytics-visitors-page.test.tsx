@@ -19,7 +19,7 @@ import { resolveServerTree } from './helpers/resolveServerTree'
 type Sources = AnalyticsData['sources']
 const TITLE = 'Откуда покупатели'
 const HEADERS = ['Канал', 'Посетителей', 'Заказов', 'Конверсия', 'Выручка', 'Доля']
-const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
+const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 
 const data = (sources: Sources): AnalyticsData => ({
   revenue: { totalKopecks: 0, orderCount: 0, byBucket: [], needsReview: { count: 0, kopecks: 0 }, missingPaidAt: 0 },

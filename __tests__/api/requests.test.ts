@@ -252,7 +252,7 @@ describe('POST /api/requests — required field validation', () => {
 
   it('returns 400 when name exceeds 50 chars', async () => {
     const res = await POST(makePost({
-      type: 'QUESTION',
+      type: 'CERTIFICATE',
       name: 'А'.repeat(51),
       email: 'polina@example.com',
       message: 'Вопрос',
@@ -262,7 +262,7 @@ describe('POST /api/requests — required field validation', () => {
 
   it('accepts a name of exactly 50 chars', async () => {
     const res = await POST(makePost({
-      type: 'QUESTION',
+      type: 'CERTIFICATE',
       name: 'А'.repeat(50),
       email: 'polina@example.com',
       message: 'Вопрос',

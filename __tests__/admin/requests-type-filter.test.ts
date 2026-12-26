@@ -12,8 +12,8 @@ describe('parseRequestsParams — private types (SC7)', () => {
   })
 
   it('drops the legacy PRIVATE_EVENT value', () => {
-    const f = parseRequestsParams({ type: ['PRIVATE_EVENT', 'QUESTION'] })
-    expect(f.types).toEqual(['QUESTION'])
+    const f = parseRequestsParams({ type: ['PRIVATE_EVENT', 'CERTIFICATE'] })
+    expect(f.types).toEqual(['CERTIFICATE'])
   })
 
   it('a lone PRIVATE_EVENT bookmark means no type filter', () => {
@@ -26,7 +26,7 @@ describe('parseRequestsParams — private types (SC7)', () => {
 describe('privateGroupState (SC8)', () => {
   it('none selected → none', () => {
     expect(privateGroupState([])).toBe('none')
-    expect(privateGroupState(['EXPEDITION', 'QUESTION'])).toBe('none')
+    expect(privateGroupState(['EXPEDITION', 'CERTIFICATE'])).toBe('none')
   })
 
   it('one or two selected → some', () => {
@@ -36,7 +36,7 @@ describe('privateGroupState (SC8)', () => {
 
   it('all three selected → all', () => {
     expect(privateGroupState([...PRIVATE])).toBe('all')
-    expect(privateGroupState(['QUESTION', ...PRIVATE])).toBe('all')
+    expect(privateGroupState(['CERTIFICATE', ...PRIVATE])).toBe('all')
   })
 })
 

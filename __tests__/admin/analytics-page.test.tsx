@@ -35,7 +35,7 @@ const SECTIONS = [
 
 const EMPTY_TEXT = 'Нет данных за выбранный период'
 
-const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'QUESTION', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
+const ALL_TYPES = ['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const
 
 const emptyData = (): AnalyticsData => ({
   revenue: { totalKopecks: 0, orderCount: 0, byBucket: [], needsReview: { count: 0, kopecks: 0 }, missingPaidAt: 0 },
