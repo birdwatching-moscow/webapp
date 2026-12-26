@@ -10,6 +10,8 @@ import { WalkAbout } from '@/components/walk/WalkAbout'
 import { CertificateCTABand } from '@/components/CertificateCTABand/CertificateCTABand'
 import { WalkCheckoutForm } from './WalkCheckoutForm'
 import { ROUTES } from '@/utils/routes'
+import { buildPageTitle } from '@/utils/buildPageTitle'
+import { WALK_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
 import styles from './walk.module.css'
 
 interface Props {
@@ -42,7 +44,7 @@ const WALK_HIGHLIGHTS: readonly PrivateHighlight[] = [
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const walk = await prisma.walk.findFirst({ where: { slug, status: EventStatus.ACTIVE }, select: { title: true } })
-  return { title: walk ? `${walk.title} | Birdwatching Moscow` : 'Прогулка | Birdwatching Moscow' }
+  return { title: buildPageTitle(walk?.title ?? WALK_FALLBACK_TITLE) }
 }
 
 export default async function WalkPage({ params }: Props) {

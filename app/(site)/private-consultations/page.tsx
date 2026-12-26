@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateConsultations } from '@/components/private/PrivateConsultations'
 import { PrivateRequestButton } from '@/components/private/PrivateRequestButton'
@@ -12,7 +13,7 @@ const INTRO = [
 ] as const
 
 export const metadata: Metadata = {
-  title: `${TITLE} | Birdwatching Moscow`,
+  title: PAGE_TITLES.privateConsultations,
   description: INTRO[0],
 }
 

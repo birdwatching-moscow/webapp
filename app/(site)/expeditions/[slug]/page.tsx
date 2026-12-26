@@ -12,6 +12,8 @@ import { ExpeditionGuides } from '@/components/expedition/ExpeditionGuides'
 import { ExpeditionProgramme } from '@/components/expedition/ExpeditionProgramme'
 import { ExpeditionPricing } from '@/components/expedition/ExpeditionPricing'
 import { ExpeditionContactTrigger } from '@/components/expedition/ExpeditionContactTrigger'
+import { buildPageTitle } from '@/utils/buildPageTitle'
+import { EXPEDITION_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
 import styles from './expedition.module.css'
 
 type Props = { params: Promise<{ slug: string }> }
@@ -21,7 +23,7 @@ const getTitle = cache(getExpeditionTitle)
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const title = await getTitle(slug)
-  return { title: `${title ?? 'Экспедиция'} | Birdwatching Moscow` }
+  return { title: buildPageTitle(title ?? EXPEDITION_FALLBACK_TITLE) }
 }
 
 export default async function ExpeditionPage({ params }: Props) {

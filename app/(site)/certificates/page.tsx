@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { CertificatesCTA } from './CertificatesCTA'
 import styles from './certificates.module.css'
 
 export const metadata: Metadata = {
-  title: 'Подарочные сертификаты | Birdwatching Moscow',
+  title: PAGE_TITLES.certificates,
   description: 'Сертификат — удобный подарок для друзей, коллег и близких. Действует 1 год, от 1000 до 15000 рублей.',
 }
 

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateLocations } from '@/components/private/PrivateLocations'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
@@ -11,7 +12,7 @@ const TITLE = 'Парки Москвы и окрестностей'
 const VK_ALBUMS_URL = 'https://vk.ru/albums-81135982'
 
 export const metadata: Metadata = {
-  title: `${TITLE} | Birdwatching Moscow`,
+  title: PAGE_TITLES.privateParks,
   description: 'Примеры локаций для персональных прогулок с гидом Birdwatching Moscow: парки Москвы и Подмосковья.',
 }
 

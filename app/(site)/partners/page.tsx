@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { PartnerLogo } from '@/components/PartnerLogo/PartnerLogo'
 import { PARTNERS } from '@/lib/partners'
 import styles from './partners.module.css'
@@ -9,7 +10,7 @@ const TITLE = 'Друзья и партнёры проекта'
 const LOGO_SIZES = '306px'
 
 export const metadata: Metadata = {
-  title: `${TITLE} | Birdwatching Moscow`,
+  title: PAGE_TITLES.partners,
 }
 
 export default function PartnersPage() {
