@@ -12,12 +12,12 @@ export type { ContactRequestType, ContactFormType } from './ContactForm'
 type ContactModalProps = {
   open: boolean
   onClose: () => void
-  defaultType?: ContactFormType
+  defaultType: ContactFormType
   expeditionId?: string
   messagePlaceholder?: string
 }
 
-export const ContactModal = ({ open, onClose, defaultType = 'QUESTION', expeditionId, messagePlaceholder }: ContactModalProps) => {
+export const ContactModal = ({ open, onClose, defaultType, expeditionId, messagePlaceholder }: ContactModalProps) => {
   const { data: session } = useSession()
   const config = TYPE_CONFIG[defaultType]
 

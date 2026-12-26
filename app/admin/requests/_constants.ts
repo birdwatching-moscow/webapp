@@ -35,7 +35,7 @@ export const PRIVATE_TYPES = ['PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_L
 export type PrivateRequestType = typeof PRIVATE_TYPES[number]
 
 /** Types listed on their own in the filter, above the «Частные» group. */
-export const STANDALONE_TYPES = ['EXPEDITION', 'BIRDID', 'CERTIFICATE', 'QUESTION'] as const satisfies readonly RequestType[]
+export const STANDALONE_TYPES = ['EXPEDITION', 'BIRDID', 'CERTIFICATE'] as const satisfies readonly RequestType[]
 
 /** Every type, in filter order. */
 export const ALL_TYPES: readonly RequestType[] = [...STANDALONE_TYPES, ...PRIVATE_TYPES]
@@ -47,7 +47,6 @@ export const isPrivateType = (type: RequestType): type is PrivateRequestType =>
 export const TYPE_LABELS: Record<RequestType, string> = {
   EXPEDITION:           'Экспедиция',
   CERTIFICATE:          'Сертификат',
-  QUESTION:             'Вопрос',
   PRIVATE_WALK:         'Частная прогулка',
   PRIVATE_CONSULTATION: 'Частная консультация',
   PRIVATE_LECTURE:      'Частная лекция',
