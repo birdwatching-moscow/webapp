@@ -44,7 +44,7 @@ describe('Partners page', () => {
   })
 
   it('sets the page title', () => {
-    expect(metadata.title).toBe('Друзья и партнёры проекта | Birdwatching Moscow')
+    expect(metadata.title).toBe('Партнёры проекта | Birdwatching Moscow')
   })
 
   it('renders the subtitle «Проекты с которыми мы»', () => {

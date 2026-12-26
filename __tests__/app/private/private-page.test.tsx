@@ -33,6 +33,6 @@ describe('/private page', () => {
   })
 
   it('keeps the page title', () => {
-    expect(metadata.title).toBe('Частные события | Birdwatching Moscow')
+    expect(metadata.title).toBe('Частные прогулки и лекции о птицах | Birdwatching Moscow')
   })
 })

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { MediaPublicationsList } from '@/components/media/MediaPublicationsList'
 import { SCIENTIFIC_PUBLICATIONS } from '@/lib/mediaPublications'
 import styles from './media.module.css'
@@ -6,7 +7,7 @@ import styles from './media.module.css'
 const TITLE = 'СМИ и материалы о бердвотчинге'
 
 export const metadata: Metadata = {
-  title: `${TITLE} | Birdwatching Moscow`,
+  title: PAGE_TITLES.media,
 }
 
 export default function MediaPage() {

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import { getActiveWalks } from '@/lib/walks'
 import { WalksPageHero } from '@/components/walks-page/WalksPageHero'
 import { WalksExpandable } from '@/components/walks-page/WalksExpandable'
@@ -6,7 +7,7 @@ import { WalksReviews } from '@/components/walks-page/WalksReviews'
 import styles from './walks.module.css'
 
 export const metadata: Metadata = {
-  title: 'Прогулки по Москве | Birdwatching Moscow',
+  title: PAGE_TITLES.walks,
   description: 'Бёрдвотчинг-прогулки по паркам и заповедникам Москвы каждые выходные',
 }
 
