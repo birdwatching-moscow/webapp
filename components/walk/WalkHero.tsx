@@ -103,7 +103,7 @@ export const WalkHero = ({
         ) : (
           <Image
             src={IMAGE_PLACEHOLDER['4-3']}
-            alt={title}
+            alt=""
             fill
             className={styles.photoImg}
             sizes="(min-width: 1248px) 50vw, 100vw"
