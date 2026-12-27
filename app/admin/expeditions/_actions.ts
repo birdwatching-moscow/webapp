@@ -20,7 +20,8 @@ async function requireAdmin() {
 
 type DayInput = { clientId: string; dayNumber: number; title: string; description: string; photoUrl: string; photoCredit: string }
 export type ChecklistItem = { title: string; text: string }
-export type GalleryItem = { url: string; info: string }
+import type { GalleryItem } from '@/types/gallery'
+export type { GalleryItem }
 export type TicketTypeInput = { name: string; priceKopecks: number | null; capacity: number; description?: string | null }
 
 type ExpeditionInput = {

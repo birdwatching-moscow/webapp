@@ -1,5 +1,6 @@
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
 import type { ExpeditionGalleryItem } from '@/lib/expeditions'
+import { galleryCaption } from '@/utils/galleryItem'
 import styles from './ExpeditionBirds.module.css'
 
 type Props = {
@@ -18,8 +19,8 @@ export const ExpeditionBirds = ({ items }: Props) => {
             <div className={styles.photo}>
               <PhotoWithTextCredit
                 src={item.url}
-                alt={item.info}
-                credit={item.info}
+                alt={item.species}
+                credit={galleryCaption(item)}
                 sizes="(min-width: 1248px) calc((100vw - 240px) / 3), calc(100vw - 32px)"
               />
             </div>

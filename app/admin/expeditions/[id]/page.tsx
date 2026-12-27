@@ -4,7 +4,8 @@ import { SORT_ASC } from '@/lib/constants'
 import { capacityFormValue } from '@/lib/admin/ticketValues'
 import { makeKey, makeKey as makeTicketKey } from '@/app/admin/walks/_sections/types'
 import { ExpeditionEditForm } from './ExpeditionEditForm'
-import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
+import type { ChecklistItem } from '@/app/admin/expeditions/_actions'
+import { normalizeGalleryItem } from '@/utils/galleryItem'
 
 export default async function EditExpeditionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -55,7 +56,8 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
         endsAt:        expedition.endsAt ? toDateOnly(expedition.endsAt) : '',
         coverPhotoUrl:    expedition.coverPhotoUrl,
         coverPhotoCredit: expedition.coverPhotoCredit ?? null,
-        galleryItems:     expedition.galleryItems as GalleryItem[],
+        // Legacy { url, info } entries open with info in «Вид птицы» for the admin to split
+        galleryItems:     Array.isArray(expedition.galleryItems) ? expedition.galleryItems.map(normalizeGalleryItem) : [],
         checklistItems: expedition.checklistItems as ChecklistItem[],
         durationDays:   expedition.durationDays,
         aboutTitle:     expedition.aboutTitle,
