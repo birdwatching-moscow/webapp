@@ -36,6 +36,7 @@ type WalkData = {
   location: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
+  coverPhotoAlt: string | null
   guideId: number | null
   status: string
   reminderDaysBefore: number | null
@@ -92,6 +93,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [location, setLocation] = useState(walk.location)
   const [coverUrl, setCoverUrl]         = useState(walk.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
+  const [coverAlt, setCoverAlt]         = useState(walk.coverPhotoAlt ?? '')
   const [guideId, setGuideId]           = useState(walk.guideId != null ? String(walk.guideId) : '')
   const [tickets, setTickets]           = useState<TicketTypeRow[]>(() => initialTickets(walk.ticketTypes))
   // Live: recomputed on every change of a ticket type's «Количество» or when a type is removed
@@ -143,6 +145,7 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!guideId) errors.push('Гид')
     if (!coverUrl.trim()) errors.push('URL фото')
     if (!coverCredit.trim()) errors.push('Подпись к фото')
+    if (!coverAlt.trim()) errors.push('Что на фото')
     if (!tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')) errors.push('хотя бы один билет с названием, ценой и количеством')
 
     if (!ticketDateTime.trim()) errors.push('Дата и время (информация в билете)')
@@ -191,6 +194,7 @@ export function WalkEditForm({ walk, guides }: Props) {
       location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
+      coverPhotoAlt: coverAlt.trim() || null,
       guideId: guideId ? Number(guideId) : null,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
@@ -415,6 +419,8 @@ export function WalkEditForm({ walk, guides }: Props) {
             onCoverUrl={v => { setCoverUrl(v); markDirty() }}
             coverCredit={coverCredit}
             onCoverCredit={v => { setCoverCredit(v); markDirty() }}
+            coverAlt={coverAlt}
+            onCoverAlt={v => { setCoverAlt(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
             requireCredit={requireAll}

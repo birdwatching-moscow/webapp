@@ -1,6 +1,8 @@
 export const MAX_EVENT_TITLE = 150
 export const MAX_EVENT_SLUG = 200
 export const MAX_EVENT_LOCATION = 100
+/** «Что на фото»: the cover's alt text (Walk/Expedition.coverPhotoAlt is VARCHAR(300)) */
+export const MAX_COVER_PHOTO_ALT = 300
 export const MAX_NAME = 50
 export const MAX_EMAIL = 254
 export const MAX_URL = 2048

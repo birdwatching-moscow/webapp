@@ -37,6 +37,7 @@ const completeDraft = (overrides: Record<string, unknown> = {}) => ({
   endsAt: '2099-12-22',
   coverPhotoUrl: '/cover.jpg',
   coverPhotoCredit: 'Фото',
+  coverPhotoAlt: 'Кряква на пруду',
   galleryItems: [{ url: '/g.jpg', species: 'Птица', author: 'Мария' }],
   checklistItems: [{ title: 'Что взять', text: 'Бинокль' }],
   durationDays: 3,

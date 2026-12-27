@@ -68,6 +68,7 @@ export default async function ExpeditionPage({ params }: Props) {
         difficulty={expedition.difficulty}
         coverPhotoUrl={expedition.coverPhotoUrl}
         coverPhotoCredit={expedition.coverPhotoCredit}
+        coverPhotoAlt={expedition.coverPhotoAlt}
         isSoldOut={isSoldOut}
         signUpHref={useModal ? '#pricing' : '#contact'}
       />
@@ -87,6 +88,7 @@ export default async function ExpeditionPage({ params }: Props) {
         <ExpeditionProgramme
           days={expedition.days}
           coverPhotoUrl={expedition.coverPhotoUrl}
+          coverPhotoAlt={expedition.coverPhotoAlt}
           title={expedition.title}
           startsAt={expedition.startsAt}
         />

@@ -34,6 +34,7 @@ type ExpeditionData = {
   endsAt: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
+  coverPhotoAlt: string | null
   galleryItems: GalleryItem[]
   checklistItems: ChecklistItem[]
   durationDays: number | null
@@ -98,6 +99,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   const [endsAt, setEndsAt]           = useState(expedition.endsAt)
   const [coverUrl, setCoverUrl]         = useState(expedition.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(expedition.coverPhotoCredit ?? '')
+  const [coverAlt, setCoverAlt]         = useState(expedition.coverPhotoAlt ?? '')
   const [galleryItems, setGalleryItems]     = useState<GalleryItem[]>(expedition.galleryItems)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>(expedition.checklistItems)
   const [durationDays, setDurationDays] = useState(expedition.durationDays != null ? String(expedition.durationDays) : '')
@@ -153,6 +155,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     if (!endsAt)                                               errors.push('Дата окончания')
     if (!durationDays || parseInt(durationDays) < 1)           errors.push('Длительность')
     if (!coverUrl.trim())                                      errors.push('Фото обложки')
+    if (!coverAlt.trim())                                      errors.push('Что на фото')
     if (guideIds.length === 0)                                 errors.push('Хотя бы один гид')
     if (!aboutTitle.trim())                                    errors.push('Заголовок «О поездке»')
     if (!aboutText.trim())                                     errors.push('Текст «О поездке»')
@@ -211,6 +214,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
       endsAt: endsAt || undefined,
       coverPhotoUrl:    coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || null,
+      coverPhotoAlt: coverAlt.trim() || null,
       galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
       checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
       durationDays: durationDays ? parseInt(durationDays, 10) : null,
@@ -509,6 +513,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             onCoverUrl={v => { setCoverUrl(v); markDirty() }}
             coverCredit={coverCredit}
             onCoverCredit={v => { setCoverCredit(v); markDirty() }}
+            coverAlt={coverAlt}
+            onCoverAlt={v => { setCoverAlt(v); markDirty() }}
             folder="expeditions"
             disabled={!isEditable}
             requireAll={requireAll}

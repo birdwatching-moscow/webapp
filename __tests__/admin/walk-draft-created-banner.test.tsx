@@ -65,6 +65,7 @@ const completeDraft = () => bareDraft({
   location: 'Царицыно',
   coverPhotoUrl: 'https://example.com/duck.jpg',
   coverPhotoCredit: 'Фото: Иван',
+  coverPhotoAlt: 'Кряква на пруду',
   ticketDateTime: '1 июня, 9:00–11:00',
   meetingPoint: 'У входа',
   directions: 'От метро',

@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/buttons/Button'
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
 import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
+import { coverAlt } from '@/utils/coverAlt'
 import styles from './ExpeditionHero.module.css'
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   difficulty: number | null
   coverPhotoUrl: string
   coverPhotoCredit?: string | null
+  /** «Что на фото»; the title stands in when it is empty */
+  coverPhotoAlt?: string | null
   isSoldOut: boolean
   /** Where «Записаться» scrolls to: the section holding the request button or the request form. */
   signUpHref: string
@@ -30,6 +33,7 @@ export const ExpeditionHero = ({
   difficulty,
   coverPhotoUrl,
   coverPhotoCredit,
+  coverPhotoAlt,
   isSoldOut,
   signUpHref,
 }: Props) => {
@@ -40,7 +44,7 @@ export const ExpeditionHero = ({
       <div className={styles.photo}>
         <PhotoWithTextCredit
           src={coverPhotoUrl}
-          alt={title}
+          alt={coverAlt({ coverPhotoAlt, title })}
           credit={coverPhotoCredit ?? ''}
           sizes="100vw"
           priority

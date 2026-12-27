@@ -146,6 +146,10 @@ describe('manual matches the code (review 2026-12-15)', () => {
     expect(text).toMatch(/вид птицы/i)
     expect(text).toMatch(/автор\S* фото/i)
   })
+
+  it.each(['walks', 'expeditions'])('%s: explains the «Что на фото» cover description', (id) => {
+    expect(sectionText(id)).toMatch(/«Что на фото»/)
+  })
 })
 
 describe('dev/roadmap.md is gone', () => {

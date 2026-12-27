@@ -11,6 +11,7 @@ import { SORT_ASC } from '@/lib/constants'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
 import { ActionError, runAction } from '@/lib/admin/actionResult'
+import { normalizeCoverPhotoAlt } from '@/lib/admin/coverPhotoAlt'
 import type { ActionResult } from '@/types/actionResult'
 import { EXCEL_DATE_TIME_STYLE, resolveExportTimeZone, toExcelDateTime } from '@/lib/admin/exportDateTime'
 
@@ -39,6 +40,8 @@ export type UpdateWalkFullData = {
   location: string
   coverPhotoUrl: string
   coverPhotoCredit?: string
+  /** «Что на фото» — the cover's alt text */
+  coverPhotoAlt?: string | null
   /** Null only for drafts: an active walk must keep its guide. */
   guideId: number | null
   ticketTypes: TicketTypeInput[]
@@ -54,6 +57,7 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
   return runAction(async () => {
     const session = await requireAdmin()
     rejectZeroPrice(data.ticketTypes)
+    const coverPhotoAlt = normalizeCoverPhotoAlt(data.coverPhotoAlt)
     const capacity = data.ticketTypes.reduce((sum, t) => sum + t.capacity, 0)
     const priceKopecks = data.ticketTypes[0]?.priceKopecks ?? 0
     await prisma.$transaction(async (tx) => {
@@ -78,6 +82,7 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
           location: data.location,
           coverPhotoUrl: data.coverPhotoUrl,
           coverPhotoCredit: data.coverPhotoCredit ?? null,
+          coverPhotoAlt,
           guide:  data.guideId === null ? { disconnect: true } : { connect: { id: data.guideId } },
           priceKopecks,
           capacity,
@@ -115,6 +120,7 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionRe
   return runAction(async () => {
     const session = await requireAdmin()
     rejectZeroPrice(data.ticketTypes)
+    const coverPhotoAlt = normalizeCoverPhotoAlt(data.coverPhotoAlt)
     const slug = await ensureUniqueSlug(data.title, async (s) => {
       const existing = await prisma.walk.findFirst({ where: { slug: s } })
       return existing != null
@@ -132,6 +138,7 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionRe
         location: data.location,
         coverPhotoUrl: data.coverPhotoUrl,
         coverPhotoCredit: data.coverPhotoCredit ?? null,
+        coverPhotoAlt,
         priceKopecks,
         capacity,
         guideId: data.guideId,
@@ -253,6 +260,8 @@ export async function copyWalk(id: string): Promise<ActionResult<{ id: string }>
         endsAt: newEndsAt,
         location: walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
+        coverPhotoCredit: walk.coverPhotoCredit ?? null,
+        coverPhotoAlt: walk.coverPhotoAlt,
         priceKopecks: walk.priceKopecks,
         capacity: walk.capacity,
         guideId: walk.guideId,

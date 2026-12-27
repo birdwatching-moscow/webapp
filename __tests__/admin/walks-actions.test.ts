@@ -358,6 +358,31 @@ describe('walk actions return a result', () => {
   })
 })
 
+describe('copyWalk — photo credit', () => {
+  const sourceWalk = (coverPhotoCredit: string | null) => ({
+    id: 'walk-1', title: 'Утки', subtitle: null, description: 'd', startsAt: new Date(FUTURE), endsAt: null,
+    location: 'Парк', coverPhotoUrl: 'https://x/y.jpg', coverPhotoCredit, coverPhotoAlt: null,
+    priceKopecks: 0, capacity: 0, guideId: 1, reminderDaysBefore: null, ticketDateTime: null,
+    meetingPoint: null, directions: null, accompaniment: null, importantInfo: null, ticketTypes: [],
+  })
+
+  beforeEach(() => {
+    walkMock.create.mockResolvedValue({ id: 'walk-2' })
+  })
+
+  it('copies «Подпись к фото» to the new walk', async () => {
+    walkMock.findFirst.mockResolvedValueOnce(sourceWalk('Фото: Иван Иванов')).mockResolvedValue(null)
+    await copyWalk('walk-1')
+    expect(writtenData(walkMock.create).coverPhotoCredit).toBe('Фото: Иван Иванов')
+  })
+
+  it('keeps an empty credit empty', async () => {
+    walkMock.findFirst.mockResolvedValueOnce(sourceWalk(null)).mockResolvedValue(null)
+    await copyWalk('walk-1')
+    expect(writtenData(walkMock.create).coverPhotoCredit).toBeNull()
+  })
+})
+
 describe('walk drafts without a guide', () => {
   beforeEach(() => {
     walkMock.update.mockResolvedValue({ id: 'walk-1' })

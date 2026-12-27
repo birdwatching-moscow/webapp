@@ -39,6 +39,7 @@ const fullWalk = (overrides: Record<string, unknown> = {}) => ({
   location: 'Парк',
   coverPhotoUrl: 'https://example.com/c.jpg',
   coverPhotoCredit: 'Фото: Иван Иванов',
+  coverPhotoAlt: 'Кряква на пруду',
   guideId: 1,
   status: 'DRAFT',
   reminderDaysBefore: 3 as number | null,
