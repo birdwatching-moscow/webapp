@@ -17,7 +17,7 @@ describe('/private-parks page', () => {
 
   it('hero: h1, subtitle and «Посмотреть стоимость» jumping to the price section', () => {
     render(<ParksPage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Парки Москвы и окрестностей' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Прогулки с гидом в парках Москвы' })).toBeInTheDocument()
     expect(
       screen.getByText('Примеры локации для персональных прогулок с гидом Birdwatching Moscow.'),
     ).toBeInTheDocument()

@@ -1,3 +1,4 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PRIVATE_PARKS } from '@/lib/private/parks'
 import { PRIVATE_LECTURES } from '@/lib/private/lectures'
 import { CONSULTATION_TOPICS } from '@/lib/private/consultations'
@@ -30,7 +31,7 @@ const CONSULTATIONS_DESCRIPTION = [
 export const Private = () => (
   <main className={`container ${styles.page}`}>
     <section className={styles.hero}>
-      <h1 className={`text-display ${styles.heroTitle}`}>Частные события</h1>
+      <h1 className={`text-display ${styles.heroTitle}`}>{PAGE_H1.private}</h1>
       <p className={`text-body-l ${styles.heroDescription}`}>
         Хотите отправиться на прогулку за птицами своей компанией, пригласить нас с лекцией или получить консультацию эксперта? Выберите подходящий формат — мы поможем организовать его под ваш запрос.
       </p>

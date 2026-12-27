@@ -1,3 +1,4 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import type { PublicFaqEntry } from '@/types/faq'
 import { FaqAnswer } from './FaqAnswer'
 import styles from './FAQ.module.css'
@@ -6,7 +7,7 @@ export const FAQ = ({ items }: { items: PublicFaqEntry[] }) => (
   <main className={styles.page}>
     <div className={styles.content}>
       <header className={styles.header}>
-        <h1 className={`text-display ${styles.heading}`}>FAQ</h1>
+        <h1 className={`text-display ${styles.heading}`}>{PAGE_H1.faq}</h1>
         <p className={`text-body-l ${styles.subtitle}`}>
           Ответы на вопросы о прогулках, экспедициях, записи, экипировке и правовых вопросах.
         </p>

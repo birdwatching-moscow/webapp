@@ -40,7 +40,8 @@ test('the BirdID page renders', async ({ page, health }) => {
   const res = await page.goto('/birdid')
 
   expect(res?.status()).toBe(200)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(E2E_BIRDID.title)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('BirdID — курс по определению птиц')
+  await expect(page.getByText(E2E_BIRDID.title).first()).toBeVisible()
 
   await health.settle()
   expect(health.problems()).toEqual([])

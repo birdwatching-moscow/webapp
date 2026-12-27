@@ -55,9 +55,9 @@ describe('/faq — empty state (SC26)', () => {
 })
 
 describe('/faq — header and server rendering (SC27)', () => {
-  it('still renders the «FAQ» title and the subtitle', async () => {
+  it('still renders the «Вопросы и ответы о бёрдвотчинге» title and the subtitle', async () => {
     await renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: 'FAQ' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Вопросы и ответы о бёрдвотчинге' })).toBeInTheDocument()
     expect(screen.getByText(/Ответы на вопросы о прогулках, экспедициях/)).toBeInTheDocument()
   })
 

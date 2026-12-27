@@ -15,7 +15,7 @@ describe('/private-lectures page', () => {
 
   it('hero: h1, both intro paragraphs and the «Оставить заявку» button', () => {
     render(<LecturesPage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Лекции' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Лекции о птицах и бёрдвотчинге' })).toBeInTheDocument()
     expect(
       screen.getByText(
         'Пригласите эксперта Birdwatching Moscow провести лекцию о птицах, бёрдвотчинге и городской природе.',

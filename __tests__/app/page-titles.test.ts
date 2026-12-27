@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const { walkFindFirst, getExpeditionTitle } = vi.hoisted(() => ({
+const { walkFindFirst, getExpeditionSeo } = vi.hoisted(() => ({
   walkFindFirst: vi.fn(),
-  getExpeditionTitle: vi.fn(),
+  getExpeditionSeo: vi.fn(),
 }))
 
 vi.mock('@/lib/prisma', () => ({ prisma: { walk: { findFirst: walkFindFirst } } }))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn() }))
 vi.mock('@/lib/expeditions', () => ({
-  getExpeditionTitle,
+  getExpeditionSeo,
   getExpeditionBySlug: vi.fn(),
 }))
 
@@ -38,6 +38,7 @@ const EXPECTED: Record<keyof typeof PAGE_TITLES, string> = {
 }
 
 const params = (slug: string) => ({ params: Promise.resolve({ slug }) })
+const STARTS_AT = new Date('2027-04-12T05:00:00Z')
 const LONG_TITLE = 'Весенняя прогулка по Кузьминкам и Люблинскому парку с поиском дятлов, сов и первых перелётных птиц'
 
 describe('static page titles', () => {
@@ -56,12 +57,12 @@ describe('walk page title', () => {
   beforeEach(() => walkFindFirst.mockReset())
 
   it('uses the walk title with the brand when it fits', async () => {
-    walkFindFirst.mockResolvedValue({ title: 'Птицы Царицына' })
+    walkFindFirst.mockResolvedValue({ title: 'Птицы Царицына', startsAt: STARTS_AT })
     expect((await walkMetadata(params('t'))).title).toBe('Птицы Царицына | Birdwatching Moscow')
   })
 
   it('keeps a long walk title within 60 characters', async () => {
-    walkFindFirst.mockResolvedValue({ title: LONG_TITLE })
+    walkFindFirst.mockResolvedValue({ title: LONG_TITLE, startsAt: STARTS_AT })
     const { title } = await walkMetadata(params('t'))
     expect(length(String(title))).toBeLessThanOrEqual(MAX_TITLE_LENGTH)
     expect(String(title).startsWith('Весенняя прогулка')).toBe(true)
@@ -74,21 +75,21 @@ describe('walk page title', () => {
 })
 
 describe('expedition page title', () => {
-  beforeEach(() => getExpeditionTitle.mockReset())
+  beforeEach(() => getExpeditionSeo.mockReset())
 
   it('uses the expedition title with the brand when it fits', async () => {
-    getExpeditionTitle.mockResolvedValue('Птицы Алтая')
+    getExpeditionSeo.mockResolvedValue({ title: 'Птицы Алтая', startsAt: STARTS_AT, endsAt: null })
     expect((await expeditionMetadata(params('altai'))).title).toBe('Птицы Алтая | Birdwatching Moscow')
   })
 
   it('keeps a long expedition title within 60 characters', async () => {
-    getExpeditionTitle.mockResolvedValue(LONG_TITLE)
+    getExpeditionSeo.mockResolvedValue({ title: LONG_TITLE, startsAt: STARTS_AT, endsAt: null })
     const { title } = await expeditionMetadata(params('long'))
     expect(length(String(title))).toBeLessThanOrEqual(MAX_TITLE_LENGTH)
   })
 
   it('falls back when the expedition is not found', async () => {
-    getExpeditionTitle.mockResolvedValue(null)
+    getExpeditionSeo.mockResolvedValue(null)
     expect((await expeditionMetadata(params('none'))).title).toBe('Экспедиция | Birdwatching Moscow')
   })
 })

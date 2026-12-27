@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { auth } from '@/lib/auth'
-import { getExpeditionTitle, getExpeditionBySlug } from '@/lib/expeditions'
+import { getExpeditionSeo, getExpeditionBySlug } from '@/lib/expeditions'
 import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { ExpeditionContactForm } from '@/components/expedition/ExpeditionContactForm'
 import { ExpeditionHero } from '@/components/expedition/ExpeditionHero'
@@ -14,16 +14,27 @@ import { ExpeditionPricing } from '@/components/expedition/ExpeditionPricing'
 import { ExpeditionContactTrigger } from '@/components/expedition/ExpeditionContactTrigger'
 import { buildPageTitle } from '@/utils/buildPageTitle'
 import { EXPEDITION_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
+import { EXPEDITION_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
+import { buildEventDescription } from '@/utils/buildEventDescription'
+import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
 import styles from './expedition.module.css'
 
 type Props = { params: Promise<{ slug: string }> }
 
-const getTitle = cache(getExpeditionTitle)
+const getSeo = cache(getExpeditionSeo)
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const title = await getTitle(slug)
-  return { title: buildPageTitle(title ?? EXPEDITION_FALLBACK_TITLE) }
+  const expedition = await getSeo(slug)
+  if (!expedition) return { title: buildPageTitle(EXPEDITION_FALLBACK_TITLE) }
+  return {
+    title: buildPageTitle(expedition.title),
+    description: buildEventDescription(
+      expedition.title,
+      formatExpeditionDate(expedition.startsAt, expedition.endsAt),
+      EXPEDITION_DESCRIPTION_TAIL,
+    ),
+  }
 }
 
 export default async function ExpeditionPage({ params }: Props) {

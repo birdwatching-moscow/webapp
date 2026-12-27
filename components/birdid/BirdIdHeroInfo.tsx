@@ -3,6 +3,7 @@ import { formatDayMonth } from '@/utils/formatWalkDate'
 import { MOS_TZ } from '@/lib/constants'
 import type { BirdIdPublicData } from '@/lib/birdid'
 import { BirdIdApplyButton } from './BirdIdApplyButton'
+import { BirdIdHeading } from './BirdIdHeading'
 import styles from './BirdIdHeroInfo.module.css'
 
 function formatDateRange(startsAt: Date | null, endsAt: Date | null): string | null {
@@ -29,8 +30,8 @@ export const BirdIdHeroInfo = ({
 
   return (
     <section className={styles.info}>
-      <h1 className={`text-display ${styles.title}`}>{title}</h1>
-      <p className={`text-body-l ${styles.subtitle}`}>Углублённый курс полевой идентификации птиц.</p>
+      <BirdIdHeading />
+      <p className={`text-body-l ${styles.subtitle}`}>{title}</p>
 
       <div className={styles.stats}>
         {durationDays != null && (

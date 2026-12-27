@@ -1,6 +1,7 @@
 import { test, expect } from '../../fixtures'
 import type { Page } from '@playwright/test'
 import { SiteHeader } from '../../pages/SiteHeader'
+import { STATIC_PUBLIC_PAGES } from '../../support/publicPages'
 
 // e2e-p2 SC5, SC6: the phone menu (Galaxy S8, 360 px; e2e-p4-webkit SC4: also iPhone 13 in WebKit). These
 // tests check what it does. Older iOS Safari ignored `overflow: hidden` on body for scrolling, so the lock is
@@ -9,6 +10,8 @@ import { SiteHeader } from '../../pages/SiteHeader'
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 }
 
 const WHEEL_PX = 600
+
+const EXPEDITIONS_H1 = STATIC_PUBLIC_PAGES.find((p) => p.path === '/expeditions')?.heading
 
 const bodyOverflow = (page: Page) => page.evaluate(() => getComputedStyle(document.body).overflow)
 
@@ -91,6 +94,7 @@ test('a menu link navigates and closes the menu', async ({ page }) => {
   await header.overlayNav.getByRole('link', { name: 'Экспедиции', exact: true }).click()
 
   await expect(page).toHaveURL((url) => url.pathname === '/expeditions')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Экспедиции')
+  expect(EXPEDITIONS_H1).toBeDefined()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(EXPEDITIONS_H1 ?? '')
   await expect(header.closeMenuButton).toHaveCount(0)
 })

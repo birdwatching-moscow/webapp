@@ -29,7 +29,7 @@ describe('Hero — heading', () => {
     render(<Hero />)
     const h1 = screen.getByRole('heading', { level: 1 })
     expect(h1).toBeInTheDocument()
-    expect(h1).toHaveTextContent('Помогаем природе через образование людей')
+    expect(h1).toHaveTextContent('Бёрдвотчинг в Москве — помогаем природе через образование людей')
   })
 
   it('h1 has text-display class', () => {

@@ -1,12 +1,13 @@
 import { Team } from '@/components/team/Team'
 import type { Metadata } from 'next'
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
+import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
 
 export const revalidate = 3600 // ISR: rebuild at most once per hour
 
 export const metadata: Metadata = {
   title: PAGE_TITLES.about,
-  description: 'Бердвотчинг в Москве, экспедиции по России и за границей',
+  description: PAGE_DESCRIPTIONS.about,
 }
 
 export default function AboutPage() {

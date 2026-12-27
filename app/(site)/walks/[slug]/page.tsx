@@ -12,6 +12,9 @@ import { WalkCheckoutForm } from './WalkCheckoutForm'
 import { ROUTES } from '@/utils/routes'
 import { buildPageTitle } from '@/utils/buildPageTitle'
 import { WALK_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
+import { WALK_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
+import { buildEventDescription } from '@/utils/buildEventDescription'
+import { formatDayMonth } from '@/utils/formatWalkDate'
 import styles from './walk.module.css'
 
 interface Props {
@@ -43,8 +46,15 @@ const WALK_HIGHLIGHTS: readonly PrivateHighlight[] = [
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const walk = await prisma.walk.findFirst({ where: { slug, status: EventStatus.ACTIVE }, select: { title: true } })
-  return { title: buildPageTitle(walk?.title ?? WALK_FALLBACK_TITLE) }
+  const walk = await prisma.walk.findFirst({
+    where: { slug, status: EventStatus.ACTIVE },
+    select: { title: true, startsAt: true },
+  })
+  if (!walk) return { title: buildPageTitle(WALK_FALLBACK_TITLE) }
+  return {
+    title: buildPageTitle(walk.title),
+    description: buildEventDescription(walk.title, formatDayMonth(walk.startsAt), WALK_DESCRIPTION_TAIL),
+  }
 }
 
 export default async function WalkPage({ params }: Props) {
