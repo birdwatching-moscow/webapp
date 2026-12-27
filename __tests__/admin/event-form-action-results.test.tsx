@@ -275,7 +275,7 @@ describe('expedition edit form — save', () => {
     aboutTitle: 'О поездке',
     aboutText: 'Байкал зимой',
     difficulty: 2,
-    galleryItems: [{ url: 'https://example.com/nerpa.jpg', info: 'Нерпа' }],
+    galleryItems: [{ url: 'https://example.com/nerpa.jpg', species: 'Нерпа', author: 'Мария' }],
     checklistItems: [{ title: 'Одежда', text: 'Тёплая' }],
     includedItems: ['Проживание'],
     excludedItems: ['Перелёт'],
