@@ -43,8 +43,8 @@ const VALID_EXPEDITION_INPUT = {
   startsAt: FUTURE,
   coverPhotoUrl: 'https://example.com/photo.jpg',
   galleryItems: [
-    { url: 'https://example.com/g1.jpg', info: 'Bird 1' },
-    { url: 'https://example.com/g2.jpg', info: 'Bird 2' },
+    { url: 'https://example.com/g1.jpg', species: 'Bird 1', author: 'Author 1' },
+    { url: 'https://example.com/g2.jpg', species: 'Bird 2', author: 'Author 2' },
   ],
   checklistItems: [],
   totalSpots: 10,
@@ -64,7 +64,7 @@ describe('createExpedition — gallery items', () => {
   it('accepts galleryItems with 3 or fewer items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryItems: Array.from({ length: 3 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
+      galleryItems: Array.from({ length: 3 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, species: '', author: '' })),
     }
     await expect(createExpedition(input)).resolves.not.toThrow()
   })
@@ -72,7 +72,7 @@ describe('createExpedition — gallery items', () => {
   it('rejects galleryItems array longer than 3 items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
+      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, species: '', author: '' })),
     }
     await expect(createExpedition(input)).resolves.toEqual({ ok: false, error: expect.stringMatching(/не более 3/) })
   })
@@ -82,7 +82,7 @@ describe('updateExpedition — gallery items', () => {
   it('rejects galleryItems array longer than 3 items', async () => {
     const input = {
       ...VALID_EXPEDITION_INPUT,
-      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, info: '' })),
+      galleryItems: Array.from({ length: 4 }, (_, i) => ({ url: `https://example.com/g${i}.jpg`, species: '', author: '' })),
     }
     await expect(updateExpedition('exp-1', input)).resolves.toEqual({ ok: false, error: expect.stringMatching(/не более 3/) })
   })

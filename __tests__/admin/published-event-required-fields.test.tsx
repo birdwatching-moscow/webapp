@@ -114,7 +114,7 @@ const publishedExpedition = (days: Day[]) => ({
   endsAt: '2027-06-02',
   coverPhotoUrl: 'https://example.com/baikal.jpg',
   coverPhotoCredit: null,
-  galleryItems: [{ url: 'https://example.com/g.jpg', info: 'Нерпа' }],
+  galleryItems: [{ url: 'https://example.com/g.jpg', species: 'Нерпа', author: 'Мария' }],
   checklistItems: [{ title: 'Одежда', text: 'Тёплая' }],
   durationDays: 2,
   aboutTitle: 'О поездке',

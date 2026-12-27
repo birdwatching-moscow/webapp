@@ -158,6 +158,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     if (!aboutText.trim())                                     errors.push('Текст «О поездке»')
     if (difficulty == null)                                    errors.push('Сложность')
     if (!galleryItems.some(g => g.url.trim()))                 errors.push('Хотя бы одно фото в «Будем искать»')
+    if (galleryItems.some(g => g.url.trim() && !g.species.trim())) errors.push('Вид птицы для каждого фото в «Будем искать»')
+    if (galleryItems.some(g => g.url.trim() && !g.author.trim()))  errors.push('Автор фото для каждого фото в «Будем искать»')
     if (!checklistItems.some(c => c.title.trim()))             errors.push('Хотя бы один пункт «Важно знать»')
     if (!tickets.some(t => t.name.trim() && t.priceRub !== '' && t.capacity !== '')) errors.push('Хотя бы один тип билета')
     if (tickets.length > 1 && tickets.some(t => t.name.trim() && !t.description.trim())) errors.push('Описание для каждого типа билета')
@@ -209,7 +211,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
       endsAt: endsAt || undefined,
       coverPhotoUrl:    coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || null,
-      galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), info: g.info.trim() })).filter(g => g.url),
+      galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
       checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
       durationDays: durationDays ? parseInt(durationDays, 10) : null,
       aboutTitle:    aboutTitle.trim() || null,
@@ -321,7 +323,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   }
 
   function addGalleryItem() {
-    setGalleryItems(prev => [...prev, { url: '', info: '' }])
+    setGalleryItems(prev => [...prev, { url: '', species: '', author: '' }])
     markDirty()
   }
 
@@ -583,13 +585,32 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     targetWidth={800}
                     targetHeight={600}
                   />
-                  <input
-                    className={styles.input}
-                    value={item.info}
-                    onChange={e => { updateGalleryItem(i, 'info', e.target.value); markDirty() }}
-                    disabled={!isEditable}
-                    placeholder="Вид птицы и автор фото"
-                  />
+                  <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
+                    <div className={styles.field}>
+                      <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-gallery-${i}-species`}>Вид птицы</label>
+                      <input
+                        id={`${fieldId}-gallery-${i}-species`}
+                        className={styles.input}
+                        value={item.species}
+                        onChange={e => { updateGalleryItem(i, 'species', e.target.value); markDirty() }}
+                        disabled={!isEditable}
+                        required={requireAll}
+                        placeholder="Например: Зимородок"
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-gallery-${i}-author`}>Автор фото</label>
+                      <input
+                        id={`${fieldId}-gallery-${i}-author`}
+                        className={styles.input}
+                        value={item.author}
+                        onChange={e => { updateGalleryItem(i, 'author', e.target.value); markDirty() }}
+                        disabled={!isEditable}
+                        required={requireAll}
+                        placeholder="Например: Иван Петров"
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

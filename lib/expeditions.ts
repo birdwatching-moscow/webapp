@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { EventStatus, Prisma } from '@/generated/prisma/client'
+import type { GalleryItem } from '@/types/gallery'
+import { normalizeGalleryItem } from '@/utils/galleryItem'
 
 export type ExpeditionCardRow = {
   id: string
@@ -12,7 +14,7 @@ export type ExpeditionCardRow = {
   spotsLeft: number
 }
 
-export type ExpeditionGalleryItem  = { url: string; info: string }
+export type ExpeditionGalleryItem  = GalleryItem
 export type ExpeditionChecklistItem = { title: string; text: string }
 
 export type ExpeditionDayRow = {
@@ -156,7 +158,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
     difficulty: row.difficulty,
     aboutTitle: row.aboutTitle,
     aboutText: row.aboutText,
-    galleryItems:   (row.galleryItems as Prisma.JsonArray).map(g => g as ExpeditionGalleryItem),
+    galleryItems:   (row.galleryItems as Prisma.JsonArray).map(normalizeGalleryItem),
     checklistItems: (row.checklistItems as Prisma.JsonArray).map(c => c as ExpeditionChecklistItem),
     includedItems: row.includedItems,
     excludedItems: row.excludedItems,

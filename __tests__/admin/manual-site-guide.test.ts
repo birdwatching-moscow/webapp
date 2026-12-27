@@ -140,6 +140,12 @@ describe('manual matches the code (review 2026-12-15)', () => {
   it('expeditions: the «Будем искать» gallery needs 1 to 3 photos', () => {
     expect(sectionText('expeditions')).toMatch(/«Будем искать»[^"]*от 1 до 3/)
   })
+
+  it('expeditions: each «Будем искать» photo needs the bird species and the photographer', () => {
+    const text = sectionText('expeditions')
+    expect(text).toMatch(/вид птицы/i)
+    expect(text).toMatch(/автор\S* фото/i)
+  })
 })
 
 describe('dev/roadmap.md is gone', () => {

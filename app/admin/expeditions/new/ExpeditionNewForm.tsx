@@ -77,7 +77,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   }
 
   function addGalleryItem() {
-    setGalleryItems(prev => [...prev, { url: '', info: '' }])
+    setGalleryItems(prev => [...prev, { url: '', species: '', author: '' }])
   }
 
   function updateGalleryItem(i: number, field: keyof GalleryItem, value: string) {
@@ -108,7 +108,7 @@ export function ExpeditionNewForm({ guides }: Props) {
           startsAt,
           endsAt: endsAt || undefined,
           coverPhotoUrl: coverUrl.trim(),
-          galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), info: g.info.trim() })).filter(g => g.url),
+          galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
           checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
           durationDays:  durationDays ? parseInt(durationDays, 10) : null,
           aboutTitle:    aboutTitle.trim() || null,
@@ -251,13 +251,30 @@ export function ExpeditionNewForm({ guides }: Props) {
                   targetWidth={800}
                   targetHeight={600}
                 />
-                <input
-                  className={styles.input}
-                  value={item.info}
-                  onChange={e => updateGalleryItem(i, 'info', e.target.value)}
-                  disabled={pending}
-                  placeholder="Вид птицы и автор фото"
-                />
+                <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor={`${fieldId}-gallery-${i}-species`}>Вид птицы</label>
+                    <input
+                      id={`${fieldId}-gallery-${i}-species`}
+                      className={styles.input}
+                      value={item.species}
+                      onChange={e => updateGalleryItem(i, 'species', e.target.value)}
+                      disabled={pending}
+                      placeholder="Например: Зимородок"
+                    />
+                  </div>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor={`${fieldId}-gallery-${i}-author`}>Автор фото</label>
+                    <input
+                      id={`${fieldId}-gallery-${i}-author`}
+                      className={styles.input}
+                      value={item.author}
+                      onChange={e => updateGalleryItem(i, 'author', e.target.value)}
+                      disabled={pending}
+                      placeholder="Например: Иван Петров"
+                    />
+                  </div>
+                </div>
               </div>
             ))}
           </div>
