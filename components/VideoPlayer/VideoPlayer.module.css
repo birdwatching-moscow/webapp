@@ -6,3 +6,50 @@
   object-fit: cover;
   cursor: pointer;
 }
+
+.control {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(38 36 31 / 60%);
+  color: var(--color-primary-foreground);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.2s ease;
+}
+
+.control:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-primary-foreground);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+.control:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* While playing the button steps aside; tapping the video still pauses it */
+.controlPlaying {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .video:hover + .controlPlaying,
+  .controlPlaying:hover {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+}
