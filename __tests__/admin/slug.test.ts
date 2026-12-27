@@ -136,7 +136,7 @@ describe('ensureUniqueSlug — short URL', () => {
       'Утренний бёрдвотчинг в Покровском-Стрешнево: первые перелётные птицы весны и голоса леса',
     )
     expect(slug.length).toBeLessThanOrEqual(MAX_SLUG_LENGTH)
-    expect(slug).toBe('utrenniy-byordvoching-pokrovskom-streshnevo-pervye')
+    expect(slug).toBe('utrenniy-byordvotching-pokrovskom-streshnevo-pervye')
     expect(slug.endsWith('-')).toBe(false)
   })
 
