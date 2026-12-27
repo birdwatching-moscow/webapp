@@ -260,6 +260,7 @@ export async function copyWalk(id: string): Promise<ActionResult<{ id: string }>
         endsAt: newEndsAt,
         location: walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
+        coverPhotoCredit: walk.coverPhotoCredit ?? null,
         coverPhotoAlt: walk.coverPhotoAlt,
         priceKopecks: walk.priceKopecks,
         capacity: walk.capacity,
