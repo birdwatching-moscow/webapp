@@ -40,8 +40,10 @@ describe('EditorialCard — content', () => {
 
 describe('EditorialCard — image', () => {
   it('renders the 16:9 placeholder image when imageUrl is not provided', () => {
-    render(<EditorialCard {...base} />)
-    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', IMAGE_PLACEHOLDER['16-9'])
+    const { container } = render(<EditorialCard {...base} />)
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('src', IMAGE_PLACEHOLDER['16-9'])
+    expect(img).toHaveAttribute('alt', '')
   })
 
   it('renders img element when imageUrl is provided', () => {
