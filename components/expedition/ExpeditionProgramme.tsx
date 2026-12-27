@@ -3,11 +3,14 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import type { ExpeditionDayRow } from '@/lib/expeditions'
+import { coverAlt } from '@/utils/coverAlt'
 import styles from './ExpeditionProgramme.module.css'
 
 type Props = {
   days: ExpeditionDayRow[]
   coverPhotoUrl: string
+  /** «Что на фото»; the title stands in when it is empty */
+  coverPhotoAlt?: string | null
   title: string
   startsAt: Date
 }
@@ -22,7 +25,7 @@ function formatDayLabel(startsAt: Date, dayNumber: number): string {
   return `${datePart}, ${weekday}`
 }
 
-export const ExpeditionProgramme = ({ days, coverPhotoUrl, title, startsAt }: Props) => {
+export const ExpeditionProgramme = ({ days, coverPhotoUrl, coverPhotoAlt, title, startsAt }: Props) => {
   const [activeIdx, setActiveIdx] = useState(0)
 
   if (days.length === 0) return null
@@ -59,7 +62,7 @@ export const ExpeditionProgramme = ({ days, coverPhotoUrl, title, startsAt }: Pr
         <div className={styles.photo}>
           <Image
             src={coverPhotoUrl}
-            alt={title}
+            alt={coverAlt({ coverPhotoAlt, title })}
             fill
             className={styles.photoImg}
             sizes="(min-width: 1248px) 50vw, 100vw"

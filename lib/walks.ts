@@ -18,6 +18,7 @@ export type FutureWalkRow = {
   startsAt: Date
   endsAt: Date | null
   coverPhotoUrl: string
+  coverPhotoAlt: string | null
 }
 
 export async function getFutureWalksForUser(userId: string): Promise<FutureWalkRow[]> {
@@ -29,7 +30,7 @@ export async function getFutureWalksForUser(userId: string): Promise<FutureWalkR
     select: {
       id: true,
       walk: {
-        select: { id: true, slug: true, title: true, subtitle: true, startsAt: true, endsAt: true, coverPhotoUrl: true },
+        select: { id: true, slug: true, title: true, subtitle: true, startsAt: true, endsAt: true, coverPhotoUrl: true, coverPhotoAlt: true },
       },
     },
     orderBy: { walk: { startsAt: 'asc' } },

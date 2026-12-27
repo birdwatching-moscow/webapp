@@ -93,6 +93,7 @@ model Walk {
   status             EventStatus @default(DRAFT)
   coverPhotoUrl      String      @db.VarChar(2048)
   coverPhotoCredit   String?     @db.VarChar(500)
+  coverPhotoAlt      String?     @db.VarChar(300)
   galleryUrl         String?     @db.VarChar(2048)
   reminderDaysBefore Int?
   ticketDateTime     String?     @db.VarChar(300)
@@ -142,6 +143,7 @@ model Expedition {
   status           EventStatus @default(DRAFT)
   coverPhotoUrl    String      @db.VarChar(2048)
   coverPhotoCredit String?     @db.VarChar(500)
+  coverPhotoAlt    String?     @db.VarChar(300)
   galleryItems     Json        @default("[]")
   checklistItems   Json        @default("[]")
   durationDays     Int?

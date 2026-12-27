@@ -73,6 +73,7 @@ export default async function WalkPage({ params }: Props) {
       capacity: true,
       coverPhotoUrl: true,
       coverPhotoCredit: true,
+      coverPhotoAlt: true,
       guide: {
         select: {
           name: true,
@@ -121,6 +122,7 @@ export default async function WalkPage({ params }: Props) {
         spotsLeft={spotsLeft}
         coverPhotoUrl={walk.coverPhotoUrl}
         coverPhotoCredit={walk.coverPhotoCredit}
+        coverPhotoAlt={walk.coverPhotoAlt}
         isSoldOut={isSoldOut}
       />
 

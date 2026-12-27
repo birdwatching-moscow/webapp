@@ -34,6 +34,7 @@ export function WalkNewForm({ guides }: Props) {
   const [location, setLocation] = useState('')
   const [coverUrl, setCoverUrl]         = useState('')
   const [coverCredit, setCoverCredit]   = useState('')
+  const [coverAlt, setCoverAlt]         = useState('')
   const [guideId, setGuideId]           = useState('')
   const [tickets, setTickets]           = useState<TicketTypeRow[]>([
     { key: makeKey(), name: 'Стандартный', priceRub: '', capacity: '', description: '' },
@@ -61,6 +62,7 @@ export function WalkNewForm({ guides }: Props) {
       location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
+      coverPhotoAlt: coverAlt.trim() || null,
       guideId: guideId ? Number(guideId) : null,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
@@ -156,6 +158,8 @@ export function WalkNewForm({ guides }: Props) {
             onCoverUrl={setCoverUrl}
             coverCredit={coverCredit}
             onCoverCredit={setCoverCredit}
+            coverAlt={coverAlt}
+            onCoverAlt={setCoverAlt}
           />
           <WalkSectionTickets
             tickets={tickets}

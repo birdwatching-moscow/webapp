@@ -6,6 +6,7 @@ import { ensureUniqueSlug } from '@/lib/admin/slug'
 import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
 import { EventStatus, Prisma } from '@/generated/prisma/client'
 import { ActionError, runAction } from '@/lib/admin/actionResult'
+import { normalizeCoverPhotoAlt } from '@/lib/admin/coverPhotoAlt'
 import { ticketTypesZeroPriceError, ticketTypesZeroCapacityError } from '@/lib/admin/ticketValues'
 import type { ActionResult } from '@/types/actionResult'
 
@@ -32,6 +33,8 @@ type ExpeditionInput = {
   endsAt?: string
   coverPhotoUrl: string
   coverPhotoCredit?: string | null
+  /** «Что на фото» — the cover's alt text */
+  coverPhotoAlt?: string | null
   galleryItems: GalleryItem[]
   checklistItems: ChecklistItem[]
   durationDays?: number | null
@@ -64,6 +67,7 @@ export async function createExpedition(input: ExpeditionInput): Promise<ActionRe
     const session = await requireAdmin()
     validateGallery(input.galleryItems)
     rejectZeroPrice(input.ticketTypes)
+    const coverPhotoAlt = normalizeCoverPhotoAlt(input.coverPhotoAlt)
 
     const slug = input.slug ?? await ensureUniqueSlug(input.title, async (s) => {
       const existing = await prisma.expedition.findFirst({ where: { slug: s } })
@@ -79,6 +83,7 @@ export async function createExpedition(input: ExpeditionInput): Promise<ActionRe
         endsAt: input.endsAt ? new Date(input.endsAt) : null,
         coverPhotoUrl:    input.coverPhotoUrl,
         coverPhotoCredit: input.coverPhotoCredit ?? null,
+        coverPhotoAlt,
         galleryItems:     input.galleryItems,
         checklistItems: input.checklistItems,
         durationDays:   input.durationDays ?? null,
@@ -126,6 +131,7 @@ export async function updateExpedition(id: string, input: ExpeditionInput): Prom
     validateGallery(input.galleryItems)
     validateSpots(input.spotsLeft, input.totalSpots)
     rejectZeroPrice(input.ticketTypes)
+    const coverPhotoAlt = normalizeCoverPhotoAlt(input.coverPhotoAlt)
 
     // Days and ticket types are replaced: if the update fails, the deletes must roll back with it.
     await prisma.$transaction(async (tx) => {
@@ -140,6 +146,7 @@ export async function updateExpedition(id: string, input: ExpeditionInput): Prom
           endsAt: input.endsAt ? new Date(input.endsAt) : null,
           coverPhotoUrl:    input.coverPhotoUrl,
           coverPhotoCredit: input.coverPhotoCredit ?? null,
+          coverPhotoAlt,
           galleryItems:     input.galleryItems,
           checklistItems:   input.checklistItems,
           durationDays:     input.durationDays ?? null,
@@ -258,6 +265,7 @@ export async function copyExpedition(id: string): Promise<ActionResult<{ id: str
         endsAt:         newEndsAt,
         coverPhotoUrl:    expedition.coverPhotoUrl,
         coverPhotoCredit: expedition.coverPhotoCredit ?? null,
+        coverPhotoAlt:    expedition.coverPhotoAlt,
         galleryItems:     expedition.galleryItems as Prisma.InputJsonValue,
         checklistItems: expedition.checklistItems as Prisma.InputJsonValue,
         durationDays:   expedition.durationDays,

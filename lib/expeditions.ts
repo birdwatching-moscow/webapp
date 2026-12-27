@@ -11,6 +11,7 @@ export type ExpeditionCardRow = {
   startsAt: Date
   endsAt: Date | null
   coverPhotoUrl: string
+  coverPhotoAlt: string | null
   spotsLeft: number
 }
 
@@ -52,6 +53,7 @@ export type ExpeditionPageRow = {
   endsAt: Date | null
   coverPhotoUrl: string
   coverPhotoCredit: string | null
+  coverPhotoAlt: string | null
   durationDays: number | null
   totalSpots: number
   spotsLeft: number
@@ -88,6 +90,7 @@ export async function getActiveExpeditions(options?: { limit?: number }): Promis
       startsAt: true,
       endsAt: true,
       coverPhotoUrl: true,
+      coverPhotoAlt: true,
       spotsLeft: true,
     },
     orderBy: { startsAt: 'asc' },
@@ -102,6 +105,7 @@ export async function getActiveExpeditions(options?: { limit?: number }): Promis
     startsAt: r.startsAt,
     endsAt: r.endsAt,
     coverPhotoUrl: r.coverPhotoUrl,
+    coverPhotoAlt: r.coverPhotoAlt,
     spotsLeft: r.spotsLeft,
   }))
 }
@@ -117,6 +121,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
       endsAt: true,
       coverPhotoUrl:    true,
       coverPhotoCredit: true,
+      coverPhotoAlt:    true,
       durationDays:     true,
       totalSpots: true,
       spotsLeft: true,
@@ -152,6 +157,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
     endsAt: row.endsAt,
     coverPhotoUrl:    row.coverPhotoUrl,
     coverPhotoCredit: row.coverPhotoCredit,
+    coverPhotoAlt:    row.coverPhotoAlt,
     durationDays:     row.durationDays,
     totalSpots: row.totalSpots,
     spotsLeft: row.spotsLeft,

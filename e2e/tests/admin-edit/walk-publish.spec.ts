@@ -25,6 +25,7 @@ test('a complete, saved draft is published and appears on the site', async ({ pa
   await form.field('Локация').fill('Главный ботанический сад')
   await form.coverUrl.fill(COVER)
   await form.coverCredit.fill('Фото: E2E')
+  await form.coverAlt.fill('Кряква на пруду')
   await form.ticketName(0).fill('Взрослый')
   await form.ticketPrice(0).fill('1500')
   await form.ticketQuantity(0).fill('10')

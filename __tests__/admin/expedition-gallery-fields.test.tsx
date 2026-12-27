@@ -49,6 +49,7 @@ const expedition = (status: 'ACTIVE' | 'DRAFT', galleryItems: Gallery) => ({
   endsAt: '2099-06-02',
   coverPhotoUrl: 'https://example.com/baikal.jpg',
   coverPhotoCredit: 'Фото',
+  coverPhotoAlt: 'Кряква на пруду',
   galleryItems,
   checklistItems: [{ title: 'Одежда', text: 'Тёплая' }],
   durationDays: 2,

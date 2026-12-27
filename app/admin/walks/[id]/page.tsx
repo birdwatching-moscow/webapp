@@ -33,6 +33,7 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
         location:     walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
         coverPhotoCredit: walk.coverPhotoCredit ?? null,
+        coverPhotoAlt: walk.coverPhotoAlt ?? null,
         guideId:      walk.guideId,
         status:       walk.status,
         reminderDaysBefore:   walk.reminderDaysBefore,

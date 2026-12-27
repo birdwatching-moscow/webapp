@@ -227,6 +227,7 @@ async function seedP3(prisma: PrismaClient): Promise<void> {
       status: 'ACTIVE',
       coverPhotoUrl: COVER,
       coverPhotoCredit: 'Фото: E2E',
+      coverPhotoAlt: 'Обложка E2E',
       ticketDateTime: '31 декабря · 21:00',
       meetingPoint: 'У входа',
       directions: 'Метро',

@@ -37,6 +37,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   const [startsAt, setStartsAt]       = useState('')
   const [endsAt, setEndsAt]           = useState('')
   const [coverUrl, setCoverUrl]       = useState('')
+  const [coverAlt, setCoverAlt]       = useState('')
   const [guideIds, setGuideIds]       = useState<string[]>([])
   const [galleryItems, setGalleryItems]     = useState<GalleryItem[]>([])
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
@@ -108,6 +109,7 @@ export function ExpeditionNewForm({ guides }: Props) {
           startsAt,
           endsAt: endsAt || undefined,
           coverPhotoUrl: coverUrl.trim(),
+          coverPhotoAlt: coverAlt.trim() || null,
           galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
           checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
           durationDays:  durationDays ? parseInt(durationDays, 10) : null,
@@ -181,6 +183,8 @@ export function ExpeditionNewForm({ guides }: Props) {
           onCoverUrl={setCoverUrl}
           coverCredit=""
           onCoverCredit={() => {}}
+          coverAlt={coverAlt}
+          onCoverAlt={setCoverAlt}
           folder="expeditions"
           showCredit={false}
         />

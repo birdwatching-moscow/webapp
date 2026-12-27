@@ -21,6 +21,7 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
         endsAt:         true,
         coverPhotoUrl:    true,
         coverPhotoCredit: true,
+        coverPhotoAlt:    true,
         galleryItems:     true,
         checklistItems: true,
         durationDays:   true,
@@ -56,6 +57,7 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
         endsAt:        expedition.endsAt ? toDateOnly(expedition.endsAt) : '',
         coverPhotoUrl:    expedition.coverPhotoUrl,
         coverPhotoCredit: expedition.coverPhotoCredit ?? null,
+        coverPhotoAlt:    expedition.coverPhotoAlt ?? null,
         // Legacy { url, info } entries open with info in «Вид птицы» for the admin to split
         galleryItems:     Array.isArray(expedition.galleryItems) ? expedition.galleryItems.map(normalizeGalleryItem) : [],
         checklistItems: expedition.checklistItems as ChecklistItem[],

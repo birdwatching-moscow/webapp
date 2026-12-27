@@ -80,8 +80,8 @@ export async function insertWalk(db: Queryable, { title, status, complete, start
   await db.query(
     `INSERT INTO "Walk" (id, slug, title, subtitle, description, "startsAt", "endsAt", location, "priceKopecks",
        capacity, "guideId", status, "coverPhotoUrl", "coverPhotoCredit", "ticketDateTime", "meetingPoint",
-       directions, accompaniment, "importantInfo", "publishedAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT id FROM "TeamMember" WHERE name = $11 LIMIT 1), $12::"EventStatus", $13, $14, $15, $16, $17, $18, $19, $20, now())`,
+       directions, accompaniment, "importantInfo", "publishedAt", "coverPhotoAlt", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT id FROM "TeamMember" WHERE name = $11 LIMIT 1), $12::"EventStatus", $13, $14, $15, $16, $17, $18, $19, $20, $21, now())`,
     [
       id, slug, title,
       text('Подзаголовок E2E'),
@@ -101,6 +101,7 @@ export async function insertWalk(db: Queryable, { title, status, complete, start
       text('Гид E2E'),
       text('Возьмите бинокль'),
       status === 'DRAFT' ? null : new Date(),
+      text('Обложка E2E'),
     ],
   )
   await db.query(
@@ -278,8 +279,8 @@ export async function insertExpedition(
   await db.query(
     `INSERT INTO "Expedition" (id, slug, title, description, "startsAt", "endsAt", "totalSpots", "spotsLeft", status,
        "coverPhotoUrl", "coverPhotoCredit", "galleryItems", "checklistItems", "durationDays", "aboutTitle", "aboutText",
-       difficulty, "includedItems", "excludedItems", "publishedAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::"EventStatus", $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, now())`,
+       difficulty, "includedItems", "excludedItems", "publishedAt", "coverPhotoAlt", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::"EventStatus", $10, $11, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, now())`,
     [
       id, slug, title,
       complete ? EXPEDITION_CONTENT.description : '',
@@ -295,6 +296,7 @@ export async function insertExpedition(
       keep('includedItems') ? [EXPEDITION_CONTENT.included] : [],
       keep('excludedItems') ? [EXPEDITION_CONTENT.excluded] : [],
       status === 'DRAFT' ? null : new Date(),
+      complete ? 'Обложка E2E' : null,
     ],
   )
   await db.query(

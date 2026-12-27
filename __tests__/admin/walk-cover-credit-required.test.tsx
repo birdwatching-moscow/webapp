@@ -42,6 +42,7 @@ const fullWalk = (overrides: Partial<Props['walk']>): Props['walk'] => ({
   location: 'Царицыно',
   coverPhotoUrl: 'https://example.com/duck.jpg',
   coverPhotoCredit: null,
+  coverPhotoAlt: 'Кряква на пруду',
   guideId: 1,
   status: 'DRAFT',
   reminderDaysBefore: null,

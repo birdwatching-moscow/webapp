@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { coverAlt } from '@/utils/coverAlt'
 import { Button } from '@/components/ui/buttons/Button'
 import { PhotoWithTextCredit } from '@/components/PhotoWithTextCredit/PhotoWithTextCredit'
 import { ImageWithFallback } from '@/components/ui/image-with-fallback/ImageWithFallback'
@@ -32,6 +33,8 @@ type Props = {
   spotsLeft: number
   coverPhotoUrl?: string | null
   coverPhotoCredit?: string | null
+  /** «Что на фото»; the title stands in when it is empty */
+  coverPhotoAlt?: string | null
   isSoldOut: boolean
 }
 
@@ -43,6 +46,7 @@ export const WalkHero = ({
   spotsLeft,
   coverPhotoUrl,
   coverPhotoCredit,
+  coverPhotoAlt,
   isSoldOut,
 }: Props) => {
   const { day, month } = getDateParts(startsAt)
@@ -84,7 +88,7 @@ export const WalkHero = ({
         {coverPhotoUrl && coverPhotoCredit ? (
           <PhotoWithTextCredit
             src={coverPhotoUrl}
-            alt={title}
+            alt={coverAlt({ coverPhotoAlt, title })}
             credit={coverPhotoCredit}
             fallbackSrc={IMAGE_PLACEHOLDER['4-3']}
             sizes="(min-width: 1248px) 50vw, 100vw"
@@ -94,7 +98,7 @@ export const WalkHero = ({
           <ImageWithFallback
             src={coverPhotoUrl}
             fallbackSrc={IMAGE_PLACEHOLDER['4-3']}
-            alt={title}
+            alt={coverAlt({ coverPhotoAlt, title })}
             fill
             className={styles.photoImg}
             priority

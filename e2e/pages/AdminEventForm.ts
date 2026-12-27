@@ -16,6 +16,7 @@ export class AdminEventForm {
   readonly addTicketTypeButton: Locator
   readonly coverUrl: Locator
   readonly coverCredit: Locator
+  readonly coverAlt: Locator
 
   constructor(protected readonly page: Page, { back }: { back: string }) {
     this.backButton = page.getByRole('button', { name: back })
@@ -28,6 +29,7 @@ export class AdminEventForm {
     this.addTicketTypeButton = page.getByRole('button', { name: /^\+ Добавить тип/ })
     this.coverUrl = page.getByPlaceholder('https://...').first()
     this.coverCredit = page.getByLabel('Подпись к фото').first()
+    this.coverAlt = page.getByLabel('Что на фото').first()
   }
 
   /**
