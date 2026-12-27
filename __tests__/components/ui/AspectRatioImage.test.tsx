@@ -13,13 +13,14 @@ vi.mock('next/image', () => ({
 
 describe('AspectRatioImage — no src (placeholder mode)', () => {
   it('renders the placeholder image for the ratio when src is not provided', () => {
-    render(<AspectRatioImage ratio="4-3" alt="A bird" />)
-    expect(screen.getByRole('img')).toHaveAttribute('src', IMAGE_PLACEHOLDER['4-3'])
+    const { container } = render(<AspectRatioImage ratio="4-3" alt="A bird" />)
+    expect(container.querySelector('img')).toHaveAttribute('src', IMAGE_PLACEHOLDER['4-3'])
   })
 
-  it('placeholder keeps the alt text', () => {
-    render(<AspectRatioImage ratio="16-9" alt="A bird" />)
-    expect(screen.getByRole('img')).toHaveAccessibleName('A bird')
+  it('placeholder is decorative: empty alt, not the photo description', () => {
+    const { container } = render(<AspectRatioImage ratio="16-9" alt="A bird" />)
+    expect(container.querySelector('img')).toHaveAttribute('alt', '')
+    expect(screen.queryByAltText('A bird')).not.toBeInTheDocument()
   })
 })
 

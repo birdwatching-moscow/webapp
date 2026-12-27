@@ -32,7 +32,8 @@ export const AspectRatioImage = ({ ratio, src, alt, className, sizes = DEFAULT_S
       {src ? (
         <ImageWithFallback src={src} fallbackSrc={placeholder} alt={alt} fill sizes={sizes} />
       ) : (
-        <Image src={placeholder} alt={alt} fill sizes={sizes} />
+        // The grey placeholder shows nothing, so it is decorative: describing it as the photo would mislead
+        <Image src={placeholder} alt="" fill sizes={sizes} />
       )}
     </div>
   );
