@@ -111,7 +111,7 @@ describe('walk edit form — «draft created» banner', () => {
     render(<WalkEditForm walk={bareDraft()} guides={GUIDES} />)
     const text = banner()?.textContent ?? ''
     expect(text).toContain('Чтобы опубликовать, заполните:')
-    for (const field of ['Подзаголовок', 'Описание', 'Дата окончания', 'Локация', 'URL фото', 'Подпись к фото', 'Место встречи', 'Как добраться', 'Сопровождение', 'Важная информация']) {
+    for (const field of ['Подзаголовок', 'Описание', 'Дата окончания', 'URL фото', 'Подпись к фото', 'Место встречи', 'Как добраться', 'Сопровождение', 'Важная информация']) {
       expect(text).toContain(field)
     }
     // Filled at creation — not listed

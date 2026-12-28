@@ -33,7 +33,6 @@ type WalkData = {
   description: string
   startsAt: string
   endsAt: string
-  location: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
   coverPhotoAlt: string | null
@@ -90,7 +89,6 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [description, setDescription] = useState(walk.description)
   const [startsAt, setStartsAt] = useState(walk.startsAt)
   const [endsAt, setEndsAt]     = useState(walk.endsAt)
-  const [location, setLocation] = useState(walk.location)
   const [coverUrl, setCoverUrl]         = useState(walk.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
   const [coverAlt, setCoverAlt]         = useState(walk.coverPhotoAlt ?? '')
@@ -141,7 +139,6 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!description.trim()) errors.push('Описание')
     if (!startsAt) errors.push('Дата начала')
     if (!endsAt) errors.push('Дата окончания')
-    if (!location.trim()) errors.push('Локация')
     if (!guideId) errors.push('Гид')
     if (!coverUrl.trim()) errors.push('URL фото')
     if (!coverCredit.trim()) errors.push('Подпись к фото')
@@ -191,7 +188,6 @@ export function WalkEditForm({ walk, guides }: Props) {
       description: description.trim(),
       startsAt,
       endsAt: endsAt || undefined,
-      location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
       coverPhotoAlt: coverAlt.trim() || null,
@@ -400,10 +396,9 @@ export function WalkEditForm({ walk, guides }: Props) {
             requireAll={requireAll}
           />
           <WalkSectionDateTime
-            startsAt={startsAt} endsAt={endsAt} location={location}
+            startsAt={startsAt} endsAt={endsAt}
             onStartsAt={v => { setStartsAt(v); markDirty() }}
             onEndsAt={v => { setEndsAt(v); markDirty() }}
-            onLocation={v => { setLocation(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
           />

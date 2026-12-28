@@ -17,6 +17,9 @@ import { buildEventDescription } from '@/utils/buildEventDescription'
 import { buildPageMetadata } from '@/utils/buildPageMetadata'
 import { coverAlt } from '@/utils/coverAlt'
 import { formatDayMonth } from '@/utils/formatWalkDate'
+import { env } from '@/lib/env'
+import { JsonLd } from '@/components/JsonLd/JsonLd'
+import { absoluteUrl, buildWalkEventJsonLd } from '@/lib/seo/structuredData'
 import styles from './walk.module.css'
 
 interface Props {
@@ -46,6 +49,10 @@ const WALK_HIGHLIGHTS: readonly PrivateHighlight[] = [
   },
 ] as const
 
+/** The meta description, also used as the JSON-LD event description. */
+const walkDescription = (walk: { title: string; startsAt: Date }) =>
+  buildEventDescription(walk.title, formatDayMonth(walk.startsAt), WALK_DESCRIPTION_TAIL)
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const walk = await prisma.walk.findFirst({
@@ -56,7 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = buildPageTitle(walk.title)
   return buildPageMetadata({
     title,
-    description: buildEventDescription(walk.title, formatDayMonth(walk.startsAt), WALK_DESCRIPTION_TAIL),
+    description: walkDescription(walk),
     path: ROUTES.walk(slug),
     image: walk.coverPhotoUrl ? { url: walk.coverPhotoUrl, alt: coverAlt(walk) } : undefined,
   })
@@ -108,8 +115,16 @@ export default async function WalkPage({ params }: Props) {
     soldOut: isSoldOut || t.capacity === 0,
   }))
 
+  const jsonLd = buildWalkEventJsonLd({
+    walk: { ...walk, spotsLeft },
+    description: walkDescription(walk),
+    url: absoluteUrl(env.APP_URL, ROUTES.walk(slug)),
+    siteUrl: env.APP_URL,
+  })
+
   return (
     <main className={`container ${styles.page}`}>
+      <JsonLd data={jsonLd} />
       {isSoldOut && (
         <div className={styles.noticeBanner}>
           <NoticeBanner

@@ -20,11 +20,22 @@ import { buildEventDescription } from '@/utils/buildEventDescription'
 import { buildPageMetadata } from '@/utils/buildPageMetadata'
 import { coverAlt } from '@/utils/coverAlt'
 import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
+import { env } from '@/lib/env'
+import { JsonLd } from '@/components/JsonLd/JsonLd'
+import { absoluteUrl, buildExpeditionEventJsonLd } from '@/lib/seo/structuredData'
 import styles from './expedition.module.css'
 
 type Props = { params: Promise<{ slug: string }> }
 
 const getSeo = cache(getExpeditionSeo)
+
+/** The meta description, also used as the JSON-LD event description. */
+const expeditionDescription = (expedition: { title: string; startsAt: Date; endsAt: Date | null }) =>
+  buildEventDescription(
+    expedition.title,
+    formatExpeditionDate(expedition.startsAt, expedition.endsAt),
+    EXPEDITION_DESCRIPTION_TAIL,
+  )
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
@@ -33,11 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = buildPageTitle(expedition.title)
   return buildPageMetadata({
     title,
-    description: buildEventDescription(
-      expedition.title,
-      formatExpeditionDate(expedition.startsAt, expedition.endsAt),
-      EXPEDITION_DESCRIPTION_TAIL,
-    ),
+    description: expeditionDescription(expedition),
     path: ROUTES.expedition(slug),
     image: expedition.coverPhotoUrl ? { url: expedition.coverPhotoUrl, alt: coverAlt(expedition) } : undefined,
   })
@@ -52,8 +59,16 @@ export default async function ExpeditionPage({ params }: Props) {
   const hasTickets = expedition.ticketTypes.length > 0
   const useModal   = hasTickets && !isSoldOut
 
+  const jsonLd = buildExpeditionEventJsonLd({
+    expedition,
+    description: expeditionDescription(expedition),
+    url: absoluteUrl(env.APP_URL, ROUTES.expedition(slug)),
+    siteUrl: env.APP_URL,
+  })
+
   return (
     <main className={`container ${styles.page}`}>
+      <JsonLd data={jsonLd} />
       {isSoldOut && (
         <div className={styles.noticeBanner}>
           <NoticeBanner

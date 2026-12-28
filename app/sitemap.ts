@@ -30,24 +30,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [walks, expeditions] = await Promise.all([
     prisma.walk.findMany({
       where: { status: EventStatus.ACTIVE },
-      select: { slug: true, publishedAt: true },
+      select: { slug: true, updatedAt: true },
     }),
     prisma.expedition.findMany({
       where: { status: EventStatus.ACTIVE },
-      select: { slug: true, publishedAt: true },
+      select: { slug: true, updatedAt: true },
     }),
   ])
 
-  const walkRoutes: MetadataRoute.Sitemap = walks.map(({ slug, publishedAt }) => ({
+  const walkRoutes: MetadataRoute.Sitemap = walks.map(({ slug, updatedAt }) => ({
     url: `${BASE_URL}/walks/${slug}`,
-    lastModified: publishedAt ?? undefined,
+    lastModified: updatedAt,
     priority: 0.8,
     changeFrequency: 'weekly',
   }))
 
-  const expeditionRoutes: MetadataRoute.Sitemap = expeditions.map(({ slug, publishedAt }) => ({
+  const expeditionRoutes: MetadataRoute.Sitemap = expeditions.map(({ slug, updatedAt }) => ({
     url: `${BASE_URL}/expeditions/${slug}`,
-    lastModified: publishedAt ?? undefined,
+    lastModified: updatedAt,
     priority: 0.8,
     changeFrequency: 'weekly',
   }))

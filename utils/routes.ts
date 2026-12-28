@@ -1,4 +1,5 @@
 export const CONTACT_EMAIL = 'info@birdwatching.moscow'
+export const TELEGRAM_URL = 'https://t.me/birdwatching_moscow'
 
 /**
  * Only admins have passwords, so the password-reset pages and API live under an

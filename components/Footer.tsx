@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Logo } from '@/components/ui/logo/Logo'
 import { getFooterBird } from '@/lib/footer-birds'
-import { ROUTES } from '@/utils/routes'
+import { ROUTES, TELEGRAM_URL } from '@/utils/routes'
 import styles from './Footer.module.css'
 
 const EVENTS_LINKS = [
@@ -24,7 +24,7 @@ const OTHER_LINKS = [
 const CONTACT_LINKS: { label: string; href: string; external?: true }[] = [
   { label: 'birdwatching@mail.ru', href: 'mailto:birdwatching@mail.ru' },
   { label: 'ВКонтакте',           href: 'https://vk.ru/birdwatching_moscow',   external: true },
-  { label: 'Телеграм',            href: 'https://t.me/birdwatching_moscow',    external: true },
+  { label: 'Телеграм',            href: TELEGRAM_URL,                         external: true },
 ]
 
 /** Full width on mobile; a 355px-wide box on desktop. */

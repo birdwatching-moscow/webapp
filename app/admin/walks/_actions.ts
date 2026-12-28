@@ -37,7 +37,6 @@ export type UpdateWalkFullData = {
   description: string
   startsAt: string
   endsAt?: string
-  location: string
   coverPhotoUrl: string
   coverPhotoCredit?: string
   /** «Что на фото» — the cover's alt text */
@@ -79,7 +78,6 @@ export async function updateWalkFull(id: string, data: UpdateWalkFullData): Prom
           description: data.description,
           startsAt: parseMoscowDatetimeLocal(data.startsAt),
           endsAt: data.endsAt ? parseMoscowDatetimeLocal(data.endsAt) : null,
-          location: data.location,
           coverPhotoUrl: data.coverPhotoUrl,
           coverPhotoCredit: data.coverPhotoCredit ?? null,
           coverPhotoAlt,
@@ -135,7 +133,8 @@ export async function createWalkFull(data: UpdateWalkFullData): Promise<ActionRe
         description: data.description,
         startsAt: parseMoscowDatetimeLocal(data.startsAt),
         endsAt: data.endsAt ? parseMoscowDatetimeLocal(data.endsAt) : null,
-        location: data.location,
+        // «Локация» was removed from the admin; the NOT NULL column keeps '' for new walks
+        location: '',
         coverPhotoUrl: data.coverPhotoUrl,
         coverPhotoCredit: data.coverPhotoCredit ?? null,
         coverPhotoAlt,
