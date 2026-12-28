@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   images: {
+    // AVIF first (about 20% smaller, slower to encode on first request), WebP for the rest.
+    // nginx must keep forwarding the Accept header: it picks the format.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",
