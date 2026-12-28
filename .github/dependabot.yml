@@ -31,3 +31,9 @@ updates:
       # Remove once typescript-eslint supports it: https://github.com/typescript-eslint/typescript-eslint/issues/10940
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Prisma 8 replaces @prisma/client and @prisma/adapter-pg with new packages and needs a
+      # full ORM migration; a CLI-only bump cannot work (PR #254). Upgrade as a planned feature.
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
