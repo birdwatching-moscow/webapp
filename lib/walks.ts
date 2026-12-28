@@ -104,3 +104,15 @@ export async function getActiveWalks(options?: { limit?: number }): Promise<Walk
     ticketsSold: r._count.tickets,
   }))
 }
+
+/**
+ * True when the slug belonged to a walk that has ended (PAST) or was cancelled:
+ * its page redirects to the walk list instead of answering 404.
+ */
+export async function isFinishedWalk(slug: string): Promise<boolean> {
+  const walk = await prisma.walk.findFirst({
+    where: { slug, status: { in: [EventStatus.PAST, EventStatus.CANCELLED] } },
+    select: { id: true },
+  })
+  return walk !== null
+}

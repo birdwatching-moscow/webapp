@@ -1,4 +1,5 @@
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { isFinishedWalk } from '@/lib/walks'
 import type { Metadata } from 'next'
 import { prisma } from '@/lib/prisma'
 import { EventStatus } from '@/generated/prisma/client'
@@ -103,7 +104,11 @@ export default async function WalkPage({ params }: Props) {
     },
   })
 
-  if (!walk) notFound()
+  if (!walk) {
+    // A finished or cancelled walk's URL may still be linked or indexed: send it to the list
+    if (await isFinishedWalk(slug)) permanentRedirect(ROUTES.walks)
+    notFound()
+  }
 
   const spotsLeft = walk.capacity - walk._count.tickets
   const isSoldOut = spotsLeft <= 0

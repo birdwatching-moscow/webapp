@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { cache } from 'react'
 import { auth } from '@/lib/auth'
-import { getExpeditionSeo, getExpeditionBySlug } from '@/lib/expeditions'
+import { getExpeditionSeo, getExpeditionBySlug, isFinishedExpedition } from '@/lib/expeditions'
 import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { ExpeditionContactForm } from '@/components/expedition/ExpeditionContactForm'
 import { ExpeditionHero } from '@/components/expedition/ExpeditionHero'
@@ -53,7 +53,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ExpeditionPage({ params }: Props) {
   const { slug } = await params
   const [expedition, session] = await Promise.all([getExpeditionBySlug(slug), auth()])
-  if (!expedition) notFound()
+  if (!expedition) {
+    // A finished or cancelled expedition's URL may still be linked or indexed: send it to the list
+    if (await isFinishedExpedition(slug)) permanentRedirect(ROUTES.expeditions)
+    notFound()
+  }
 
   const isSoldOut  = expedition.spotsLeft <= 0
   const hasTickets = expedition.ticketTypes.length > 0
