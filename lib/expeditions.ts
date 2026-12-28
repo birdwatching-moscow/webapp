@@ -200,3 +200,15 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
     })),
   }
 }
+
+/**
+ * True when the slug belonged to an expedition that has ended (PAST) or was cancelled:
+ * its page redirects to the expedition list instead of answering 404.
+ */
+export async function isFinishedExpedition(slug: string): Promise<boolean> {
+  const expedition = await prisma.expedition.findFirst({
+    where: { slug, status: { in: [EventStatus.PAST, EventStatus.CANCELLED] } },
+    select: { id: true },
+  })
+  return expedition !== null
+}

@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures'
+import type { Page } from '@playwright/test'
 import { AdminExpeditionForm } from '../../pages/AdminExpeditionForm'
 import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { PublicExpedition } from '../../pages/PublicExpedition'
@@ -6,11 +7,19 @@ import { expeditionById, insertExpedition, insertRequest } from '../../support/a
 import { uniqueEmail } from '../../support/isolation'
 
 // e2e-p3c SC10: cancel, reactivate and delete, and what the public site shows for each status.
+// A cancelled or finished expedition's URL redirects to /expeditions; DRAFT and DELETED answer 404.
 
 const PAST_START = '2020-06-01'
 const PAST_END = '2020-06-03'
 
-test('cancelling hides an expedition, and reactivating brings it back', async ({ page, p3, db, guestView }) => {
+/** A finished or cancelled event's page: a real HTTP 308 to the list (seo-part-10), not a 200 or a client-side redirect. */
+const redirectsToList = async (guest: Page, slug: string, list: '/walks' | '/expeditions') => {
+  const res = await guest.goto(`${list}/${slug}`)
+  const hop = await res?.request().redirectedFrom()?.response()
+  return { status: hop?.status(), landedOn: res ? new URL(res.url()).pathname : undefined }
+}
+
+test('cancelling hides an expedition (its URL redirects to /expeditions), and reactivating brings it back', async ({ page, p3, db, guestView }) => {
   const title = p3.name('Cancel exp')
   const { id, slug } = await insertExpedition(db, { title, status: 'ACTIVE', complete: true })
   const form = new AdminExpeditionForm(page)
@@ -21,7 +30,7 @@ test('cancelling hides an expedition, and reactivating brings it back', async ({
   await new ConfirmDialog(page, 'Отменить экспедицию?').button('Отменить экспедицию').click()
 
   await expect.poll(async () => (await expeditionById(db, id))!.status).toBe('CANCELLED')
-  expect((await visitor.goto(slug))?.status()).toBe(404)
+  expect(await redirectsToList(guestView, slug, '/expeditions')).toEqual({ status: 308, landedOn: '/expeditions' })
   expect(await visitor.isListed(slug)).toBe(false)
   await page.goto(`/admin/expeditions?tab=all&q=${encodeURIComponent(p3.tag)}&status=CANCELLED`)
   await expect(page.getByText(title, { exact: true })).toBeVisible()
@@ -78,11 +87,16 @@ test('a draft with a request cannot be deleted', async ({ page, p3, db }) => {
   expect((await expeditionById(db, id))!.status).toBe('DRAFT')
 })
 
-test('only ACTIVE expeditions have a public page, and only future ones are listed', async ({ p3, db, guestView }) => {
+test('only ACTIVE expeditions have a public page (cancelled and finished ones redirect), and only future ones are listed', async ({ p3, db, guestView }) => {
   const visitor = new PublicExpedition(guestView)
-  for (const status of ['DRAFT', 'CANCELLED', 'PAST', 'DELETED'] as const) {
+  for (const status of ['DRAFT', 'DELETED'] as const) {
     const { slug } = await insertExpedition(db, { title: p3.name(`Exp ${status}`), status, complete: true })
     expect((await visitor.goto(slug))?.status(), status).toBe(404)
+    expect(await visitor.isListed(slug), status).toBe(false)
+  }
+  for (const status of ['CANCELLED', 'PAST'] as const) {
+    const { slug } = await insertExpedition(db, { title: p3.name(`Exp ${status}`), status, complete: true })
+    expect(await redirectsToList(guestView, slug, '/expeditions'), status).toEqual({ status: 308, landedOn: '/expeditions' })
     expect(await visitor.isListed(slug), status).toBe(false)
   }
 

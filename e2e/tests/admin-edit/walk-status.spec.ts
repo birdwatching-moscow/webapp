@@ -5,18 +5,26 @@ import { ConfirmDialog } from '../../pages/ConfirmDialog'
 import { insertWalk, walkById } from '../../support/adminDb'
 
 // e2e-p3 SC4: cancelling, reactivating and deleting a walk, and what the public site shows for
-// each status. Only ACTIVE walks have a public page; only future ACTIVE ones are listed.
+// each status. Only ACTIVE walks have a public page; a cancelled or finished walk's URL redirects
+// to /walks, other statuses answer 404. Only future ACTIVE walks are listed.
 
 const PAST_START = '2020-06-01T07:00:00.000Z'
 
 const publicStatus = async (guest: Page, slug: string) => (await guest.goto(`/walks/${slug}`))?.status()
+
+/** A finished or cancelled event's page: a real HTTP 308 to the list (seo-part-10), not a 200 or a client-side redirect. */
+const redirectsToList = async (guest: Page, slug: string, list: '/walks' | '/expeditions') => {
+  const res = await guest.goto(`${list}/${slug}`)
+  const hop = await res?.request().redirectedFrom()?.response()
+  return { status: hop?.status(), landedOn: res ? new URL(res.url()).pathname : undefined }
+}
 
 const isListed = async (guest: Page, slug: string) => {
   await guest.goto('/walks')
   return (await guest.locator(`a[href="/walks/${slug}"]`).count()) > 0
 }
 
-test('cancelling hides a walk from the site, and reactivating brings it back', async ({ page, p3, db, guestView }) => {
+test('cancelling hides a walk from the site (its URL redirects to /walks), and reactivating brings it back', async ({ page, p3, db, guestView }) => {
   const title = p3.name('Cancel')
   const { id, slug } = await insertWalk(db, { title, status: 'ACTIVE', complete: true })
   const form = new AdminWalkForm(page)
@@ -26,7 +34,7 @@ test('cancelling hides a walk from the site, and reactivating brings it back', a
   await new ConfirmDialog(page, 'Отменить прогулку?').button('Отменить прогулку').click()
 
   await expect.poll(async () => (await walkById(db, id))!.status).toBe('CANCELLED')
-  expect(await publicStatus(guestView, slug)).toBe(404)
+  expect(await redirectsToList(guestView, slug, '/walks')).toEqual({ status: 308, landedOn: '/walks' })
   expect(await isListed(guestView, slug)).toBe(false)
   await page.goto(`/admin/walks?tab=all&q=${encodeURIComponent(p3.tag)}&status=CANCELLED`)
   await expect(page.getByText(title, { exact: true })).toBeVisible()
@@ -66,11 +74,15 @@ test('deleting a draft keeps the row as DELETED and hides it everywhere', async 
   expect(await publicStatus(guestView, slug)).toBe(404)
 })
 
-test('only ACTIVE walks have a public page, and only future ones are listed', async ({ p3, db, guestView }) => {
-  const statuses = ['DRAFT', 'CANCELLED', 'PAST', 'DELETED'] as const
-  for (const status of statuses) {
+test('only ACTIVE walks have a public page (cancelled and finished ones redirect), and only future ones are listed', async ({ p3, db, guestView }) => {
+  for (const status of ['DRAFT', 'DELETED'] as const) {
     const { slug } = await insertWalk(db, { title: p3.name(status), status, complete: true })
     expect(await publicStatus(guestView, slug), status).toBe(404)
+    expect(await isListed(guestView, slug), status).toBe(false)
+  }
+  for (const status of ['CANCELLED', 'PAST'] as const) {
+    const { slug } = await insertWalk(db, { title: p3.name(status), status, complete: true })
+    expect(await redirectsToList(guestView, slug, '/walks'), status).toEqual({ status: 308, landedOn: '/walks' })
     expect(await isListed(guestView, slug), status).toBe(false)
   }
 
