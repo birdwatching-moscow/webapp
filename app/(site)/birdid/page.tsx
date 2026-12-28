@@ -1,6 +1,4 @@
-import type { Metadata } from 'next'
-import { PAGE_TITLES } from '@/lib/seo/pageTitles'
-import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 import { PhotoCard } from '@/components/PhotoCard/PhotoCard'
 import { BirdIdHeroInfo } from '@/components/birdid/BirdIdHeroInfo'
 import { BirdIdHeading } from '@/components/birdid/BirdIdHeading'
@@ -20,10 +18,7 @@ import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { getBirdIdPublic } from '@/lib/birdid'
 import styles from './page.module.css'
 
-export const metadata: Metadata = {
-  title: PAGE_TITLES.birdid,
-  description: PAGE_DESCRIPTIONS.birdid,
-}
+export const metadata = staticPageMetadata('birdid')
 
 const ABOUT_HIGHLIGHTS: readonly PrivateHighlight[] = [
   {

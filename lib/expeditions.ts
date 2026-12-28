@@ -69,13 +69,19 @@ export type ExpeditionPageRow = {
   ticketTypes: ExpeditionTicketTypeRow[]
 }
 
-export type ExpeditionSeo = { title: string; startsAt: Date; endsAt: Date | null }
+export type ExpeditionSeo = {
+  title: string
+  startsAt: Date
+  endsAt: Date | null
+  coverPhotoUrl: string | null
+  coverPhotoAlt: string | null
+}
 
-/** The fields the expedition page's <title> and meta description need. */
+/** The fields the expedition page's <title>, meta description and share preview need. */
 export async function getExpeditionSeo(slug: string): Promise<ExpeditionSeo | null> {
   return prisma.expedition.findFirst({
     where: { slug, status: EventStatus.ACTIVE },
-    select: { title: true, startsAt: true, endsAt: true },
+    select: { title: true, startsAt: true, endsAt: true, coverPhotoUrl: true, coverPhotoAlt: true },
   })
 }
 

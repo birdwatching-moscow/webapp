@@ -1,6 +1,4 @@
-import type { Metadata } from 'next'
-import { PAGE_TITLES } from '@/lib/seo/pageTitles'
-import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PartnerLogo } from '@/components/PartnerLogo/PartnerLogo'
 import { PARTNERS } from '@/lib/partners'
@@ -10,10 +8,7 @@ import styles from './partners.module.css'
 /** Cells are capped at 306px wide on every breakpoint (see partners.module.css). */
 const LOGO_SIZES = '306px'
 
-export const metadata: Metadata = {
-  title: PAGE_TITLES.partners,
-  description: PAGE_DESCRIPTIONS.partners,
-}
+export const metadata = staticPageMetadata('partners')
 
 export default function PartnersPage() {
   return (
