@@ -75,6 +75,8 @@ describe('walk forms — no «Локация» field', () => {
 
   it('a published walk with no location saves, and «Локация» is not sent', () => {
     render(<WalkEditForm walk={publishedWalk} guides={GUIDES} />)
+    // «Сохранить» only acts once the form has a change
+    fireEvent.change(screen.getByLabelText(/Название/), { target: { value: 'Утки зимой' } })
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
     expect(screen.queryByText(/Не заполнены обязательные поля/)).toBeNull()
     expect(updateWalkFullMock).toHaveBeenCalledTimes(1)

@@ -15,6 +15,9 @@ import styles from './home.module.css'
 import { getActiveWalks } from '@/lib/walks'
 import { getActiveExpeditions } from '@/lib/expeditions'
 import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
+import { buildOrganizationJsonLd } from '@/lib/seo/structuredData'
+import { JsonLd } from '@/components/JsonLd/JsonLd'
+import { env } from '@/lib/env'
 
 export const metadata = staticPageMetadata('home')
 
@@ -26,6 +29,7 @@ export default async function Home() {
 
   return (
     <>
+      <JsonLd data={buildOrganizationJsonLd(env.APP_URL)} />
       <Hero />
       <HomeAbout />
       <HomeWalks />

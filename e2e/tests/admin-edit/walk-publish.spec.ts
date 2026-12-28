@@ -22,7 +22,6 @@ test('a complete, saved draft is published and appears on the site', async ({ pa
   await form.field('Подзаголовок').fill(subtitle)
   await form.field('Описание').fill(description)
   await form.field('Окончание').fill('2100-01-01T02:00')
-  await form.field('Локация').fill('Главный ботанический сад')
   await form.coverUrl.fill(COVER)
   await form.coverCredit.fill('Фото: E2E')
   await form.coverAlt.fill('Кряква на пруду')

@@ -31,7 +31,6 @@ export function WalkNewForm({ guides }: Props) {
   const [description, setDescription] = useState('')
   const [startsAt, setStartsAt] = useState('')
   const [endsAt, setEndsAt]     = useState('')
-  const [location, setLocation] = useState('')
   const [coverUrl, setCoverUrl]         = useState('')
   const [coverCredit, setCoverCredit]   = useState('')
   const [coverAlt, setCoverAlt]         = useState('')
@@ -59,7 +58,6 @@ export function WalkNewForm({ guides }: Props) {
       description: description.trim(),
       startsAt,
       endsAt: endsAt || undefined,
-      location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
       coverPhotoAlt: coverAlt.trim() || null,
@@ -142,10 +140,9 @@ export function WalkNewForm({ guides }: Props) {
             autoFocusTitle
           />
           <WalkSectionDateTime
-            startsAt={startsAt} endsAt={endsAt} location={location}
+            startsAt={startsAt} endsAt={endsAt}
             onStartsAt={setStartsAt}
             onEndsAt={setEndsAt}
-            onLocation={setLocation}
             requireStartsAt
           />
           <WalkSectionGuides

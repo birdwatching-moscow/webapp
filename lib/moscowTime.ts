@@ -34,6 +34,10 @@ export const toMoscowDatetimeLocal = (d: Date): string => {
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`
 }
 
+/** A stored instant as ISO 8601 in Moscow time with its offset: «2027-04-12T08:00:00+03:00». */
+export const toMoscowIsoString = (d: Date): string =>
+  `${toMoscowDatetimeLocal(d)}:${String(d.getUTCSeconds()).padStart(2, '0')}${MOSCOW_UTC_OFFSET}`
+
 /** Reads an `<input type="datetime-local">` value as Moscow time, whatever the server time zone. */
 export const parseMoscowDatetimeLocal = (value: string): Date =>
   DATETIME_LOCAL_PATTERN.test(value) ? new Date(`${value}:00${MOSCOW_UTC_OFFSET}`) : new Date(NaN)

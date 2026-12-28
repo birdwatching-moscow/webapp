@@ -30,7 +30,6 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
         description:  walk.description,
         startsAt:     toMoscowDatetimeLocal(walk.startsAt),
         endsAt:       walk.endsAt ? toMoscowDatetimeLocal(walk.endsAt) : '',
-        location:     walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
         coverPhotoCredit: walk.coverPhotoCredit ?? null,
         coverPhotoAlt: walk.coverPhotoAlt ?? null,

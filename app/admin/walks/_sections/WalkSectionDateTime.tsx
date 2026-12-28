@@ -4,10 +4,8 @@ import styles from '../[id]/walk-edit.module.css'
 interface Props {
   startsAt: string
   endsAt: string
-  location?: string
   onStartsAt: (v: string) => void
   onEndsAt: (v: string) => void
-  onLocation?: (v: string) => void
   disabled?: boolean
   requireAll?: boolean
   requireStartsAt?: boolean
@@ -28,8 +26,8 @@ function inclusiveDays(startsAt: string, endsAt: string): number | null {
 }
 
 export function WalkSectionDateTime({
-  startsAt, endsAt, location,
-  onStartsAt, onEndsAt, onLocation,
+  startsAt, endsAt,
+  onStartsAt, onEndsAt,
   disabled, requireAll, requireStartsAt,
   durationDays, onDurationDays,
   dateOnly, readOnlyDuration,
@@ -39,7 +37,6 @@ export function WalkSectionDateTime({
   const endsId = useId()
   const durationId = useId()
   const computedId = useId()
-  const locationId = useId()
   const timezoneHintId = useId()
   /** Date+time values are Moscow wall-clock time (see lib/moscowTime); date-only fields have no time. */
   const timezoneHint = dateOnly ? undefined : timezoneHintId
@@ -61,7 +58,7 @@ export function WalkSectionDateTime({
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.sectionTitle}>{dateOnly ? 'Даты' : 'Дата и место'}</h2>
+      <h2 className={styles.sectionTitle}>{dateOnly ? 'Даты' : 'Дата'}</h2>
       <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
         <div className={styles.field}>
           <label className={`${styles.label} ${startRequired ? styles.required : ''}`} htmlFor={startsId}>Начало</label>
@@ -118,18 +115,6 @@ export function WalkSectionDateTime({
               value={computedDays ?? ''}
               disabled
               placeholder="—"
-            />
-          </div>
-        )}
-        {onLocation !== undefined && (
-          <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-            <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={locationId}>Локация</label>
-            <input
-              id={locationId}
-              className={styles.input}
-              value={location ?? ''}
-              onChange={e => onLocation(e.target.value)}
-              disabled={disabled}
             />
           </div>
         )}
