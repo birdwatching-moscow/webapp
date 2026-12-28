@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, fireEvent, waitFor } from '@testing-library/react'
 import { ImageUpload } from '@/components/admin/ImageUpload'
 
@@ -46,9 +47,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const uploadFile = (ui: React.ReactElement) => {
+type UploadProps = Omit<ComponentProps<typeof ImageUpload>, 'value' | 'onChange'>
+
+const uploadFile = (props: UploadProps) => {
   const onChange = vi.fn()
-  const { container } = render(<ui.type {...ui.props} onChange={onChange} />)
+  const { container } = render(<ImageUpload value="" {...props} onChange={onChange} />)
   const input = container.querySelector('input[type="file"]') as HTMLInputElement
   fireEvent.change(input, { target: { files: [new File(['raw'], 'kingfisher.png', { type: 'image/png' })] } })
   return onChange
@@ -56,39 +59,39 @@ const uploadFile = (ui: React.ReactElement) => {
 
 describe('ImageUpload — resize before upload', () => {
   it('resizes a large photo to 1600×1200 by default', async () => {
-    const onChange = uploadFile(<ImageUpload folder="walks" value="" onChange={() => {}} />)
+    const onChange = uploadFile({ folder: 'walks' })
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('https://storage.example/walks/a.jpg'))
     expect(canvas).toEqual({ width: 1600, height: 1200 })
   })
 
   it('saves the photo as JPEG at quality 0.82', async () => {
-    const onChange = uploadFile(<ImageUpload folder="walks" value="" onChange={() => {}} />)
+    const onChange = uploadFile({ folder: 'walks' })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.82)
   })
 
   it('does not upscale a photo smaller than the target', async () => {
     sourceSize = { width: 800, height: 600 }
-    const onChange = uploadFile(<ImageUpload folder="expeditions" value="" onChange={() => {}} />)
+    const onChange = uploadFile({ folder: 'expeditions' })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(canvas).toEqual({ width: 800, height: 600 })
   })
 
   it('draws the centre crop of a wide photo', async () => {
     sourceSize = { width: 6000, height: 3000 }
-    const onChange = uploadFile(<ImageUpload folder="walks" value="" onChange={() => {}} />)
+    const onChange = uploadFile({ folder: 'walks' })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 1000, 0, 4000, 3000, 0, 0, 1600, 1200)
   })
 
   it('still honours an explicit target size', async () => {
-    const onChange = uploadFile(<ImageUpload folder="team" value="" onChange={() => {}} targetWidth={200} targetHeight={200} />)
+    const onChange = uploadFile({ folder: 'team', targetWidth: 200, targetHeight: 200 })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(canvas).toEqual({ width: 200, height: 200 })
   })
 
   it('uploads a .jpg file to the folder', async () => {
-    const onChange = uploadFile(<ImageUpload folder="expeditions" value="" onChange={() => {}} />)
+    const onChange = uploadFile({ folder: 'expeditions' })
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/upload?folder=expeditions', expect.objectContaining({ method: 'POST' }))
     const sent = (fetchMock.mock.calls[0][1] as { body: FormData }).body.get('file') as File

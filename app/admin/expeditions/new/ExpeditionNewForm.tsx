@@ -252,8 +252,6 @@ export function ExpeditionNewForm({ guides }: Props) {
                   value={item.url}
                   onChange={v => updateGalleryItem(i, 'url', v)}
                   disabled={pending}
-                  targetWidth={800}
-                  targetHeight={600}
                 />
                 <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                   <div className={styles.field}>

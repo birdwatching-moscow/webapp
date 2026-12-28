@@ -588,8 +588,6 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     value={item.url}
                     onChange={v => { updateGalleryItem(i, 'url', v); markDirty() }}
                     disabled={!isEditable}
-                    targetWidth={800}
-                    targetHeight={600}
                   />
                   <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                     <div className={styles.field}>
@@ -877,8 +875,6 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     value={day.photoUrl}
                     onChange={v => updateDay(day.clientId, 'photoUrl', v)}
                     disabled={!isEditable}
-                    targetWidth={800}
-                    targetHeight={600}
                   />
                 </div>
                 {day.photoUrl && (
