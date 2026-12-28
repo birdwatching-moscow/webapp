@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Review } from '@/components/cards/Review'
+import { IMAGE_PLACEHOLDER } from '@/utils/placeholders'
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, fill, ...props }: { src: string; alt: string; fill?: boolean; [key: string]: unknown }) => (
@@ -32,9 +33,11 @@ describe('Review — content', () => {
 })
 
 describe('Review — author photo', () => {
-  it('renders img with authorName alt using the default image when authorImageUrl is not provided', () => {
-    render(<Review {...base} />)
-    expect(screen.getByAltText(base.authorName)).toBeInTheDocument()
+  it('renders the 1:1 placeholder with an empty alt when authorImageUrl is not provided', () => {
+    const { container } = render(<Review {...base} />)
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('src', IMAGE_PLACEHOLDER['1-1'])
+    expect(img).toHaveAttribute('alt', '')
   })
 
   it('renders img element with authorName as alt when authorImageUrl is provided', () => {

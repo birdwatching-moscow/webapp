@@ -1,0 +1,2 @@
+# Ops scripts run on the Linux server — never commit them with CRLF.
+scripts/ops/* text eol=lf

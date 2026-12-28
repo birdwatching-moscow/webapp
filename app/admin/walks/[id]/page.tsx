@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { SORT_ASC } from '@/lib/constants'
+import { toMoscowDatetimeLocal } from '@/lib/moscowTime'
 import { WalkEditForm } from './WalkEditForm'
 
 export default async function EditWalkPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,16 +13,13 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
       include: {
         guide:       { select: { id: true, name: true } },
         ticketTypes: { orderBy: SORT_ASC },
+        _count:      { select: { tickets: true } },
       },
     }),
     prisma.teamMember.findMany({ select: { id: true, name: true }, orderBy: SORT_ASC }),
   ])
 
   if (!walk) notFound()
-
-  function toDatetimeLocal(date: Date) {
-    return date.toISOString().slice(0, 16)
-  }
 
   return (
     <WalkEditForm
@@ -30,11 +28,12 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
         title:        walk.title,
         subtitle:     walk.subtitle,
         description:  walk.description,
-        startsAt:     toDatetimeLocal(walk.startsAt),
-        endsAt:       walk.endsAt ? toDatetimeLocal(walk.endsAt) : '',
+        startsAt:     toMoscowDatetimeLocal(walk.startsAt),
+        endsAt:       walk.endsAt ? toMoscowDatetimeLocal(walk.endsAt) : '',
         location:     walk.location,
         coverPhotoUrl: walk.coverPhotoUrl,
         coverPhotoCredit: walk.coverPhotoCredit ?? null,
+        coverPhotoAlt: walk.coverPhotoAlt ?? null,
         guideId:      walk.guideId,
         status:       walk.status,
         reminderDaysBefore:   walk.reminderDaysBefore,
@@ -49,6 +48,7 @@ export default async function EditWalkPage({ params }: { params: Promise<{ id: s
           capacity:     t.capacity,
           description:  t.description,
         })),
+        soldTickets:  walk._count.tickets,
       }}
       guides={guides}
     />

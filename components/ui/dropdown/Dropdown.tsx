@@ -23,6 +23,7 @@ export const Dropdown = ({ value, onChange, options, disabled, label, className,
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef   = useRef<HTMLButtonElement>(null);
+  const optionRefs   = useRef<(HTMLLIElement | null)[]>([]);
 
   const selected = options.find(o => o.value === value);
   const triggerLabel = selected?.label ?? '–';
@@ -39,6 +40,40 @@ export const Dropdown = ({ value, onChange, options, disabled, label, className,
     onChange(optValue);
     close();
   };
+
+  const pickWithKeyboard = (optValue: number) => {
+    handleOptionClick(optValue);
+    triggerRef.current?.focus();
+  };
+
+  const focusOption = (index: number) => {
+    const last = options.length - 1;
+    optionRefs.current[Math.max(0, Math.min(last, index))]?.focus();
+  };
+
+  const handleListKeyDown = (e: React.KeyboardEvent<HTMLUListElement>) => {
+    const current = optionRefs.current.findIndex(el => el === document.activeElement);
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); focusOption(current + 1); break;
+      case 'ArrowUp':   e.preventDefault(); focusOption(current - 1); break;
+      case 'Home':      e.preventDefault(); focusOption(0); break;
+      case 'End':       e.preventDefault(); focusOption(options.length - 1); break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (current >= 0) pickWithKeyboard(options[current].value);
+        break;
+      case 'Tab': close(); break;
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const selectedIndex = options.findIndex(o => o.value === value);
+    optionRefs.current[Math.max(0, selectedIndex)]?.focus();
+  // Only on opening: moving focus again on every value change would steal it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -92,10 +127,12 @@ export const Dropdown = ({ value, onChange, options, disabled, label, className,
       </button>
 
       {isOpen && (
-        <ul role="listbox" className={[styles.list, listClassName].filter(Boolean).join(' ')}>
-          {options.map(opt => (
+        <ul role="listbox" className={[styles.list, listClassName].filter(Boolean).join(' ')} onKeyDown={handleListKeyDown}>
+          {options.map((opt, index) => (
             <li
               key={opt.value}
+              ref={el => { optionRefs.current[index] = el; }}
+              tabIndex={-1}
               role="option"
               aria-selected={opt.value === value ? 'true' : 'false'}
               className={[styles.option, opt.value === value ? styles.optionSelected : ''].filter(Boolean).join(' ')}

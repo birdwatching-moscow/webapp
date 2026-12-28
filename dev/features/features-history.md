@@ -336,3 +336,140 @@ Implemented full Header with CSS Modules (mobile-first). Mobile overlay is `posi
 ### Summary
 
 Wired the three missing infrastructure pieces needed before admin image management works end-to-end. Added `remotePatterns` for `storage.yandexcloud.net` to `next.config.ts`. Created `POST /api/admin/upload` — validates session role (ADMIN/SUPERADMIN), enforces image MIME allow-list and 5 MB cap, uploads via the existing `s3` client with `public-read` ACL and a `uploads/<uuid>.<ext>` key, and returns the public URL. Created `components/Providers.tsx` as the sole new `'use client'` boundary wrapping `SessionProvider` and `NavigationGuardProvider`; root layout stays a Server Component. CSP `img-src` updated in `middleware.ts` to allow `storage.yandexcloud.net`. Contact page removed. jsdom `Request.formData()` patched in test setup to handle `File` objects correctly with Vitest 4.
+
+## Alert Coverage Gaps
+
+**Branch:** alert-coverage-gaps
+**Completed:** merged in PR #154
+
+### Goals
+
+- Every unhandled server error in any route, server action or page reaches the logs at error level (alert email + BetterStack) via `onRequestError` in `instrumentation.ts`
+- Email sending failures (login codes, tickets) are logged to BetterStack without going through `alertSink`, plus a BetterStack «Email sending failed» log alert, an entry on `/admin/alerts` and in `dev/infrastructure.md`
+- No secrets, addresses, codes, headers or request bodies in any log record
+
+### Summary
+
+Spec and handoff in `dev/specs/alert-coverage-gaps/`. Merged into `staging` via PR #154 (entry added retroactively).
+
+## Admin List Loading
+
+**Branch:** admin-list-loading-a, admin-list-loading-b, admin-list-loading-c
+**Completed:** 2026-12-13
+
+### Goals
+
+- Admin navigation gives instant feedback: neutral `loading.tsx` skeletons and list tables streamed in keyed `<Suspense>` boundaries
+- Shared `parsePage` (no `NaN`, clamps to the last page) and `AdminPagination` instead of duplicated pagination code
+- Users and purchase history paginated (25 / 20 per page) instead of loading up to 200 / all rows
+- Indexes for the list queries; requests list loads only the fields it shows
+
+### Summary
+
+Spec `dev/specs/admin-list-loading/spec.md`, delivered in three PRs into `staging`. **#175 (A):** `loading.tsx` with `AdminPageSkeleton` in the admin root and five sections; walks, expeditions and requests split into an immediate shell (header, tabs, filters) and an async `*Section` in `<Suspense key={listKey(params)}>` with `AdminTableSkeleton`; tab badge counts stream separately; `parsePage`/`fetchClampedPage`/`AdminPagination` (fixes the `?page=abc` crash); guides queried only on the «Все» tab; `app/admin/error.tsx` using Next 16.4 `retry()`. **#176 (B):** users (25/page, `UsersSection` calls `auth()` itself), purchase history (20/page, user lookup and `notFound()` stay in the shell) and orders (BW-code matches and open issues stream; full-id lookup stays in the shell because it redirects); existing page tests kept their assertions via the `resolveServerTree` test helper. **#178 (C):** migration `20261213000001_admin_list_indexes` (`Ticket(walkId)`, `Request(createdAt)`, `User(createdAt)`, `Order(userId, createdAt)`); requests list no longer selects `message`, the modal fetches it via `getRequestMessage(id)` with a «Загрузка…» state (no preview, Decision 6). Out of scope: infinite scroll, virtualization, client-side lists. Side fix during the feature: #177 stops counting deploy restarts as a pm2 crash loop.
+
+## Private Request Types
+
+**Branch:** private-request-types
+**Completed:** 2026-12-13
+
+### Goals
+
+- Private requests are stored as walk, consultation or lecture instead of one `PRIVATE_EVENT` type
+- Each private page opens its own form; the consultations page no longer shows the walk form
+- Admins filter requests by private kind, or by all private requests at once
+
+### Summary
+
+Spec `dev/specs/private-request-types/spec.md`, merged into `staging` via PR #180. Migration `20261213000002_split_private_request_types` renames `PRIVATE_EVENT` → `PRIVATE_WALK` and adds `PRIVATE_CONSULTATION` and `PRIVATE_LECTURE`; existing private requests became walks, because their kind was never recorded. `POST /api/requests` rejects `PRIVATE_EVENT` with 400, and the team email subject names the kind. `PrivateRequestButton.formType` is now required. `/admin/requests`:
+- The «Тип» filter has a «Частные» group checkbox (indeterminate when only some kinds are selected; toggling it keeps other selected types), with helpers in `app/admin/requests/_typeFilter.ts`.
+- Private rows show the kind and a muted «Частная заявка» line.
+- Side fix: «Скачать Excel» now honours the type filter by reusing `buildRequestsWhere`.
+
+## Admin Orders Rename and Seat Checks
+
+**Branch:** admin-orders-rename
+**Completed:** 2026-12-13
+
+### Goals
+
+- The admin «Заказы» section gets a clearer name
+- Expeditions: «Мест осталось» can't exceed «Мест всего»
+- Walks: total seats can't drop below tickets already sold
+
+### Summary
+
+Merged into `staging` via PR #181. The section is renamed «Покупки» (nav, heading, back link, manual, alert hints), matching the purchases section on a user's page. A single item is still a «заказ», and the URL `/admin/orders` is unchanged. Seat checks run live in the edit forms and again on save; the shared rules are in `lib/admin/spots.ts`.
+- **Expeditions:** red field and message, `max` on the input, save blocked. `updateExpedition` rejects the value before any write.
+- **Walks:** the form shows «Продано билетов: N» and marks every «Количество» field when the total drops below N. `updateWalkFull` now runs as one interactive transaction that takes the same `FOR UPDATE` lock on the walk row as checkout.
+- **Limits:** walks are checked on the total only, because tickets don't record their type. Seats held by unpaid orders aren't counted; the oversold alert covers that case.
+
+## Performance Testing (k6)
+
+**Branch:** performance-testing
+**Completed:** 2026-12-13
+
+### Goals
+
+- Repeatable k6 load tests for the main visitor flows: browsing and buying the last seats of a walk
+- Prove checkout never oversells under concurrent buyers (roadmap item 43)
+- Run automatically on PRs without touching staging or production
+
+### Summary
+
+Spec `dev/specs/performance-testing/spec.md` (option 2, revisions R2 and R3), merged into `staging` via PR #184. Usage and safety rules are in `perf/README.md`.
+
+**Scenarios** (k6 in Docker, `grafana/k6:2.4.0` pinned):
+- `perf/k6/browse.js`: home → walks → a walk → expeditions → an expedition. Profiles `smoke`, `load` (~5 visitors/s) and `ci` (no latency limits).
+- `perf/k6/checkout-rush.js`: 50 buyers for 10 seats; exactly 10 succeed and 40 are refused.
+
+**Scripts:** `perf/scripts/` seeds tagged test data and makes session cookies with `next-auth/jwt` `encode`. `verify-checkout` checks the DB after the rush; it always runs, even when k6 fails. `cleanup` deletes only tagged data.
+
+**Safety:** production is always refused. The rush and the DB scripts run only locally. The seed requires the YooKassa stub, or a `test_` key in live mode.
+
+**CI:** `.github/workflows/perf.yml` builds the app with its own Postgres on PRs into `staging`/`main` and runs seed, rush and browse (~2 min). It uses no secrets. `k6/check-email.js` moved to `perf/k6/`.
+
+**Local results:** 3 rushes, no overselling; p95 of checkout was 744–798 ms after warm-up, and 1.13 s on a cold start. Browse load: p95 115–135 ms per page, 0 errors.
+
+**R3, after the first staging smoke:**
+- Remote runs limit server time (`http_req_waiting`), because total time from the tester's machine was mostly network.
+- A listing without walks or expeditions fails the run.
+- A 401 stops the run at once with a hint.
+- The R3 commits went straight to `staging` without a PR; `perf.yml` was run on `staging` by hand afterwards (green).
+
+**Open:** SC12, the staging smoke with the R3 rules. It needs upcoming walks and expeditions on staging, and the staging basic-auth password should be rotated first.
+
+## Dependabot and CI for Staging
+
+**Branch:** dependabot-config, dependabot-config-main, ci-staging-prs, e2e-after-deploy, e2e-after-deploy-main
+**Completed:** 2026-12-13
+
+### Goals
+
+- Dependency updates arrive as PRs into `staging` that one breaking update can't block
+- Every PR into `staging`, Dependabot's included, gets lint, typecheck, unit tests and build
+- E2E tests staging after the deploy, not during it
+
+### Summary
+
+Triggered by Dependabot #182, which bumped `typescript` ^5 → ^7 inside a 14-package group: typescript-eslint (via eslint-config-next) refuses TS 7, so lint crashed for all updates.
+
+**Dependabot (#186 into `staging`, #187 into `main`):**
+- `target-branch: staging`.
+- A `nextjs` group first (`next` + `eslint-config-next`).
+- The big groups take only minor and patch, so each major update gets its own PR.
+- `typescript` majors are ignored until typescript-eslint supports TS 7.
+- Dependabot reads its config only from `main`, hence the companion PR. #182 and #183 were closed.
+- Updates merged afterwards: #193 (prod group, `next` 16.5.1), #195 (`eslint-config-next` 16.5.1), #191 (`@testing-library/jest-dom` 8; needs Vitest 5 and Node ≥ 22, both met), #197 (dev group).
+
+**CI (#192):**
+- `ci.yml` also runs on PRs into `staging`.
+- `playwright.yml` skips E2E for Dependabot PRs: those runs get no repository secrets (`BASE_URL` was empty), and E2E tests the deployed staging, not the PR. `merge-reports` is skipped when E2E was.
+
+**E2E after deploy (#198 into `staging`, #199 into `main`):**
+- `playwright.yml` runs on `workflow_run` of Deploy (`completed`, branch `staging`, conclusion `success`) instead of on the push. On push it had started together with the deploy and tested the previous version.
+- Checkouts use `github.event.workflow_run.head_sha`, because `workflow_run` defaults to the latest commit of `main`.
+- The file must be on `main`, because `workflow_run` reads it from the default branch.
+- Verified: Deploy finished 20:33:41, E2E started 20:33:42 on the deployed commit `045ee19`, all shards green.
+
+**Tests:** `__tests__/dependabot-config.test.ts` and `__tests__/ci-workflows.test.ts`. Both are text checks with CRLF normalised.

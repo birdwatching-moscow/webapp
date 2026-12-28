@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -8,15 +9,16 @@ interface Props {
 }
 
 export function WalkSectionDifficulty({ value, onChange, required, disabled }: Props) {
+  const labelId = useId()
   return (
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Сложность</h2>
       <div className={styles.fieldRow}>
         <div className={styles.field}>
-          <label className={`${styles.label}${required ? ` ${styles.required}` : ''}`}>
+          <label className={`${styles.label}${required ? ` ${styles.required}` : ''}`} id={labelId}>
             По 10-балльной шкале
           </label>
-          <div className={styles.difficultyPicker}>
+          <div className={styles.difficultyPicker} role="group" aria-labelledby={labelId}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
               <button
                 key={n}

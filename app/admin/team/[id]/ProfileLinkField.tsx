@@ -19,6 +19,7 @@ export function ProfileLinkField({ defaultValue }: { defaultValue: string }) {
     <div className={styles.profileLinkRow}>
       <select
         className={styles.select}
+        aria-label="Где профиль"
         value={platform}
         onChange={(e) => setPlatform(e.target.value as ProfileLinkPlatform)}
       >
@@ -29,6 +30,7 @@ export function ProfileLinkField({ defaultValue }: { defaultValue: string }) {
       <input
         type="url"
         name="profileLink"
+        aria-label="Ссылка на профиль"
         className={styles.input}
         defaultValue={defaultValue}
         placeholder={placeholder}

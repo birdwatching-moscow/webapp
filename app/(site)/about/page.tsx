@@ -1,12 +1,9 @@
 import { Team } from '@/components/team/Team'
-import type { Metadata } from 'next'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 
 export const revalidate = 3600 // ISR: rebuild at most once per hour
 
-export const metadata: Metadata = {
-  title: 'О проекте | Birdwatching Moscow',
-  description: 'Бердвотчинг в Москве, экспедиции по России и за границей',
-}
+export const metadata = staticPageMetadata('about')
 
 export default function AboutPage() {
   return <Team />

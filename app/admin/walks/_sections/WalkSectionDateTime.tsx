@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -35,6 +35,14 @@ export function WalkSectionDateTime({
   dateOnly, readOnlyDuration,
 }: Props) {
   const startRequired = requireAll || requireStartsAt
+  const startsId = useId()
+  const endsId = useId()
+  const durationId = useId()
+  const computedId = useId()
+  const locationId = useId()
+  const timezoneHintId = useId()
+  /** Date+time values are Moscow wall-clock time (see lib/moscowTime); date-only fields have no time. */
+  const timezoneHint = dateOnly ? undefined : timezoneHintId
   const inputType = dateOnly ? 'date' : 'datetime-local'
   const dateOrderError = startsAt && endsAt && endsAt <= startsAt
 
@@ -56,32 +64,40 @@ export function WalkSectionDateTime({
       <h2 className={styles.sectionTitle}>{dateOnly ? 'Даты' : 'Дата и место'}</h2>
       <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
         <div className={styles.field}>
-          <label className={`${styles.label} ${startRequired ? styles.required : ''}`}>Начало</label>
+          <label className={`${styles.label} ${startRequired ? styles.required : ''}`} htmlFor={startsId}>Начало</label>
           <input
+            id={startsId}
             className={styles.input}
             type={inputType}
             value={startsAt}
             onChange={e => onStartsAt(e.target.value)}
             disabled={disabled}
+            aria-describedby={timezoneHint}
           />
         </div>
         <div className={styles.field}>
-          <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Окончание</label>
+          <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={endsId}>Окончание</label>
           <input
+            id={endsId}
             className={`${styles.input}${dateOrderError ? ` ${styles.inputError}` : ''}`}
             type={inputType}
             value={endsAt}
             onChange={e => onEndsAt(e.target.value)}
             disabled={disabled}
+            aria-describedby={timezoneHint}
           />
           {dateOrderError && (
             <span className={styles.fieldError}>Дата окончания не может быть раньше даты начала</span>
           )}
         </div>
+        {!dateOnly && (
+          <p id={timezoneHintId} className={`${styles.timezoneHint} ${styles.fieldFullWidth}`}>Время указывается по Москве</p>
+        )}
         {onDurationDays !== undefined && (
           <div className={styles.field}>
-            <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Длительность (дней)</label>
+            <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={durationId}>Длительность (дней)</label>
             <input
+              id={durationId}
               className={styles.input}
               type="number"
               min="1"
@@ -94,8 +110,9 @@ export function WalkSectionDateTime({
         )}
         {readOnlyDuration && (
           <div className={styles.field}>
-            <label className={styles.label}>Длительность (дней)</label>
+            <label className={styles.label} htmlFor={computedId}>Длительность (дней)</label>
             <input
+              id={computedId}
               className={styles.input}
               type="number"
               value={computedDays ?? ''}
@@ -106,8 +123,9 @@ export function WalkSectionDateTime({
         )}
         {onLocation !== undefined && (
           <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-            <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Локация</label>
+            <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={locationId}>Локация</label>
             <input
+              id={locationId}
               className={styles.input}
               value={location ?? ''}
               onChange={e => onLocation(e.target.value)}

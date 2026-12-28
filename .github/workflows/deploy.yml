@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, staging]
 
+# Two quick merges must not build in the same folder at once: the second deploy waits for the first.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy-staging:
     if: github.ref == 'refs/heads/staging'
@@ -16,6 +21,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
+            # Stop at the first failed step: a failed build must never be swapped in (and the run turns red)
+            set -e
             cd ~/staging/birdwatching_moscow
             git fetch origin staging
             git checkout staging
@@ -23,8 +30,19 @@ jobs:
             pnpm install
             pnpm exec prisma generate
             pnpm exec prisma migrate deploy
-            pnpm build
+            # Build aside: the live site keeps serving the old .next until the swap right before the restart
+            rm -rf .next-build
+            # The live build's generated route types (in tsconfig) break the type check once a route is deleted; unused at runtime
+            rm -rf .next/types
+            # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
+            NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
+            rm -rf .next-prev
+            if [ -d .next ]; then mv .next .next-prev; fi
+            mv .next-build .next
+            # After the restart: a deploy restart is not a crash, keep it from tripping the server-pm2 heartbeat
             pm2 restart birdwatching
+            node scripts/ops/check-pm2.mjs --deployed birdwatching || true
+            rm -rf .next-prev
 
   deploy-prod:
     if: github.ref == 'refs/heads/main'
@@ -37,6 +55,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
+            # Stop at the first failed step: a failed build must never be swapped in (and the run turns red)
+            set -e
             cd ~/prod/birdwatching_moscow
             git fetch origin main
             git checkout main
@@ -44,5 +64,16 @@ jobs:
             pnpm install
             pnpm exec prisma generate
             pnpm exec prisma migrate deploy
-            pnpm build
+            # Build aside: the live site keeps serving the old .next until the swap right before the restart
+            rm -rf .next-build
+            # The live build's generated route types (in tsconfig) break the type check once a route is deleted; unused at runtime
+            rm -rf .next/types
+            # A new ID per deploy: tabs from the previous build reload instead of failing Server Actions (409)
+            NEXT_DEPLOYMENT_ID="$(git rev-parse --short HEAD)" NEXT_DIST_DIR=.next-build pnpm build
+            rm -rf .next-prev
+            if [ -d .next ]; then mv .next .next-prev; fi
+            mv .next-build .next
+            # After the restart: a deploy restart is not a crash, keep it from tripping the server-pm2 heartbeat
             pm2 restart birdwatching-prod
+            node scripts/ops/check-pm2.mjs --deployed birdwatching-prod || true
+            rm -rf .next-prev

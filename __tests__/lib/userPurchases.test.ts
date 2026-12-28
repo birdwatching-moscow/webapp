@@ -97,8 +97,19 @@ describe('toPurchaseRow', () => {
   })
 
   it('passes the payment issue through', () => {
-    expect(toPurchaseRow(order({ paymentIssue: 'amount mismatch' }), NOW).paymentIssue).toBe('amount mismatch')
+    // Changed with human OK (walk-all-tickets): an unrecognised issue text is explained in Russian
+    expect(toPurchaseRow(order({ paymentIssue: 'amount mismatch' }), NOW).paymentIssue).toBe(
+      'Проблема с оплатой, которую сайт не смог расшифровать. Передайте разработчикам текст: «amount mismatch».',
+    )
     expect(toPurchaseRow(order(), NOW).paymentIssue).toBeNull()
+  })
+
+  // walk-all-tickets: admins don't read English
+  it('shows a known issue in Russian, with the walk name from the order', () => {
+    const walkId = order().orderItems[0].walk.id
+    const title = order().orderItems[0].walk.title
+    expect(toPurchaseRow(order({ paymentIssue: `Oversold: walk ${walkId} has 11 paid tickets for capacity 10` }), NOW).paymentIssue)
+      .toBe(`Мест продано больше, чем есть: на прогулке «${title}» оплаченных билетов — 11, а мест — 10.`)
   })
 
   it('several items for one walk → the walk once, one ticket line per item', () => {

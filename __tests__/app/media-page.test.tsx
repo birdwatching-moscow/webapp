@@ -11,6 +11,6 @@ describe('Media page', () => {
   })
 
   it('sets the page title', () => {
-    expect(metadata.title).toBe('СМИ и материалы о бердвотчинге | Birdwatching Moscow')
+    expect(metadata.title).toBe('Бёрдвотчинг в СМИ и материалы | Birdwatching Moscow')
   })
 })

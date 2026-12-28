@@ -1,3 +1,9 @@
+/* Same look as the expeditions empty state */
+.empty {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
 /* Extra rows (index 3+) hidden on mobile by default */
 .extraRow {
   display: none;

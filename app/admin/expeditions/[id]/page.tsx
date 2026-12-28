@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { SORT_ASC } from '@/lib/constants'
+import { capacityFormValue } from '@/lib/admin/ticketValues'
 import { makeKey, makeKey as makeTicketKey } from '@/app/admin/walks/_sections/types'
 import { ExpeditionEditForm } from './ExpeditionEditForm'
-import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
+import type { ChecklistItem } from '@/app/admin/expeditions/_actions'
+import { normalizeGalleryItem } from '@/utils/galleryItem'
 
 export default async function EditExpeditionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -19,6 +21,7 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
         endsAt:         true,
         coverPhotoUrl:    true,
         coverPhotoCredit: true,
+        coverPhotoAlt:    true,
         galleryItems:     true,
         checklistItems: true,
         durationDays:   true,
@@ -54,7 +57,9 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
         endsAt:        expedition.endsAt ? toDateOnly(expedition.endsAt) : '',
         coverPhotoUrl:    expedition.coverPhotoUrl,
         coverPhotoCredit: expedition.coverPhotoCredit ?? null,
-        galleryItems:     expedition.galleryItems as GalleryItem[],
+        coverPhotoAlt:    expedition.coverPhotoAlt ?? null,
+        // Legacy { url, info } entries open with info in «Вид птицы» for the admin to split
+        galleryItems:     Array.isArray(expedition.galleryItems) ? expedition.galleryItems.map(normalizeGalleryItem) : [],
         checklistItems: expedition.checklistItems as ChecklistItem[],
         durationDays:   expedition.durationDays,
         aboutTitle:     expedition.aboutTitle,
@@ -66,7 +71,7 @@ export default async function EditExpeditionPage({ params }: { params: Promise<{
           key: makeTicketKey(),
           name: t.name,
           priceRub: t.priceKopecks != null ? String(t.priceKopecks / 100) : '',
-          capacity:  String(t.capacity),
+          capacity:  capacityFormValue(t.capacity),
           description: t.description ?? '',
         })),
         totalSpots:     expedition.totalSpots,

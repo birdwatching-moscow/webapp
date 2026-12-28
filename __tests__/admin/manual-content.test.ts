@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { MANUAL_SECTIONS, PERMISSION_MATRIX, FAQ } from '@/lib/admin/manualContent'
 
-const SUPERADMIN_ONLY_IDS = ['change-role', 'delete-user', 'block-superadmin']
-const BOTH_ROLES_IDS = ['walks', 'expeditions', 'birdid', 'requests', 'team', 'users-view', 'block-user']
+const SUPERADMIN_ONLY_IDS = ['change-role', 'delete-user', 'block-superadmin', 'alert-recipients', 'alert-test-email']
+const BOTH_ROLES_IDS = ['walks', 'expeditions', 'birdid', 'requests', 'team', 'users-view', 'block-user', 'resolve-payment-issue']
 
 const rowById = (id: string) => {
   const row = PERMISSION_MATRIX.find(r => r.id === id)
@@ -60,6 +60,11 @@ describe('MANUAL_SECTIONS', () => {
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/)
   })
 
+  it('the «Алерты» section mentions the test email button (alert-test-email SC-17)', () => {
+    const alerts = MANUAL_SECTIONS.find(s => s.id === 'alerts')
+    expect(alerts?.can.some(line => line.includes('тестовое письмо'))).toBe(true)
+  })
+
   it('includes a «Вход в админку» section', () => {
     expect(MANUAL_SECTIONS.map(s => s.title)).toContain('Вход в админку')
   })
@@ -100,5 +105,57 @@ describe('walk emails copy (SC7)', () => {
 
   it('explains the reminder setting lives in «Информация в билете»', () => {
     expect(allText).toMatch(/«Информация в билете»[^"]*за сколько дней|за сколько дней[^"]*«Информация в билете»/i)
+  })
+})
+
+describe('«Покупки» section — resolving payment issues (resolve-payment-issues SC-19)', () => {
+  it('mentions the list and marking an issue resolved', () => {
+    const orders = MANUAL_SECTIONS.find(s => s.id === 'orders')
+    expect(orders?.title).toBe('Покупки')
+    const text = JSON.stringify(orders)
+    expect(text).not.toMatch(/«Заказы»/)
+    expect(text).toMatch(/требующих проверки/)
+    expect(text).toMatch(/Отметить решённым/)
+  })
+})
+
+describe('«FAQ» section (admin-faq SC37)', () => {
+  const section = () => MANUAL_SECTIONS.find(s => s.id === 'faq-page')
+  const source = readFileSync(path.join(process.cwd(), 'lib', 'admin', 'manualContent.ts'), 'utf8')
+
+  it('exists with its own anchor (the manual\'s own FAQ block already uses "faq")', () => {
+    // Same as the nav tab: manual-nav.test.tsx requires a section titled after every tab.
+    expect(section()?.title).toBe('FAQ')
+  })
+
+  it('explains adding, editing, hiding, reordering by dragging and deleting', () => {
+    const text = JSON.stringify(section())
+    for (const word of ['Добавить', 'Изменить', 'Скрыт', 'перетаскивая', 'Удалить']) {
+      expect(text).toContain(word)
+    }
+  })
+
+  it('says that changes appear on the site immediately and both fields are required', () => {
+    const text = JSON.stringify(section())
+    expect(text).toMatch(/сразу/)
+    expect(text).toMatch(/вопрос и ответ обязательны/i)
+  })
+
+  it('states the 200 / 2000 limits, taken from lib/constants.ts', () => {
+    const text = JSON.stringify(section())
+    expect(text).toContain('200')
+    expect(text).toContain('2000')
+    expect(source).toContain('FAQ_QUESTION_MAX')
+    expect(source).toContain('FAQ_ANSWER_MAX')
+  })
+
+  it('mentions the markdown syntax', () => {
+    expect(JSON.stringify(section())).toMatch(/\*\*жирный\*\*/)
+  })
+
+  it('has a permission row for both roles, enforced by the FAQ API route', () => {
+    expect(rowById('faq-page')).toMatchObject({
+      admin: true, superadmin: true, source: 'app/api/admin/faq/route.ts',
+    })
   })
 })

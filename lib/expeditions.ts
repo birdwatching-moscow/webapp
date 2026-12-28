@@ -1,5 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { EventStatus, Prisma } from '@/generated/prisma/client'
+import type { GalleryItem } from '@/types/gallery'
+import { normalizeGalleryItem } from '@/utils/galleryItem'
 
 export type ExpeditionCardRow = {
   id: string
@@ -9,10 +11,11 @@ export type ExpeditionCardRow = {
   startsAt: Date
   endsAt: Date | null
   coverPhotoUrl: string
+  coverPhotoAlt: string | null
   spotsLeft: number
 }
 
-export type ExpeditionGalleryItem  = { url: string; info: string }
+export type ExpeditionGalleryItem  = GalleryItem
 export type ExpeditionChecklistItem = { title: string; text: string }
 
 export type ExpeditionDayRow = {
@@ -50,6 +53,7 @@ export type ExpeditionPageRow = {
   endsAt: Date | null
   coverPhotoUrl: string
   coverPhotoCredit: string | null
+  coverPhotoAlt: string | null
   durationDays: number | null
   totalSpots: number
   spotsLeft: number
@@ -65,12 +69,20 @@ export type ExpeditionPageRow = {
   ticketTypes: ExpeditionTicketTypeRow[]
 }
 
-export async function getExpeditionTitle(slug: string): Promise<string | null> {
-  const row = await prisma.expedition.findFirst({
+export type ExpeditionSeo = {
+  title: string
+  startsAt: Date
+  endsAt: Date | null
+  coverPhotoUrl: string | null
+  coverPhotoAlt: string | null
+}
+
+/** The fields the expedition page's <title>, meta description and share preview need. */
+export async function getExpeditionSeo(slug: string): Promise<ExpeditionSeo | null> {
+  return prisma.expedition.findFirst({
     where: { slug, status: EventStatus.ACTIVE },
-    select: { title: true },
+    select: { title: true, startsAt: true, endsAt: true, coverPhotoUrl: true, coverPhotoAlt: true },
   })
-  return row?.title ?? null
 }
 
 export async function getActiveExpeditions(options?: { limit?: number }): Promise<ExpeditionCardRow[]> {
@@ -84,6 +96,7 @@ export async function getActiveExpeditions(options?: { limit?: number }): Promis
       startsAt: true,
       endsAt: true,
       coverPhotoUrl: true,
+      coverPhotoAlt: true,
       spotsLeft: true,
     },
     orderBy: { startsAt: 'asc' },
@@ -98,6 +111,7 @@ export async function getActiveExpeditions(options?: { limit?: number }): Promis
     startsAt: r.startsAt,
     endsAt: r.endsAt,
     coverPhotoUrl: r.coverPhotoUrl,
+    coverPhotoAlt: r.coverPhotoAlt,
     spotsLeft: r.spotsLeft,
   }))
 }
@@ -113,6 +127,7 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
       endsAt: true,
       coverPhotoUrl:    true,
       coverPhotoCredit: true,
+      coverPhotoAlt:    true,
       durationDays:     true,
       totalSpots: true,
       spotsLeft: true,
@@ -148,13 +163,14 @@ export async function getExpeditionBySlug(slug: string): Promise<ExpeditionPageR
     endsAt: row.endsAt,
     coverPhotoUrl:    row.coverPhotoUrl,
     coverPhotoCredit: row.coverPhotoCredit,
+    coverPhotoAlt:    row.coverPhotoAlt,
     durationDays:     row.durationDays,
     totalSpots: row.totalSpots,
     spotsLeft: row.spotsLeft,
     difficulty: row.difficulty,
     aboutTitle: row.aboutTitle,
     aboutText: row.aboutText,
-    galleryItems:   (row.galleryItems as Prisma.JsonArray).map(g => g as ExpeditionGalleryItem),
+    galleryItems:   (row.galleryItems as Prisma.JsonArray).map(normalizeGalleryItem),
     checklistItems: (row.checklistItems as Prisma.JsonArray).map(c => c as ExpeditionChecklistItem),
     includedItems: row.includedItems,
     excludedItems: row.excludedItems,

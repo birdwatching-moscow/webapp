@@ -1,10 +1,7 @@
 import {Expeditions} from "@/components/expeditions/Expeditions";
-import type {Metadata} from "next";
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 
-export const metadata: Metadata = {
-  title: "Экспедиции | Birdwatching Moscow",
-  description: "Бердвотчинг в Москве, экспедиции по России и за границей",
-};
+export const metadata = staticPageMetadata('expeditions')
 
 export default function ExpeditionsPage() {
   return <Expeditions />

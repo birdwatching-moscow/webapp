@@ -5,8 +5,13 @@ import {
 } from '@/lib/constants'
 import { escapeHtml, ticketInfoToHtml, ticketInfoToText } from '@/lib/ticketInfoEmail'
 import { formatMoscowDayMonth, formatMoscowLongDate, formatMoscowTime } from '@/lib/moscowTime'
+import { makeSupportReference } from '@/utils/supportReference'
+import { pluralRu } from '@/utils/pluralRu'
+import { ROUTES } from '@/utils/routes'
+import { createLogger, composeSinks, defaultSink, type Logger, type LogContext } from '@/lib/logger'
+import { createLogtailSink } from '@/lib/logtailSink'
 
-export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert'
+export type MailKind = 'welcome' | 'password-reset' | 'order-paid' | 'walk-reminder' | 'login-code' | 'contact-request' | 'contact-confirmation' | 'error-alert' | 'alert-recipients-changed' | 'alert-test' | 'open-issues-digest'
 
 interface MailTemplate {
   subject: string
@@ -306,8 +311,95 @@ function contactRequestTemplate(data: Record<string, string>): MailTemplate {
   const { label, name, email, message } = data
   return {
     subject: `${name} — ${label}`,
-    html: `<p><b>Имя:</b> ${esc(name)}</p><p><b>Почта:</b> ${esc(email)}</p><p><b>Комментарий:</b> ${esc(message)}</p>`,
+    // Line breaks matter: a BirdID application is one «question / answer» block per line pair.
+    html: `<p><b>Имя:</b> ${esc(name)}</p><p><b>Почта:</b> ${esc(email)}</p><p><b>Комментарий:</b> ${esc(message).replace(/\r?\n/g, '<br>')}</p>`,
     text: `Имя: ${name}\nПочта: ${email}\nКомментарий: ${message}`,
+  }
+}
+
+/** Sent to the old AND new alert recipients, so a list change can never go unnoticed. */
+function alertRecipientsChangedTemplate(data: Record<string, string>): MailTemplate {
+  const oldList = (data.oldList ?? '').split('\n').filter(Boolean)
+  const newList = (data.newList ?? '').split('\n').filter(Boolean)
+  const actorName = data.actorName ?? ''
+  const changedAt = new Date(data.changedAt ?? '')
+  const when = `${formatMoscowDayMonth(changedAt)}, ${formatMoscowTime(changedAt)} (МСК)`
+  const htmlList = (list: string[]) => list.map(esc).join('<br>')
+
+  return {
+    subject: 'Получатели алертов изменены',
+    html: emailHtml([
+      rowHero('Получатели алертов изменены', `Изменил: ${esc(actorName)}`),
+      rowSection('Было', htmlList(oldList)),
+      rowSection('Стало', htmlList(newList)),
+      rowNote(`${esc(when)}. Если вы не ожидали этого изменения — сообщите разработчикам.`, 32),
+    ]),
+    text: `Получатели писем об ошибках изменены.\n\nИзменил: ${actorName}\nКогда: ${when}\n\nБыло:\n${oldList.join('\n')}\n\nСтало:\n${newList.join('\n')}\n\nЕсли вы не ожидали этого изменения — сообщите разработчикам.`,
+  }
+}
+
+type DigestItem = { id: string; issue: string; createdAt: string }
+
+// The «Заказ abc12345: …» short id used elsewhere in emails and Robokassa descriptions
+const ORDER_SHORT_ID_LENGTH = 8
+
+/** Daily list of payment issues nobody has resolved yet (lib/jobs/sendOpenIssuesDigest.ts). No buyer data. */
+function openIssuesDigestTemplate(data: Record<string, string>): MailTemplate {
+  const origin = appUrl().replace(/^https?:\/\//, '')
+  const total = Number(data.total ?? 0)
+  const items = JSON.parse(data.items ?? '[]') as DigestItem[]
+  const ordersUrl = `${appUrl()}${ROUTES.admin.orders}`
+  const counted = pluralRu(total, ['заказ', 'заказа', 'заказов'])
+  const more = total - items.length
+
+  const lines = items.map(item => {
+    const created = new Date(item.createdAt)
+    return {
+      ref: `${makeSupportReference(item.id)} · ${item.id.slice(0, ORDER_SHORT_ID_LENGTH)}`,
+      issue: item.issue,
+      created: `Заказ создан ${formatMoscowDayMonth(created)}, ${formatMoscowTime(created)} (МСК)`,
+      link: `${ordersUrl}/${item.id}`,
+    }
+  })
+  const moreText = more > 0 ? `и ещё ${more} — весь список: ${ordersUrl}` : ''
+
+  return {
+    subject: `[${origin}] Требуют проверки: ${counted}`,
+    html: emailHtml([
+      rowHero('Требуют проверки', `${esc(counted)} с проблемой оплаты больше суток`),
+      ...lines.map(l => rowSection(
+        esc(l.ref),
+        `${esc(l.issue)}<br>${esc(l.created)}<br><a href="${esc(l.link)}" style="color: #3f4fa6;">${esc(l.link)}</a>`,
+      )),
+      ...(moreText ? [rowBody(`и ещё ${more} — <a href="${esc(ordersUrl)}" style="color: #3f4fa6;">${esc(ordersUrl)}</a>`, 32)] : []),
+      rowNote('Откройте каждый заказ, разберитесь и отметьте проблему решённой — тогда он пропадёт из этого письма.', 32),
+    ]),
+    text: [
+      `Требуют проверки: ${counted} с проблемой оплаты больше суток.`,
+      ...lines.map(l => `\n${l.ref}\n${l.issue}\n${l.created}\n${l.link}`),
+      moreText ? `\n${moreText}` : '',
+      '\nОткройте каждый заказ, разберитесь и отметьте проблему решённой — тогда он пропадёт из этого письма.',
+    ].filter(Boolean).join('\n'),
+  }
+}
+
+/** Sent from the «Алерты» page to check the alert-email path. Must not look like a real error alert. */
+function alertTestTemplate(data: Record<string, string>): MailTemplate {
+  const origin = (process.env.APP_URL ?? 'localhost').replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const actorName = data.actorName ?? ''
+  const sentAt = new Date(data.time ?? '')
+  const when = `${formatMoscowDayMonth(sentAt)}, ${formatMoscowTime(sentAt)} (МСК)`
+  const message = (name: string) =>
+    `Это тестовое письмо. Его отправил ${name} со страницы «Алерты» ${when}. ` +
+    'Если вы его получили, письма об ошибках работают. Ничего делать не нужно.'
+
+  return {
+    subject: `[${origin}] ТЕСТ: проверка писем об ошибках`,
+    html: emailHtml([
+      rowHero('Проверка писем об ошибках', 'Тестовое письмо'),
+      rowBody(message(esc(actorName))),
+    ]),
+    text: message(actorName),
   }
 }
 
@@ -323,9 +415,20 @@ function errorAlertTemplate(data: Record<string, string>): MailTemplate {
   }
 }
 
+const FALLBACK_EMAIL = 'birdwatching@mail.ru'
+const FALLBACK_EMAIL_LINK = `<a href="mailto:${FALLBACK_EMAIL}" style="color: #806870; text-decoration: underline;">${FALLBACK_EMAIL}</a>`
+const DEFAULT_CONFIRMATION_BODY = 'Мы свяжемся с вами по этой почте в течение 24 часов.'
+const DEFAULT_CONFIRMATION_NOTE = `Если мы не связались — напишите нам: ${FALLBACK_EMAIL}`
+
+/**
+ * `body` and `note` are optional overrides of the main sentence and the footer: a BirdID waitlist
+ * application is answered when the next intake opens, not within 24 hours.
+ */
 function contactConfirmationTemplate(data: Record<string, string>): MailTemplate {
   const label = data.label ?? ''
   const expeditionTitle = data.expeditionTitle ?? ''
+  const body = data.body ?? DEFAULT_CONFIRMATION_BODY
+  const note = data.note ?? DEFAULT_CONFIRMATION_NOTE
 
   const subject = expeditionTitle
     ? `Ваша заявка принята — «${expeditionTitle}»`
@@ -335,10 +438,11 @@ function contactConfirmationTemplate(data: Record<string, string>): MailTemplate
     subject,
     html: emailHtml([
       rowHero('Ваша заявка принята', esc(expeditionTitle || label)),
-      rowBody('Мы свяжемся с вами по этой почте в течение 24 часов.'),
-      rowNote('Если мы не связались — напишите нам: <a href="mailto:birdwatching@mail.ru" style="color: #806870; text-decoration: underline;">birdwatching@mail.ru</a>', 8),
+      rowBody(esc(body)),
+      // The address in the footer stays a link, whatever the footer says.
+      rowNote(esc(note).replace(FALLBACK_EMAIL, FALLBACK_EMAIL_LINK), 8),
     ]),
-    text: `Ваша заявка принята.\n\n${expeditionTitle || label}\n\nМы свяжемся с вами по этой почте в течение 24 часов.\n\nЕсли мы не связались — напишите нам: birdwatching@mail.ru`,
+    text: `Ваша заявка принята.\n\n${expeditionTitle || label}\n\n${body}\n\n${note}`,
   }
 }
 
@@ -354,6 +458,9 @@ function buildTemplate(kind: MailKind, data: Record<string, string>): MailTempla
     case 'contact-request':   return contactRequestTemplate(data)
     case 'contact-confirmation': return contactConfirmationTemplate(data)
     case 'error-alert':       return errorAlertTemplate(data)
+    case 'alert-recipients-changed': return alertRecipientsChangedTemplate(data)
+    case 'alert-test':        return alertTestTemplate(data)
+    case 'open-issues-digest': return openIssuesDigestTemplate(data)
   }
 }
 
@@ -363,12 +470,54 @@ type MailArgs = {
   data: Record<string, string>
 }
 
+// ── Failure logging ────────────────────────────────────────────────────────
+
+const MAIL_LOG_SCOPE = 'mail'
+const EMAIL_ADDRESS = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+/g
+const REDACTED_EMAIL = '[email]'
+
+let mailLogger: Logger | null = null
+let notConfiguredLogged = false
+
+/**
+ * Console + BetterStack only. Never the alert sink: an alert email about failing email
+ * would loop (alert → sendMail → fail → alert) and could not arrive anyway.
+ * Created on first use so LOGTAIL_* env is read at runtime, not at import.
+ */
+function getMailLogger(): Logger {
+  if (!mailLogger) {
+    const logtail = createLogtailSink()
+    mailLogger = createLogger(MAIL_LOG_SCOPE, { sink: logtail ? composeSinks(defaultSink, logtail) : defaultSink })
+  }
+  return mailLogger
+}
+
+/** Provider error details without the recipient: SES messages can quote the address. */
+function describeSendError(err: unknown): LogContext {
+  if (!(err instanceof Error)) return { errorName: typeof err, errorMessage: String(err).replace(EMAIL_ADDRESS, REDACTED_EMAIL) }
+  const statusCode = (err as Error & { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode
+  return {
+    errorName: err.name,
+    errorMessage: err.message.replace(EMAIL_ADDRESS, REDACTED_EMAIL),
+    ...(typeof statusCode === 'number' && { statusCode }),
+  }
+}
+
+/** Postbox credentials are present on this server (otherwise every send is skipped). */
+export const isMailConfigured = (): boolean => Boolean(process.env.POSTBOX_KEY_ID)
+
 /**
  * Sends a mail and reports whether the provider accepted it.
  * Never throws: returns false on provider error or when mail is not configured.
  */
 export async function deliverMail(args: MailArgs): Promise<boolean> {
-  if (!process.env.POSTBOX_KEY_ID) return false
+  if (!isMailConfigured()) {
+    if (!notConfiguredLogged) {
+      notConfiguredLogged = true
+      getMailLogger().warn('mail not configured', { kind: args.kind })
+    }
+    return false
+  }
 
   const fromAddress = process.env.POSTBOX_FROM_ADDRESS || POSTBOX_DEFAULT_FROM_ADDRESS
   const fromName = process.env.POSTBOX_FROM_NAME || POSTBOX_DEFAULT_FROM_NAME
@@ -391,7 +540,7 @@ export async function deliverMail(args: MailArgs): Promise<boolean> {
     }))
     return true
   } catch (err) {
-    console.error('[mail] send failed:', err)
+    getMailLogger().error('mail send failed', { kind: args.kind, ...describeSendError(err) })
     return false
   }
 }

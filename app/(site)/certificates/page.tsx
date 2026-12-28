@@ -1,11 +1,9 @@
-import type { Metadata } from 'next'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { CertificatesCTA } from './CertificatesCTA'
 import styles from './certificates.module.css'
 
-export const metadata: Metadata = {
-  title: 'Подарочные сертификаты | Birdwatching Moscow',
-  description: 'Сертификат — удобный подарок для друзей, коллег и близких. Действует 1 год, от 1000 до 15000 рублей.',
-}
+export const metadata = staticPageMetadata('certificates')
 
 const EMAIL = 'birdwatching@mail.ru'
 
@@ -42,7 +40,7 @@ export default function CertificatesPage() {
 
       {/* Hero */}
       <section className={styles.hero}>
-        <h1 className={`text-display ${styles.heroTitle}`}>Подарочные сертификаты</h1>
+        <h1 className={`text-display ${styles.heroTitle}`}>{PAGE_H1.certificates}</h1>
         <p className={`text-body-l ${styles.heroSubtitle}`}>
           Сертификат — удобный подарок для друзей, коллег, родственников и других близких!
         </p>

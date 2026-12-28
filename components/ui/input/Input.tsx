@@ -10,7 +10,7 @@ export type InputProps = {
   error?:       string;
   invalid?:     boolean;
   disabled?:    boolean;
-  type?:        'text' | 'email' | 'tel' | 'password';
+  type?:        'text' | 'email' | 'tel' | 'password' | 'date';
   className?:   string;
   trailing?:    React.ReactNode;
 } & Omit<

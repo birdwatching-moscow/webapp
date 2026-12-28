@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useRef, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useSortableList } from '@/hooks/useSortableList'
+import { DragHandleIcon } from '@/components/admin/DragHandleIcon'
 import { reorderTeamMembers } from './_actions'
 import styles from './team.module.css'
 
@@ -15,66 +16,11 @@ type Member = {
 
 export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
   const router = useRouter()
-  const [members, setMembers] = useState(initialMembers)
-  const [draggingId, setDraggingId] = useState<number | null>(null)
-  const [dropTargetId, setDropTargetId] = useState<number | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [isSaving, startSaving] = useTransition()
-
-  const draggingIdRef = useRef<number | null>(null)
-  const snapshotRef = useRef<Member[]>(initialMembers)
-
-  const handleDragStart = (id: number) => {
-    draggingIdRef.current = id
-    setDraggingId(id)
-    snapshotRef.current = [...members]
-  }
-
-  const handleDragOver = (e: React.DragEvent, id: number) => {
-    e.preventDefault()
-    if (draggingIdRef.current !== null && draggingIdRef.current !== id) {
-      setDropTargetId(id)
-    }
-  }
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget as Node)) return
-    setDropTargetId(null)
-  }
-
-  const handleDrop = (e: React.DragEvent, targetId: number) => {
-    e.preventDefault()
-    const sourceId = draggingIdRef.current
-    setDraggingId(null)
-    setDropTargetId(null)
-    draggingIdRef.current = null
-
-    if (!sourceId || sourceId === targetId) return
-
-    const newOrder = [...members]
-    const sourceIdx = newOrder.findIndex(m => m.id === sourceId)
-    const targetIdx = newOrder.findIndex(m => m.id === targetId)
-    const [item] = newOrder.splice(sourceIdx, 1)
-    newOrder.splice(targetIdx, 0, item)
-
-    setMembers(newOrder)
-    setSaveError(null)
-
-    startSaving(async () => {
-      try {
-        await reorderTeamMembers(newOrder.map(m => m.id))
-      } catch {
-        setSaveError('Не удалось сохранить порядок')
-        setMembers(snapshotRef.current)
-      }
-    })
-  }
-
-  const handleDragEnd = () => {
-    setDraggingId(null)
-    setDropTargetId(null)
-    draggingIdRef.current = null
-  }
+  const { items: members, draggingId, dropTargetId, saveError, isSaving, getItemProps } = useSortableList({
+    items: initialMembers,
+    onReorder: reorderTeamMembers,
+    saveErrorMessage: 'Не удалось сохранить порядок',
+  })
 
   if (members.length === 0) {
     return <p className={styles.empty}>Нет участников команды</p>
@@ -89,12 +35,7 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
         {members.map((m, idx) => (
           <li
             key={m.id}
-            draggable
-            onDragStart={() => handleDragStart(m.id)}
-            onDragOver={e => handleDragOver(e, m.id)}
-            onDragLeave={handleDragLeave}
-            onDrop={e => handleDrop(e, m.id)}
-            onDragEnd={handleDragEnd}
+            {...getItemProps(m.id)}
             onClick={e => {
               if ((e.target as HTMLElement).closest('button,a')) return
               router.push(`/admin/team/${m.id}`)
@@ -107,14 +48,7 @@ export function TeamList({ initialMembers }: { initialMembers: Member[] }) {
             ].filter(Boolean).join(' ')}
           >
             <span className={styles.handle} aria-hidden="true">
-              <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">
-                <circle cx="2" cy="2.5" r="1.5" />
-                <circle cx="8" cy="2.5" r="1.5" />
-                <circle cx="2" cy="8" r="1.5" />
-                <circle cx="8" cy="8" r="1.5" />
-                <circle cx="2" cy="13.5" r="1.5" />
-                <circle cx="8" cy="13.5" r="1.5" />
-              </svg>
+              <DragHandleIcon />
             </span>
 
             <span className={styles.order}>{idx + 1}</span>

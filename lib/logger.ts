@@ -5,7 +5,7 @@
  *   import { createLogger } from '@/lib/logger'
  *   const log = createLogger('checkout')
  *   log.info('order created', { orderId })
- *   log.error('ЮKassa create payment failed', { err, orderId })
+ *   log.error('Robokassa create payment failed', { err, orderId })
  *
  * - Level: `LOG_LEVEL` (debug | info | warn | error | silent). Defaults:
  *   debug in development, info in production, silent in tests.

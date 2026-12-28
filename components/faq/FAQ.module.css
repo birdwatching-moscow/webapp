@@ -47,6 +47,35 @@
 .answer {
   margin: 0;
   color: var(--color-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
+/* Markdown answers: paragraphs and lists spaced like the old single paragraph. */
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol {
+  margin: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: var(--space-5);
+}
+
+.markdown a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 /* ─── Desktop ────────────────────────────────────────────────────────────────── */

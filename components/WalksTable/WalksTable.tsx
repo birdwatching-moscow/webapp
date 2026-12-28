@@ -19,7 +19,7 @@ export const WalksTable = ({ walks, showMoreButton = false }: WalksTableProps) =
         showMoreButton={showMoreButton}
         isEmpty={walks.length === 0}
       >
-        <div className={styles.table} role="list">
+        <div className={styles.table}>
           <WalksTableHeader />
           {walks.map((walk) => <WalkRow key={walk.id} walk={walk} />)}
         </div>

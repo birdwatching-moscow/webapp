@@ -19,6 +19,7 @@ import {
 } from '@/lib/constants'
 import { AUTH_ERROR_ACCOUNT_BLOCKED, AUTH_ERROR_PASSWORD_RESET_REQUIRED } from '@/lib/auth/errors'
 import { useAuthForm } from '@/hooks/useAuthForm'
+import { useClientErrorReporter } from '@/hooks/useClientErrorReporter'
 import { useOtpInput } from '@/hooks/useOtpInput'
 import { AUTH_ERRORS } from '@/lib/auth-errors'
 import { Button } from '@/components/ui/buttons/Button'
@@ -52,7 +53,8 @@ function LoginCodeForm() {
     searchParams.get(RETURN_URL_PARAM) ?? searchParams.get(CALLBACK_URL_PARAM),
     ROUTES.profile,
   )
-  const { error, setError, loading, run } = useAuthForm()
+  const { error, setError, loading, run } = useAuthForm({ page: 'login' })
+  useClientErrorReporter('login', true)
   const [step, setStep] = useState<LoginStep>('email')
   const [email, setEmail] = useState('')
   const [emailInput, setEmailInput] = useState('')

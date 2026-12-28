@@ -17,7 +17,7 @@ export const NearestSection = ({
   children,
 }: NearestSectionProps) => (
   <div className={styles.wrapper}>
-    {!isEmpty && <h2 className={styles.heading}>{heading}</h2>}
+    {!isEmpty && <h2 className={`text-h1 ${styles.heading}`}>{heading}</h2>}
     {!isEmpty && children}
     {(showMoreButton || isEmpty) && moreHref && (
       <Button as="a" size="lg" fullWidth href={moreHref} className={styles.moreButton}>

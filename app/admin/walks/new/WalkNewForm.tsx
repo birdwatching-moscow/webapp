@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/buttons/Button'
 import { createWalkFull } from '@/app/admin/walks/_actions'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey } from '@/app/admin/walks/_sections/types'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
@@ -14,6 +15,8 @@ import { WalkSectionCover } from '@/app/admin/walks/_sections/WalkSectionCover'
 import { WalkSectionTickets } from '@/app/admin/walks/_sections/WalkSectionTickets'
 import { WalkTicketInfoTab } from '@/app/admin/walks/_sections/WalkTicketInfoTab'
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
+import { DRAFT_CREATED_PARAM } from '@/app/admin/walks/_sections/types'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
 import styles from '../[id]/walk-edit.module.css'
 
 interface Props {
@@ -31,6 +34,7 @@ export function WalkNewForm({ guides }: Props) {
   const [location, setLocation] = useState('')
   const [coverUrl, setCoverUrl]         = useState('')
   const [coverCredit, setCoverCredit]   = useState('')
+  const [coverAlt, setCoverAlt]         = useState('')
   const [guideId, setGuideId]           = useState('')
   const [tickets, setTickets]           = useState<TicketTypeRow[]>([
     { key: makeKey(), name: 'Стандартный', priceRub: '', capacity: '', description: '' },
@@ -58,7 +62,8 @@ export function WalkNewForm({ guides }: Props) {
       location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
-      guideId: Number(guideId),
+      coverPhotoAlt: coverAlt.trim() || null,
+      guideId: guideId ? Number(guideId) : null,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
       meetingPoint: meetingPoint.trim() || undefined,
@@ -77,14 +82,16 @@ export function WalkNewForm({ guides }: Props) {
     setError(null)
     if (!title.trim()) { setError('Название обязательно'); return }
     if (!startsAt) { setError('Укажите дату начала'); return }
-    if (!guideId) { setError('Выберите гида'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { setError(zeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { setError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     startCreate(async () => {
       try {
-        const id = await createWalkFull(buildPayload())
-        router.push(`/admin/walks/${id}`)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Ошибка при создании')
+        const result = await createWalkFull(buildPayload())
+        if (!result.ok) { setError(result.error); return }
+        router.push(`/admin/walks/${result.id}?${DRAFT_CREATED_PARAM}=1`)
+      } catch (err) {
+        setError(actionErrorMessage(err, 'Ошибка при создании'))
       }
     })
   }
@@ -98,9 +105,6 @@ export function WalkNewForm({ guides }: Props) {
         </button>
         <div className={styles.topBarRight}>
           <span className={[styles.badge, styles.badgeDRAFT].join(' ')}>Новая</span>
-          <Button size="sm" onClick={handleSubmit} disabled={pending || !title.trim() || !startsAt || !guideId}>
-            {pending ? 'Создание…' : 'Создать черновик'}
-          </Button>
         </div>
       </div>
 
@@ -147,7 +151,6 @@ export function WalkNewForm({ guides }: Props) {
           <WalkSectionGuides
             guides={guides} guideId={guideId}
             onGuideId={setGuideId}
-            requireGuide
             placeholderOption
           />
           <WalkSectionCover
@@ -155,6 +158,8 @@ export function WalkNewForm({ guides }: Props) {
             onCoverUrl={setCoverUrl}
             coverCredit={coverCredit}
             onCoverCredit={setCoverCredit}
+            coverAlt={coverAlt}
+            onCoverAlt={setCoverAlt}
           />
           <WalkSectionTickets
             tickets={tickets}
@@ -179,6 +184,12 @@ export function WalkNewForm({ guides }: Props) {
           onReminderDaysBefore={setReminderDaysBefore}
         />
       )}
+
+      <div className={styles.formActions}>
+        <Button fullWidth onClick={handleSubmit} disabled={pending || !title.trim() || !startsAt}>
+          {pending ? 'Создание…' : 'Создать черновик'}
+        </Button>
+      </div>
 
     </div>
   )

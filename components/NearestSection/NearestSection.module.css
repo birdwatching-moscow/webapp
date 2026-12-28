@@ -4,11 +4,9 @@
   gap: var(--space-5);
 }
 
+/* Typography comes from the global .text-h1, shared by every section heading */
 .heading {
-  font-family: 'Montserrat', sans-serif;
-  font-weight: 600;
-  font-size: 28px;
-  line-height: 32px;
+  margin: 0;
 }
 
 .moreButton {

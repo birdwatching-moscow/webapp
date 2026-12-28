@@ -1,5 +1,6 @@
 import { LOGIN_CODE_RESEND_WINDOW_MS, SIGN_IN_RATE_LIMIT_WINDOW_MS } from '@/lib/constants'
 import { createLogger } from '@/lib/logger'
+import { VISIT_RATE_LIMIT } from '@/lib/attribution/constants'
 
 const ONE_MINUTE_MS = 60_000
 const MS_PER_SECOND = 1000
@@ -30,6 +31,10 @@ export const RATE_LIMITS = {
   resetPassword:        { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
   /** POST /api/checkout — keyed by user id */
   checkout:             { maxRequests: 10, windowMs: ONE_MINUTE_MS },
+  /** POST /api/client-errors — public browser error reports */
+  clientError:          { maxRequests: 5,  windowMs: ONE_MINUTE_MS },
+  /** «Отправить тестовое письмо» on /admin/alerts — keyed by admin id */
+  alertTest:            { maxRequests: 1,  windowMs: ONE_MINUTE_MS },
 } as const
 
 export type RateLimitScope = keyof typeof RATE_LIMITS
@@ -58,7 +63,8 @@ const createStore = (): Store => ({ entries: new Map(), lastPrunedAt: null })
 const scopedStore = createStore()
 const emailStore = createStore()
 const contactFormStore = createStore()
-const ALL_STORES = [scopedStore, emailStore, contactFormStore]
+const visitStore = createStore()
+const ALL_STORES = [scopedStore, emailStore, contactFormStore, visitStore]
 
 export function _resetStoreForTesting(): void {
   for (const store of ALL_STORES) {
@@ -92,7 +98,13 @@ function pruneIfDue(store: Store, now: number): void {
  * that keeps retrying is not locked out for longer than the window.
  * `scope` is only a label for the log — the key (IP, email, user id) is never logged.
  */
-function check(store: Store, scope: string, key: string, { maxRequests, windowMs }: Limit): RateLimitResult {
+function check(
+  store: Store,
+  scope: string,
+  key: string,
+  { maxRequests, windowMs }: Limit,
+  { quiet = false }: { quiet?: boolean } = {},
+): RateLimitResult {
   const now = Date.now()
   pruneIfDue(store, now)
 
@@ -104,7 +116,7 @@ function check(store: Store, scope: string, key: string, { maxRequests, windowMs
     store.entries.set(key, entry)
     const freesAt = entry.timestamps[0] + windowMs
     const retryAfterSeconds = Math.max(MIN_RETRY_AFTER_SECONDS, Math.ceil((freesAt - now) / MS_PER_SECOND))
-    log.warn('rate limited', { scope, retryAfterSeconds })
+    if (!quiet) log.warn('rate limited', { scope, retryAfterSeconds })
     return { allowed: false, retryAfterSeconds }
   }
 
@@ -124,4 +136,12 @@ export function checkEmailCodeRateLimit(email: string): RateLimitResult {
 
 export function checkContactFormRateLimit(ip: string): RateLimitResult {
   return check(contactFormStore, 'contactForm', ip, CONTACT_FORM_LIMIT)
+}
+
+/**
+ * Counted first visits per client IP (visitor-conversion). Quiet: a flood of cookie-less visits
+ * must not flood the logs too — a blocked visit is simply not counted.
+ */
+export function checkVisitRateLimit(ip: string): RateLimitResult {
+  return check(visitStore, 'sourceVisit', ip, VISIT_RATE_LIMIT, { quiet: true })
 }

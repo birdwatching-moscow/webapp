@@ -10,19 +10,14 @@ import { MAX_REQUEST_NAME, MAX_REQUEST_MESSAGE } from '@/lib/validation/requests
 import { MAX_EMAIL } from '@/lib/constants'
 import { pluralRu } from '@/utils/pluralRu'
 import { validateEmail, validateName } from '@/utils/validateAuthFields'
-import { CONTACT_FORM_LABELS } from '@/lib/contact-form-labels'
+import { CONTACT_FORM_LABELS, REQUEST_TOPIC_LABELS } from '@/lib/contact-form-labels'
+import type { RequestType } from '@/lib/enums'
 import styles from './ContactForm.module.css'
 
-export type ContactRequestType = 'EXPEDITION' | 'CERTIFICATE' | 'QUESTION' | 'PRIVATE_EVENT'
-export type ContactFormType = ContactRequestType | 'PRIVATE_LECTURE'
-
-export const REQUEST_TYPE: Record<ContactFormType, ContactRequestType> = {
-  EXPEDITION:      'EXPEDITION',
-  CERTIFICATE:     'CERTIFICATE',
-  QUESTION:        'QUESTION',
-  PRIVATE_EVENT:   'PRIVATE_EVENT',
-  PRIVATE_LECTURE: 'PRIVATE_EVENT',
-}
+/** BirdID applications have their own form (`components/birdid/BirdIdApplicationForm`). */
+export type ContactRequestType = Exclude<RequestType, 'BIRDID'>
+/** Each form is stored as the request type of the same name. */
+export type ContactFormType = ContactRequestType
 
 export type TypeConfig = {
   label: string
@@ -31,47 +26,57 @@ export type TypeConfig = {
   formNote?: string
 }
 
+/** A private form's subtitle: a lead-in, then the details to put in the message. */
+const detailsList = (items: readonly string[]): React.ReactNode => (
+  <>
+    <p>{CONTACT_FORM_LABELS.privateDetailsLead}</p>
+    <ul>
+      {items.map(item => <li key={item}>{item}</li>)}
+    </ul>
+  </>
+)
+
 export const TYPE_CONFIG: Record<ContactFormType, TypeConfig> = {
   EXPEDITION: {
-    label: 'Заявка на экспедицию',
+    label: REQUEST_TOPIC_LABELS.EXPEDITION,
     subtitle: 'Оставьте контакты — координатор уточнит детали.',
     successText: 'Спасибо, что написали. Мы свяжемся с вами в течение 24 часов, чтобы уточнить детали участия.',
   },
   CERTIFICATE: {
-    label: 'Заявка на сертификат',
+    label: REQUEST_TOPIC_LABELS.CERTIFICATE,
     subtitle: 'Оставьте контакты — мы свяжемся в течение 24 часов.',
     successText: 'Спасибо! Мы свяжемся с вами в течение 24 часов.',
   },
-  QUESTION: {
-    label: 'Задать вопрос',
-    subtitle: 'Напишите вопрос — мы ответим в течение 24 часов.',
-    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов.',
-  },
-  PRIVATE_EVENT: {
-    label: 'Заявка на частное событие',
-    subtitle: (
-      <ul>
-        <li>желаемый диапазон дат для прогулки,</li>
-        <li>желаемое время начала</li>
-        <li>локацию,</li>
-        <li>количество участников,</li>
-        <li>какой вид прогулки нужен: наблюдение за птицами или натуралистика.</li>
-      </ul>
-    ),
-    successText: 'Спасибо, что написали. Мы отвечаем обычно в течение дня после предоставления данных и отвечаем в зависимости от: есть ли свободный гид для ваших критериев или что мы можем предложить, если нет.',
-    formNote: 'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле - июне - за 2-3 недели, так как график у гидов плотный.',
+  PRIVATE_WALK: {
+    label: REQUEST_TOPIC_LABELS.PRIVATE_WALK,
+    subtitle: detailsList([
+      'желаемый диапазон дат для прогулки,',
+      'желаемое время начала,',
+      'локацию,',
+      'количество участников,',
+      'какой вид прогулки нужен: наблюдение за птицами или натуралистика.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов: проверим, есть ли свободный гид на ваши даты и место, а если нет — предложим другие варианты.',
+    formNote: 'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле–июне — за 2–3 недели, так как график у гидов плотный.',
   },
   PRIVATE_LECTURE: {
-    label: 'Заявка на лекцию',
-    subtitle: (
-      <ul>
-        <li>желаемую дату или диапазон дат,</li>
-        <li>место проведения или онлайн-формат,</li>
-        <li>аудиторию и примерное количество слушателей,</li>
-        <li>тему лекции или задачу, которую она должна решить.</li>
-      </ul>
-    ),
-    successText: 'Спасибо, что написали. Обычно мы отвечаем в течение дня, чтобы обсудить тему, формат и дату лекции.',
+    label: REQUEST_TOPIC_LABELS.PRIVATE_LECTURE,
+    subtitle: detailsList([
+      'желаемую дату или диапазон дат,',
+      'место проведения или онлайн-формат,',
+      'аудиторию и примерное количество слушателей,',
+      'тему лекции или задачу, которую она должна решить.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов, чтобы обсудить тему, формат и дату лекции.',
+  },
+  PRIVATE_CONSULTATION: {
+    label: REQUEST_TOPIC_LABELS.PRIVATE_CONSULTATION,
+    subtitle: detailsList([
+      'тему или задачу, с которой нужна помощь,',
+      'сроки, к которым нужен результат,',
+      'удобный формат: онлайн или встреча.',
+    ]),
+    successText: 'Спасибо, что написали. Мы ответим в течение 24 часов, чтобы обсудить задачу и формат консультации.',
   },
 }
 
@@ -131,7 +136,7 @@ export const ContactForm = ({ type, initialName = '', initialEmail = '', expedit
     setSubmitting(true)
     setServerError(null)
     try {
-      await submitContactRequest({ type: REQUEST_TYPE[type], expeditionId, name, email, message, isWaitlist, _hp: hp })
+      await submitContactRequest({ type, expeditionId, name, email, message, isWaitlist, _hp: hp })
       setSubmitted(true)
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 429) {

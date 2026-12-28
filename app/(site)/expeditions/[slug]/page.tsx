@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { auth } from '@/lib/auth'
-import { getExpeditionTitle, getExpeditionBySlug } from '@/lib/expeditions'
+import { getExpeditionSeo, getExpeditionBySlug } from '@/lib/expeditions'
 import { NoticeBanner } from '@/components/NoticeBanner/NoticeBanner'
 import { ExpeditionContactForm } from '@/components/expedition/ExpeditionContactForm'
 import { ExpeditionHero } from '@/components/expedition/ExpeditionHero'
@@ -12,16 +12,35 @@ import { ExpeditionGuides } from '@/components/expedition/ExpeditionGuides'
 import { ExpeditionProgramme } from '@/components/expedition/ExpeditionProgramme'
 import { ExpeditionPricing } from '@/components/expedition/ExpeditionPricing'
 import { ExpeditionContactTrigger } from '@/components/expedition/ExpeditionContactTrigger'
+import { ROUTES } from '@/utils/routes'
+import { buildPageTitle } from '@/utils/buildPageTitle'
+import { EXPEDITION_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
+import { EXPEDITION_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
+import { buildEventDescription } from '@/utils/buildEventDescription'
+import { buildPageMetadata } from '@/utils/buildPageMetadata'
+import { coverAlt } from '@/utils/coverAlt'
+import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
 import styles from './expedition.module.css'
 
 type Props = { params: Promise<{ slug: string }> }
 
-const getTitle = cache(getExpeditionTitle)
+const getSeo = cache(getExpeditionSeo)
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const title = await getTitle(slug)
-  return { title: `${title ?? 'Экспедиция'} | Birdwatching Moscow` }
+  const expedition = await getSeo(slug)
+  if (!expedition) return { title: buildPageTitle(EXPEDITION_FALLBACK_TITLE) }
+  const title = buildPageTitle(expedition.title)
+  return buildPageMetadata({
+    title,
+    description: buildEventDescription(
+      expedition.title,
+      formatExpeditionDate(expedition.startsAt, expedition.endsAt),
+      EXPEDITION_DESCRIPTION_TAIL,
+    ),
+    path: ROUTES.expedition(slug),
+    image: expedition.coverPhotoUrl ? { url: expedition.coverPhotoUrl, alt: coverAlt(expedition) } : undefined,
+  })
 }
 
 export default async function ExpeditionPage({ params }: Props) {
@@ -55,7 +74,9 @@ export default async function ExpeditionPage({ params }: Props) {
         difficulty={expedition.difficulty}
         coverPhotoUrl={expedition.coverPhotoUrl}
         coverPhotoCredit={expedition.coverPhotoCredit}
+        coverPhotoAlt={expedition.coverPhotoAlt}
         isSoldOut={isSoldOut}
+        signUpHref={useModal ? '#pricing' : '#contact'}
       />
 
       {expedition.aboutTitle && expedition.aboutText && (
@@ -73,6 +94,7 @@ export default async function ExpeditionPage({ params }: Props) {
         <ExpeditionProgramme
           days={expedition.days}
           coverPhotoUrl={expedition.coverPhotoUrl}
+          coverPhotoAlt={expedition.coverPhotoAlt}
           title={expedition.title}
           startsAt={expedition.startsAt}
         />

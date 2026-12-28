@@ -23,6 +23,21 @@ describe('sitemap — private page', () => {
   })
 })
 
+describe('sitemap — public pages', () => {
+  it.each(['/book', '/certificates'])('lists %s', async (path) => {
+    const urls = (await sitemap()).map((entry) => entry.url)
+    expect(urls).toContain(`https://birdwatching.moscow${path}`)
+  })
+
+  it.each(['/admin', '/cart', '/checkout', '/checkout/return', '/profile', '/login', '/register'])(
+    'does not list non-public page %s',
+    async (path) => {
+      const urls = (await sitemap()).map((entry) => entry.url)
+      expect(urls).not.toContain(`https://birdwatching.moscow${path}`)
+    },
+  )
+})
+
 describe('sitemap — rendering', () => {
   it('is rendered per request, so the build needs no database and new walks appear without a rebuild', () => {
     expect((sitemapModule as { dynamic?: string }).dynamic).toBe('force-dynamic')

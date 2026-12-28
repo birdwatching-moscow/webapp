@@ -2,9 +2,16 @@
 
 import { useRef, useState } from 'react'
 import { API_ROUTES } from '@/utils/routes'
+import { coverCrop } from '@/utils/coverCrop'
 import styles from './ImageUpload.module.css'
 
 type Folder = 'walks' | 'expeditions' | 'team'
+
+// Covers and expedition photos are shown up to ~1500 px wide on high-density screens;
+// next/image serves each device a smaller copy of this upload.
+const DEFAULT_TARGET_WIDTH = 1600
+const DEFAULT_TARGET_HEIGHT = 1200
+const JPEG_QUALITY = 0.82
 
 interface Props {
   folder: Folder
@@ -16,7 +23,7 @@ interface Props {
   targetHeight?: number
 }
 
-export function ImageUpload({ folder, value, onChange, disabled, required, targetWidth = 600, targetHeight = 450 }: Props) {
+export function ImageUpload({ folder, value, onChange, disabled, required, targetWidth = DEFAULT_TARGET_WIDTH, targetHeight = DEFAULT_TARGET_HEIGHT }: Props) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -28,17 +35,13 @@ export function ImageUpload({ folder, value, onChange, disabled, required, targe
       const objectUrl = URL.createObjectURL(file)
       img.onload = () => {
         URL.revokeObjectURL(objectUrl)
+        const { sx, sy, sw, sh, width, height } = coverCrop(img.width, img.height, targetWidth, targetHeight)
         const canvas = document.createElement('canvas')
-        canvas.width = targetWidth
-        canvas.height = targetHeight
+        canvas.width = width
+        canvas.height = height
         const ctx = canvas.getContext('2d')!
-        const scale = Math.max(targetWidth / img.width, targetHeight / img.height)
-        const sw = targetWidth / scale
-        const sh = targetHeight / scale
-        const sx = (img.width - sw) / 2
-        const sy = (img.height - sh) / 2
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight)
-        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('canvas toBlob failed')), 'image/jpeg', 0.9)
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height)
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('canvas toBlob failed')), 'image/jpeg', JPEG_QUALITY)
       }
       img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('image load failed')) }
       img.src = objectUrl
@@ -92,8 +95,9 @@ export function ImageUpload({ folder, value, onChange, disabled, required, targe
         role="button"
         tabIndex={disabled ? -1 : 0}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click() } }}
-        aria-label="Загрузить фото"
       >
+        {/* The name starts with the action and still contains the visible text (WCAG 2.5.3). */}
+        <span className={styles.srOnly}>Загрузить фото</span>
         {value ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -19,9 +19,14 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Deploy builds aside and swaps (see .github/workflows/deploy.yml)
+    ".next-build/**",
+    ".next-prev/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // k6 scripts import k6/* modules that only exist inside k6 (see perf/README.md)
+    "perf/k6/**",
   ]),
 ]);
 

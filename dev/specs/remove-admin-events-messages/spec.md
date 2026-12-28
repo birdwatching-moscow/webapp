@@ -111,8 +111,8 @@ Job: dedup, failure, concurrency
 - Dropped columns hold existing data: it is discarded by the migration (intentional; never used for sending).
 
 ## Error cases
-- Bad/missing auth: 401. Missing `CRON_SECRET`: 500, no sends.
-- Mail failure: claim released, logged, counted in `failed`; route still returns 200 with counts.
+- Bad/missing auth: 401, logged as a warning (never the header value; not an error, so no alert email). Missing `CRON_SECRET`: 500, no sends.
+- Mail failure: claim released, logged, counted in `failed`; route returns **500** with the counts when `failed > 0` (so an external heartbeat that pings only on a 2xx notices it), 200 otherwise. *(Amended 2026-12-09 for cron monitoring.)*
 - DB error in the job query: 500, nothing partially marked beyond rows already claimed-and-sent.
 - `POSTBOX_KEY_ID` unset (dev): treated as failure -> claim released, so dev runs do not burn reminders.
 
@@ -129,6 +129,10 @@ Job: dedup, failure, concurrency
 **Tests:** edit `__tests__/admin/walks-actions.test.ts` (references `emailSubject` ~lines 111, 137) — **requires explicit human approval**; any other test touching the dropped fields likewise. New: mail templates, link renderer, reminder job, cron route, form tests.
 **Constraints:** Prisma `select` only needed fields; use named constants (reminder default 1, tz `Europe/Moscow`); no Redis; follow the TDD gate (failing tests committed first); migration run via the project's `.env.production`-based Prisma config (see local build env notes).
 **Dependencies:** Yandex Postbox (existing); system cron on the VPS; new env var `CRON_SECRET` (long random string; add to `.env.production`, `.env.example`, infrastructure doc).
+
+## Monitoring amendment (2026-12-09)
+- [x] SC37: A wrong or missing `Authorization` header logs one warning without the header value; no error-level log.
+- [x] SC38: A run with `failed > 0` returns 500 with `{ sent, skipped, failed }`; a run with `failed = 0` returns 200.
 
 ## Resolved questions (human, 2026-12-09)
 1. Reminder ticket count = sum of quantities for that walk only.

@@ -11,18 +11,18 @@ import { ContactModal } from '@/components/ContactModal/ContactModal'
 import { submitContactRequest } from '@/lib/api/requests'
 
 const LEAD_TIME_NOTE =
-  'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле - июне - за 2-3 недели, так как график у гидов плотный.'
+  'Желательно дать нам вводные данные для вашей прогулки за неделю до нужной даты, а в апреле–июне — за 2–3 недели, так как график у гидов плотный.'
 
 describe('ContactModal — private event lead-time note', () => {
   it('private event form shows the note below the form', () => {
-    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_EVENT" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_WALK" />)
     const note = screen.getByText(LEAD_TIME_NOTE)
     // Outside the bordered form card, as in Figma 2088:8554
     expect(note.closest('form')).toBeNull()
     expect(screen.getByRole('dialog')).toContainElement(note)
   })
 
-  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE'] as const)('%s form has no such note', (type) => {
+  it.each(['EXPEDITION', 'CERTIFICATE'] as const)('%s form has no such note', (type) => {
     render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
     expect(screen.queryByText(LEAD_TIME_NOTE)).toBeNull()
   })
@@ -31,7 +31,7 @@ describe('ContactModal — private event lead-time note', () => {
 describe('ContactModal — no character counters', () => {
   const COUNTER = /\d+ \/ \d+|Максимум \d+ символов/
 
-  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT'] as const)(
+  it.each(['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK'] as const)(
     '%s form shows no counter while typing, even at the limit',
     (type) => {
       render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
@@ -66,7 +66,7 @@ describe('ContactModal — over-limit field errors', () => {
   })
 
   it('does not silently cut long text: name and message have no maxlength', () => {
-    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
     expect(nameInput()).not.toHaveAttribute('maxlength')
     expect(messageInput()).not.toHaveAttribute('maxlength')
     expect(screen.getByPlaceholderText('Email')).not.toHaveAttribute('maxlength')
@@ -78,7 +78,7 @@ describe('ContactModal — over-limit field errors', () => {
     // Well-formed, so only the length rule can reject it
     const emailOfLength = (length: number) => `${'a'.repeat(length - '@example.ru'.length)}@example.ru`
 
-    it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+    it.each(['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const)(
       '%s form: an email over the limit shows the error and keeps the text',
       (type) => {
         render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
@@ -90,7 +90,7 @@ describe('ContactModal — over-limit field errors', () => {
     )
 
     it('the error disappears once the email is trimmed back to the limit', () => {
-      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
       fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
       expect(screen.getByText(EMAIL_TOO_LONG)).toBeInTheDocument()
       fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL) } })
@@ -99,7 +99,7 @@ describe('ContactModal — over-limit field errors', () => {
 
     it('over-limit email blocks submit and shows the error', () => {
       vi.mocked(submitContactRequest).mockClear()
-      render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+      render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
       fillValidExceptName('Анна')
       fireEvent.change(emailInput(), { target: { value: emailOfLength(MAX_EMAIL + 1) } })
       fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
@@ -108,7 +108,7 @@ describe('ContactModal — over-limit field errors', () => {
     })
   })
 
-  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+  it.each(['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const)(
     '%s form: a name over the limit shows the error and keeps the text',
     (type) => {
       render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
@@ -119,7 +119,7 @@ describe('ContactModal — over-limit field errors', () => {
     },
   )
 
-  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT', 'PRIVATE_LECTURE'] as const)(
+  it.each(['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const)(
     '%s form: a message over the limit shows the error and keeps the text',
     (type) => {
       render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
@@ -131,7 +131,7 @@ describe('ContactModal — over-limit field errors', () => {
   )
 
   it('the error disappears once the text is trimmed back to the limit', () => {
-    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
     fireEvent.change(nameInput(), { target: { value: 'а'.repeat(MAX_REQUEST_NAME + 1) } })
     fireEvent.change(messageInput(), { target: { value: 'а'.repeat(MAX_REQUEST_MESSAGE + 1) } })
     expect(screen.getByText(NAME_TOO_LONG)).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('ContactModal — over-limit field errors', () => {
 
   it('over-limit name blocks submit and shows the error', () => {
     vi.mocked(submitContactRequest).mockClear()
-    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
     fillValidExceptName('а'.repeat(MAX_REQUEST_NAME + 1))
     fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
     expect(submitContactRequest).not.toHaveBeenCalled()
@@ -153,7 +153,7 @@ describe('ContactModal — over-limit field errors', () => {
 
   it('over-limit message blocks submit and shows the error', () => {
     vi.mocked(submitContactRequest).mockClear()
-    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
     fillValidExceptName('Анна')
     fireEvent.change(messageInput(), { target: { value: 'а'.repeat(MAX_REQUEST_MESSAGE + 1) } })
     fireEvent.submit(nameInput().closest('form') as HTMLFormElement)
@@ -166,7 +166,7 @@ describe('ContactModal — «Закрыть» button (Figma 2088:8554)', () => {
   // The header ✕ is labelled «Закрыть» too but has no text — match the visible label only
   const closeButton = () => screen.getByText('Закрыть', { selector: 'button' })
 
-  it.each(['QUESTION', 'EXPEDITION', 'CERTIFICATE', 'PRIVATE_EVENT'] as const)(
+  it.each(['EXPEDITION', 'CERTIFICATE', 'PRIVATE_WALK'] as const)(
     '%s form shows «Закрыть» under the open form, outside it',
     (type) => {
       render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
@@ -177,22 +177,22 @@ describe('ContactModal — «Закрыть» button (Figma 2088:8554)', () => {
 
   it('clicking «Закрыть» closes the modal', () => {
     const onClose = vi.fn()
-    render(<ContactModal open onClose={onClose} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={onClose} defaultType="CERTIFICATE" />)
     fireEvent.click(closeButton())
     expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('private event: the lead-time note comes before «Закрыть»', () => {
-    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_EVENT" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_WALK" />)
     const note = screen.getByText(LEAD_TIME_NOTE)
     expect(note.compareDocumentPosition(closeButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 
-describe('ContactModal — private event title (Figma 2088:8554)', () => {
-  it('reads «Заявка на частное событие»', () => {
-    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_EVENT" />)
-    expect(screen.getByText('Заявка на частное событие')).toBeInTheDocument()
+describe('ContactModal — private walk title (private-request-types)', () => {
+  it('reads «Частная прогулка»', () => {
+    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_WALK" />)
+    expect(screen.getByText('Частная прогулка')).toBeInTheDocument()
   })
 })
 
@@ -219,7 +219,7 @@ describe('ContactModal — rate limit message', () => {
     ['600', '10 минут'],
   ])('Retry-After %ss → «через %s»', async (seconds, minutes) => {
     vi.mocked(submitContactRequest).mockRejectedValueOnce(rateLimited(seconds))
-    render(<ContactModal open onClose={vi.fn()} defaultType="QUESTION" />)
+    render(<ContactModal open onClose={vi.fn()} defaultType="CERTIFICATE" />)
     submitForm()
     expect(await screen.findByText(`Вы исчерпали лимит обращений на данный момент. Мы сможем принять ваш следующий запрос через ${minutes}.`)).toBeInTheDocument()
   })
@@ -234,10 +234,10 @@ describe('ContactModal — lecture request form', () => {
     fireEvent.submit(screen.getByPlaceholderText('Имя').closest('form') as HTMLFormElement)
   }
 
-  it('reads «Заявка на лекцию»', () => {
+  it('reads «Частная лекция»', () => {
     render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_LECTURE" />)
-    expect(screen.getByText('Заявка на лекцию')).toBeInTheDocument()
-    expect(screen.queryByText('Заявка на частное событие')).toBeNull()
+    expect(screen.getByText('Частная лекция')).toBeInTheDocument()
+    expect(screen.queryByText('Частная прогулка')).toBeNull()
   })
 
   it('asks for lecture details, not walk details', () => {
@@ -247,11 +247,47 @@ describe('ContactModal — lecture request form', () => {
     expect(screen.queryByText(LEAD_TIME_NOTE)).toBeNull()
   })
 
-  it('is submitted as a private event request', async () => {
+  it('is submitted as a lecture request', async () => {
     vi.mocked(submitContactRequest).mockResolvedValueOnce(undefined as never)
     render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_LECTURE" />)
     fillAndSubmit()
     expect(await screen.findByText('Заявка отправлена')).toBeInTheDocument()
-    expect(submitContactRequest).toHaveBeenCalledWith(expect.objectContaining({ type: 'PRIVATE_EVENT' }))
+    expect(submitContactRequest).toHaveBeenCalledWith(expect.objectContaining({ type: 'PRIVATE_LECTURE' }))
+  })
+})
+
+// private-request-types SC5
+describe('ContactModal — submitted type per private form', () => {
+  const fillAndSubmit = () => {
+    fireEvent.change(screen.getByPlaceholderText('Имя'), { target: { value: 'Анна' } })
+    fireEvent.change(screen.getByPlaceholderText('Email'), { target: { value: 'anna@example.com' } })
+    fireEvent.change(screen.getByPlaceholderText('Комментарий'), { target: { value: 'Детали' } })
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.submit(screen.getByPlaceholderText('Имя').closest('form') as HTMLFormElement)
+  }
+
+  it.each(['PRIVATE_WALK', 'PRIVATE_CONSULTATION', 'PRIVATE_LECTURE'] as const)('%s form submits its own type', async (type) => {
+    vi.mocked(submitContactRequest).mockClear()
+    vi.mocked(submitContactRequest).mockResolvedValueOnce(undefined as never)
+    render(<ContactModal open onClose={vi.fn()} defaultType={type} />)
+    fillAndSubmit()
+    expect(await screen.findByText('Заявка отправлена')).toBeInTheDocument()
+    expect(submitContactRequest).toHaveBeenCalledWith(expect.objectContaining({ type }))
+  })
+})
+
+describe('ContactModal — consultation request form', () => {
+  it('reads «Частная консультация»', () => {
+    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_CONSULTATION" />)
+    expect(screen.getByText('Частная консультация')).toBeInTheDocument()
+  })
+
+  it('asks for consultation details, not walk details', () => {
+    render(<ContactModal open onClose={vi.fn()} defaultType="PRIVATE_CONSULTATION" />)
+    expect(screen.getByText('тему или задачу, с которой нужна помощь,')).toBeInTheDocument()
+    expect(screen.getByText('сроки, к которым нужен результат,')).toBeInTheDocument()
+    expect(screen.getByText('удобный формат: онлайн или встреча.')).toBeInTheDocument()
+    expect(screen.queryByText(/натуралистика/)).toBeNull()
+    expect(screen.queryByText(LEAD_TIME_NOTE)).toBeNull()
   })
 })

@@ -113,21 +113,84 @@
   color: var(--color-muted-foreground);
 }
 
-.status_PAID {
+.state_paid {
   background: #e8f5ec;
   color: #1f7a3b;
 }
 
-.status_PENDING,
-.status_AWAITING_PAYMENT {
+/* Seat held by an unpaid order */
+.state_held {
   background: #fdf3e3;
   color: #7a4f1f;
 }
 
-.status_FAILED,
-.status_EXPIRED {
+.state_failed {
   background: #fceae9;
   color: var(--color-error);
+}
+
+.statusCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Unresolved payment issue: links to the order page, where it is resolved */
+.needsCheck {
+  display: inline-flex;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--color-error);
+  color: var(--color-error);
+  text-decoration: none;
+}
+
+.needsCheck:hover,
+.needsCheck:focus-visible {
+  background: #fceae9;
+}
+
+/* ── Filter chips ────────────────────────────────── */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filterChip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background 0.1s, border-color 0.1s;
+}
+
+.filterChip:hover {
+  background: color-mix(in srgb, var(--color-border) 50%, transparent);
+}
+
+.filterChip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 
@@ -146,4 +209,10 @@
 .stateError {
   font-size: var(--font-size-sm);
   color: var(--color-error);
+}
+
+/* Link to the manual's explanation, shown when a purchase needs checking */
+.helpNote {
+  margin: 0;
+  font-size: var(--font-size-sm);
 }

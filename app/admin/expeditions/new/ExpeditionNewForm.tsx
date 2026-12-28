@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/buttons/Button'
 import { Modal } from '@/components/ui/modal/Modal'
 import { createExpedition } from '@/app/admin/expeditions/_actions'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
 import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDateTime'
 import { WalkSectionCover } from '@/app/admin/walks/_sections/WalkSectionCover'
@@ -17,6 +18,7 @@ import type { TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey as makeTicketKey } from '@/app/admin/walks/_sections/types'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
 
 interface Guide {
   id: number
@@ -35,6 +37,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   const [startsAt, setStartsAt]       = useState('')
   const [endsAt, setEndsAt]           = useState('')
   const [coverUrl, setCoverUrl]       = useState('')
+  const [coverAlt, setCoverAlt]       = useState('')
   const [guideIds, setGuideIds]       = useState<string[]>([])
   const [galleryItems, setGalleryItems]     = useState<GalleryItem[]>([])
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([])
@@ -53,6 +56,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   const [showResetConfirm, setShowResetConfirm] = useState(false)
 
   const titleId = useId()
+  const fieldId = useId()
 
   function toggleGuide(id: string) {
     setGuideIds(prev =>
@@ -74,7 +78,7 @@ export function ExpeditionNewForm({ guides }: Props) {
   }
 
   function addGalleryItem() {
-    setGalleryItems(prev => [...prev, { url: '', info: '' }])
+    setGalleryItems(prev => [...prev, { url: '', species: '', author: '' }])
   }
 
   function updateGalleryItem(i: number, field: keyof GalleryItem, value: string) {
@@ -89,6 +93,8 @@ export function ExpeditionNewForm({ guides }: Props) {
     setError(null)
     if (!title.trim()) { setError('Название обязательно'); return }
     if (!startsAt)     { setError('Укажите дату начала'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { setError(zeroError); return }
 
     if (startsAt && endsAt && endsAt <= startsAt) {
       setError('Дата окончания не может быть раньше даты начала'); return
@@ -96,14 +102,15 @@ export function ExpeditionNewForm({ guides }: Props) {
     const spots = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
     startCreate(async () => {
       try {
-        const id = await createExpedition({
+        const result = await createExpedition({
           type: 'EXPEDITION',
           title: title.trim(),
           description: description.trim(),
           startsAt,
           endsAt: endsAt || undefined,
           coverPhotoUrl: coverUrl.trim(),
-          galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), info: g.info.trim() })).filter(g => g.url),
+          coverPhotoAlt: coverAlt.trim() || null,
+          galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
           checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
           durationDays:  durationDays ? parseInt(durationDays, 10) : null,
           aboutTitle:    aboutTitle.trim() || null,
@@ -123,9 +130,10 @@ export function ExpeditionNewForm({ guides }: Props) {
           guideIds,
           days: [],
         })
+        if (!result.ok) { setError(result.error); return }
         router.push(`${ROUTES.admin.expeditions}?tab=draft`)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Ошибка при создании')
+      } catch (err) {
+        setError(actionErrorMessage(err, 'Ошибка при создании'))
       }
     })
   }
@@ -175,6 +183,8 @@ export function ExpeditionNewForm({ guides }: Props) {
           onCoverUrl={setCoverUrl}
           coverCredit=""
           onCoverCredit={() => {}}
+          coverAlt={coverAlt}
+          onCoverAlt={setCoverAlt}
           folder="expeditions"
           showCredit={false}
         />
@@ -194,8 +204,9 @@ export function ExpeditionNewForm({ guides }: Props) {
           <h2 className={styles.sectionTitle}>О поездке</h2>
           <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
             <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-              <label className={styles.label}>Заголовок</label>
+              <label className={styles.label} htmlFor={`${fieldId}-about-title`}>Заголовок</label>
               <input
+                id={`${fieldId}-about-title`}
                 className={styles.input}
                 value={aboutTitle}
                 onChange={e => setAboutTitle(e.target.value)}
@@ -203,8 +214,9 @@ export function ExpeditionNewForm({ guides }: Props) {
               />
             </div>
             <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-              <label className={styles.label}>Текст</label>
+              <label className={styles.label} htmlFor={`${fieldId}-about-text`}>Текст</label>
               <textarea
+                id={`${fieldId}-about-text`}
                 className={styles.textarea}
                 value={aboutText}
                 onChange={e => setAboutText(e.target.value)}
@@ -240,16 +252,31 @@ export function ExpeditionNewForm({ guides }: Props) {
                   value={item.url}
                   onChange={v => updateGalleryItem(i, 'url', v)}
                   disabled={pending}
-                  targetWidth={800}
-                  targetHeight={600}
                 />
-                <input
-                  className={styles.input}
-                  value={item.info}
-                  onChange={e => updateGalleryItem(i, 'info', e.target.value)}
-                  disabled={pending}
-                  placeholder="Вид птицы и автор фото"
-                />
+                <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor={`${fieldId}-gallery-${i}-species`}>Вид птицы</label>
+                    <input
+                      id={`${fieldId}-gallery-${i}-species`}
+                      className={styles.input}
+                      value={item.species}
+                      onChange={e => updateGalleryItem(i, 'species', e.target.value)}
+                      disabled={pending}
+                      placeholder="Например: Зимородок"
+                    />
+                  </div>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor={`${fieldId}-gallery-${i}-author`}>Автор фото</label>
+                    <input
+                      id={`${fieldId}-gallery-${i}-author`}
+                      className={styles.input}
+                      value={item.author}
+                      onChange={e => updateGalleryItem(i, 'author', e.target.value)}
+                      disabled={pending}
+                      placeholder="Например: Иван Петров"
+                    />
+                  </div>
+                </div>
               </div>
             ))}
           </div>
@@ -287,8 +314,9 @@ export function ExpeditionNewForm({ guides }: Props) {
               </div>
               <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={styles.label}>Заголовок</label>
+                  <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-title`}>Заголовок</label>
                   <input
+                    id={`${fieldId}-checklist-${i}-title`}
                     className={styles.input}
                     value={item.title}
                     onChange={e => updateChecklistItem(i, 'title', e.target.value)}
@@ -296,8 +324,9 @@ export function ExpeditionNewForm({ guides }: Props) {
                   />
                 </div>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={styles.label}>Текст</label>
+                  <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-text`}>Текст</label>
                   <textarea
+                    id={`${fieldId}-checklist-${i}-text`}
                     className={styles.textarea}
                     value={item.text}
                     onChange={e => updateChecklistItem(i, 'text', e.target.value)}

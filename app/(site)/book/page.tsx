@@ -1,12 +1,9 @@
-import type { Metadata } from 'next'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 import { BookPage } from '@/components/BookPage/BookPage'
 
 export const revalidate = 3600
 
-export const metadata: Metadata = {
-  title: 'Книга | Birdwatching Moscow',
-  description: 'Бердвотчинг в Москве, экспедиции по России и за границей',
-}
+export const metadata = staticPageMetadata('book')
 
 export default function Page() {
   return <BookPage />

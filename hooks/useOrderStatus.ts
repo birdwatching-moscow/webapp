@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ORDER_STATUS_POLL_INTERVAL_MS } from '@/lib/constants';
 import { API_ROUTES } from '@/utils/routes';
 import type { OrderStatus } from '@/generated/prisma/client';
@@ -13,22 +13,54 @@ interface OrderStatusResponse {
 
 const TERMINAL_STATUSES: readonly OrderStatus[] = ['PAID', 'FAILED', 'EXPIRED'];
 
+interface UseOrderStatusOptions {
+  /**
+   * Stop polling after this long without a terminal status and set `timedOut`.
+   * With it, a failed request is retried at the next interval; without it, polling stops on the first failure.
+   */
+  maxPollMs?: number;
+}
+
 interface UseOrderStatusResult {
   status: OrderStatus | null;
   error: boolean;
+  timedOut: boolean;
+  /** Starts a new polling window after a timeout. */
+  retry: () => void;
 }
 
 // Polls GET /api/orders/[id] until the order reaches a terminal status.
-// Never infers success from the ЮKassa redirect itself — only from this poll.
-export function useOrderStatus(orderId: string | null): UseOrderStatusResult {
+// Never infers success from the payment page or its redirect — only from this poll.
+export function useOrderStatus(orderId: string | null, options: UseOrderStatusOptions = {}): UseOrderStatusResult {
+  const { maxPollMs } = options;
   const [status, setStatus] = useState<OrderStatus | null>(null);
   const [error, setError] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  // A different order (or none) starts from scratch: reset during render, not in an effect.
+  const [prevOrderId, setPrevOrderId] = useState(orderId);
+  if (orderId !== prevOrderId) {
+    setPrevOrderId(orderId);
+    setStatus(null);
+    setError(false);
+    setTimedOut(false);
+  }
 
   useEffect(() => {
     if (!orderId) return;
 
     let cancelled = false;
     let timeoutId: ReturnType<typeof setTimeout>;
+    const deadline = maxPollMs === undefined ? undefined : Date.now() + maxPollMs;
+
+    const scheduleNext = () => {
+      if (deadline !== undefined && Date.now() + ORDER_STATUS_POLL_INTERVAL_MS > deadline) {
+        setTimedOut(true);
+        return;
+      }
+      timeoutId = setTimeout(poll, ORDER_STATUS_POLL_INTERVAL_MS);
+    };
 
     async function poll() {
       try {
@@ -41,11 +73,11 @@ export function useOrderStatus(orderId: string | null): UseOrderStatusResult {
         setStatus(data.status);
         setError(false);
 
-        if (!TERMINAL_STATUSES.includes(data.status)) {
-          timeoutId = setTimeout(poll, ORDER_STATUS_POLL_INTERVAL_MS);
-        }
+        if (!TERMINAL_STATUSES.includes(data.status)) scheduleNext();
       } catch {
-        if (!cancelled) setError(true);
+        if (cancelled) return;
+        setError(true);
+        if (deadline !== undefined) scheduleNext();
       }
     }
 
@@ -55,7 +87,12 @@ export function useOrderStatus(orderId: string | null): UseOrderStatusResult {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [orderId]);
+  }, [orderId, maxPollMs, attempt]);
 
-  return { status, error };
+  const retry = useCallback(() => {
+    setTimedOut(false);
+    setAttempt(n => n + 1);
+  }, []);
+
+  return { status, error, timedOut, retry };
 }

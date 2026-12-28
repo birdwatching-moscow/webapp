@@ -11,25 +11,33 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "perf:seed": "tsx perf/scripts/seed.ts",
+    "e2e:seed": "tsx e2e/seed.ts",
+    "perf:smoke": "node perf/scripts/run-k6.mjs browse smoke",
+    "perf:browse": "node perf/scripts/run-k6.mjs browse load",
+    "perf:checkout": "node perf/scripts/run-k6.mjs checkout-rush",
+    "perf:cleanup": "tsx perf/scripts/cleanup.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1167.0",
-    "@aws-sdk/client-ses": "^3.1164.0",
-    "@aws-sdk/client-sesv2": "^3.1164.0",
-    "@aws-sdk/s3-request-presigner": "^3.1167.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-ses": "^3.1197.0",
+    "@aws-sdk/client-sesv2": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "axios": "^1.21.1",
+    "axios": "^1.23.0",
     "bcryptjs": "^3.0.3",
     "exceljs": "^4.4.0",
-    "next": "16.4.6",
+    "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
-    "nodemailer": "^10.5.0",
+    "nodemailer": "^11.1.0",
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "^0.35.5",
+    "react-markdown": "^10.1.0",
+    "remark-breaks": "^4.0.0",
+    "sharp": "^0.35.6",
     "sonner": "^2.0.8",
     "zod": "^4.6.7"
   },
@@ -38,14 +46,14 @@
   },
   "pnpm": {
     "auditConfig": {
-      "ignoreGhsas": [
-        "GHSA-r5fr-rjxr-66jc",
-        "GHSA-587h-7wmj-h5pm"
-      ]
+      "ignoreGhsas": []
     },
     "overrides": {
       "cross-spawn@7": "^7.1.2",
       "effect@3": "^3.22.6",
+      "lodash@4": "^4.18.0",
+      "uuid@8": "^11.1.1",
+      "glob@7": "^14.0.6",
       "unzipper": "^0.12.5",
       "js-yaml": ">=4.3.0",
       "fast-uri": ">=4.1.4",
@@ -62,34 +70,37 @@
       "hono": ">=4.12.25",
       "nanoid": ">=3.3.18",
       "postcss": ">=8.5.18",
-      "deepmerge-ts": ">=8.0.0"
+      "deepmerge-ts": ">=8.0.0",
+      "mysql2": "^3.25.0"
     }
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26",
-    "@types/nodemailer": "^8.0.1",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.3.0",
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
     "dotenv": "^18.0.10",
     "eslint": "^10",
-    "eslint-config-next": "16.4.6",
+    "eslint-config-next": "16.5.3",
     "eslint-plugin-security": "^4.2.1",
-    "jsdom": "^31.0.0",
+    "jsdom": "^31.3.0",
     "mupdf": "^1.28.6",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.35",
     "prisma": "7.10.1",
-    "shadcn": "^4.23.0",
-    "tsx": "^4.23.15",
+    "shadcn": "^4.24.1",
+    "tsx": "^4.23.16",
     "typescript": "^5",
+    "vite": "^8.4.6",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

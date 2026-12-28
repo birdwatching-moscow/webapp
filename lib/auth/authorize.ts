@@ -6,6 +6,14 @@ import { hashChallengeToken } from '@/lib/auth/challenge'
 import { LOGIN_CODE_MAX_ATTEMPTS } from '@/lib/constants'
 import { AccountBlockedError, PasswordResetRequiredError } from '@/lib/auth/errors'
 import type { AuthorizedUser } from '@/types/auth'
+import { createAppLogger } from '@/lib/appLogger'
+
+// Failed admin passwords go to the logs (BetterStack alert on bursts). Never log the email or password.
+const log = createAppLogger('security:admin-auth')
+
+function logWrongPassword(user: { id: string; role: string }, flow: '2fa' | 'password'): void {
+  log.warn('admin sign-in: wrong password', { userId: user.id, role: user.role, flow })
+}
 
 interface LoginCodeRow {
   id: string
@@ -129,7 +137,10 @@ export async function authorizeAdminTwoFactor(
   if (user.passwordResetRequired) throw new PasswordResetRequiredError()
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash)
-  if (!passwordMatch) return null
+  if (!passwordMatch) {
+    logWrongPassword(user, '2fa')
+    return null
+  }
 
   await prisma.adminLoginChallenge.update({
     where: { id: challenge.id },
@@ -158,7 +169,10 @@ export async function authorizeCredentials(
   if (user.passwordResetRequired) throw new PasswordResetRequiredError()
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash)
-  if (!passwordMatch) return null
+  if (!passwordMatch) {
+    logWrongPassword(user, 'password')
+    return null
+  }
 
   return toAuthorizedUser(user)
 }

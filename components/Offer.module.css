@@ -12,16 +12,8 @@
   gap: var(--space-6);
 }
 
-/* Mobile: friendly company tagline header */
-.mobileHeader {
+.header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-/* Desktop: full legal document title — hidden on mobile */
-.desktopHeader {
-  display: none;
   flex-direction: column;
   gap: var(--space-4);
 }
@@ -77,13 +69,5 @@
 
   .content {
     gap: var(--space-7);
-  }
-
-  .mobileHeader {
-    display: none;
-  }
-
-  .desktopHeader {
-    display: flex;
   }
 }

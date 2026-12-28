@@ -8,6 +8,9 @@ export const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Deploys build into NEXT_DIST_DIR (.next-build) and then swap it in, so the running site never
+  // serves from a half-written .next (see .github/workflows/deploy.yml). Unset → the default .next.
+  ...(process.env.NEXT_DIST_DIR && { distDir: process.env.NEXT_DIST_DIR }),
   webpack(config, { isServer, webpack }) {
     // Some packages (jose, next-auth internals) use `node:` URI scheme.
     // Webpack 5 doesn't handle it by default — strip the prefix so normal
@@ -39,6 +42,9 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   images: {
+    // AVIF first (about 20% smaller, slower to encode on first request), WebP for the rest.
+    // nginx must keep forwarding the Accept header: it picks the format.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

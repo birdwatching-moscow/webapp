@@ -21,7 +21,6 @@ export type BirdIdTicketType = {
 
 export type BirdIdPublicData = {
   title: string
-  formUrl: string | null
   startsAt: Date | null
   endsAt: Date | null
   durationDays: number | null
@@ -42,7 +41,6 @@ export async function getBirdIdPublic(): Promise<BirdIdPublicData | null> {
     where: { id: SINGLETON_ID },
     select: {
       title: true,
-      formUrl: true,
       startsAt: true,
       endsAt: true,
       durationDays: true,
@@ -76,5 +74,15 @@ export async function getBirdIdPublic(): Promise<BirdIdPublicData | null> {
         orderBy: { sortOrder: 'asc' },
       },
     },
+  })
+}
+
+export type BirdIdRegistration = { title: string; registrationOpen: boolean }
+
+/** Course title and whether registration is open: decides a new BirdID request's status. */
+export async function getBirdIdRegistration(): Promise<BirdIdRegistration | null> {
+  return prisma.birdId.findUnique({
+    where: { id: SINGLETON_ID },
+    select: { title: true, registrationOpen: true },
   })
 }

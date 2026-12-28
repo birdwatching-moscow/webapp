@@ -7,7 +7,7 @@ import { FormError } from '@/components/ui/form-error/FormError'
 import { Dropdown, type DropdownOption } from '@/components/ui/dropdown/Dropdown'
 import { CheckoutModal } from '@/components/purchase/CheckoutModal'
 import { CHECKOUT_LABELS } from '@/lib/checkout-labels'
-import { CHECKOUT_ERROR_CODE } from '@/types/checkout'
+import { CHECKOUT_ERROR_CODE, type CheckoutPayment, type CheckoutSuccessResponse } from '@/types/checkout'
 import { HTTP_METHOD, JSON_HEADERS } from '@/lib/constants'
 import { formatWalkDateShort } from '@/utils/formatWalkDate'
 import { ROUTES, API_ROUTES } from '@/utils/routes'
@@ -16,6 +16,13 @@ import styles from './WalkCheckoutForm.module.css'
 const L = CHECKOUT_LABELS.form
 
 const MAX_QTY = 10
+
+/** Checkout errors the buyer can act on: the modal closes and the form explains. */
+const FORM_ERROR_MESSAGES: Partial<Record<string, string>> = {
+  [CHECKOUT_ERROR_CODE.capacityExceeded]: L.capacityExceeded,
+  [CHECKOUT_ERROR_CODE.walkNotFound]: L.walkNotFound,
+  [CHECKOUT_ERROR_CODE.walkUnavailable]: L.walkUnavailable,
+}
 
 type TicketTypeItem = {
   id: number
@@ -78,7 +85,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
     setModalOpen(true)
   }
 
-  async function handleProceed(): Promise<{ confirmationToken: string; orderId: string } | null> {
+  async function handleProceed(): Promise<CheckoutSuccessResponse | null> {
     const body = hasTypes
       ? {
           walkId,
@@ -94,20 +101,17 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
       body: JSON.stringify(body),
     })
     if (res.status === 401) { window.location.href = ROUTES.login; return null }
-    const data = await res.json() as { orderId?: string; confirmationToken?: string; confirmationUrl?: string; code?: string }
-    if (!res.ok || (!data.confirmationToken && !data.confirmationUrl)) {
-      if (data.code === CHECKOUT_ERROR_CODE.capacityExceeded) {
+    const data = await res.json() as { orderId?: string; payment?: CheckoutPayment; code?: string }
+    if (!res.ok || !data.orderId || !data.payment) {
+      const message = data.code ? FORM_ERROR_MESSAGES[data.code] : undefined
+      if (message) {
         setModalOpen(false)
-        setError(L.capacityExceeded)
+        setError(message)
       }
       // For other server errors: return null so CheckoutModal shows widget error state
       return null
     }
-    if (data.confirmationUrl) {
-      window.location.href = data.confirmationUrl
-      return null
-    }
-    return { confirmationToken: data.confirmationToken!, orderId: data.orderId! }
+    return { orderId: data.orderId, payment: data.payment }
   }
 
   return (
@@ -122,7 +126,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
 
           {hasTypes ? (
             ticketTypes.map((type) => (
-              <div key={type.id} className={styles.row}>
+              <div key={type.id} className={styles.row} data-testid="ticket-row">
                 <span className={styles.mobileLabel}>Тип билета</span>
                 <span className={styles.rowName}>{type.name}</span>
                 {type.soldOut ? (
@@ -141,7 +145,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
               </div>
             ))
           ) : (
-            <div className={styles.row}>
+            <div className={styles.row} data-testid="ticket-row">
               <span className={styles.mobileLabel}>Тип билета</span>
               <span className={styles.rowName}>Стандартный</span>
               {isSoldOut ? (
@@ -164,7 +168,7 @@ export function WalkCheckoutForm({ walkId, walkSlug, walkTitle, startsAt, endsAt
             <div className={`${styles.row} ${styles.totalRow}`}>
               <span className={styles.mobileLabel}>Итого</span>
               <span className={styles.rowName}>Итого</span>
-              <span className={styles.rowPrice}>{formatKopecksShort(totalKopecks)}</span>
+              <span className={styles.rowPrice} data-testid="ticket-total">{formatKopecksShort(totalKopecks)}</span>
               <span className={styles.totalQty}>
                 {totalQty > 0 ? pluralRu(totalQty, ['билет', 'билета', 'билетов']) : '—'}
               </span>

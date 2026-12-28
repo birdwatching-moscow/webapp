@@ -10,6 +10,13 @@ import { WalkAbout } from '@/components/walk/WalkAbout'
 import { CertificateCTABand } from '@/components/CertificateCTABand/CertificateCTABand'
 import { WalkCheckoutForm } from './WalkCheckoutForm'
 import { ROUTES } from '@/utils/routes'
+import { buildPageTitle } from '@/utils/buildPageTitle'
+import { WALK_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
+import { WALK_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
+import { buildEventDescription } from '@/utils/buildEventDescription'
+import { buildPageMetadata } from '@/utils/buildPageMetadata'
+import { coverAlt } from '@/utils/coverAlt'
+import { formatDayMonth } from '@/utils/formatWalkDate'
 import styles from './walk.module.css'
 
 interface Props {
@@ -41,8 +48,18 @@ const WALK_HIGHLIGHTS: readonly PrivateHighlight[] = [
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const walk = await prisma.walk.findFirst({ where: { slug, status: EventStatus.ACTIVE }, select: { title: true } })
-  return { title: walk ? `${walk.title} | Birdwatching Moscow` : 'Прогулка | Birdwatching Moscow' }
+  const walk = await prisma.walk.findFirst({
+    where: { slug, status: EventStatus.ACTIVE },
+    select: { title: true, startsAt: true, coverPhotoUrl: true, coverPhotoAlt: true },
+  })
+  if (!walk) return { title: buildPageTitle(WALK_FALLBACK_TITLE) }
+  const title = buildPageTitle(walk.title)
+  return buildPageMetadata({
+    title,
+    description: buildEventDescription(walk.title, formatDayMonth(walk.startsAt), WALK_DESCRIPTION_TAIL),
+    path: ROUTES.walk(slug),
+    image: walk.coverPhotoUrl ? { url: walk.coverPhotoUrl, alt: coverAlt(walk) } : undefined,
+  })
 }
 
 export default async function WalkPage({ params }: Props) {
@@ -61,6 +78,7 @@ export default async function WalkPage({ params }: Props) {
       capacity: true,
       coverPhotoUrl: true,
       coverPhotoCredit: true,
+      coverPhotoAlt: true,
       guide: {
         select: {
           name: true,
@@ -109,6 +127,7 @@ export default async function WalkPage({ params }: Props) {
         spotsLeft={spotsLeft}
         coverPhotoUrl={walk.coverPhotoUrl}
         coverPhotoCredit={walk.coverPhotoCredit}
+        coverPhotoAlt={walk.coverPhotoAlt}
         isSoldOut={isSoldOut}
       />
 

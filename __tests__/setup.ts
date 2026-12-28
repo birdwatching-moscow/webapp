@@ -15,16 +15,18 @@ beforeEach(async () => {
   if (typeof reset === 'function') reset()
 })
 
-// jsdom converts FormData bodies to ReadableStream immediately in the Request
-// constructor, but formData() cannot parse it back when File objects are involved.
-// Store the original FormData and return it directly to avoid the hang.
+// A jsdom FormData body cannot go through the native Request constructor: with File
+// entries, formData() cannot parse the stream back (it hangs), and since jsdom 31.3
+// vitest's conversion of the body throws "cannot read the bytes of a jsdom Blob".
+// Keep the FormData out of the constructor and hand back the original from formData().
 if (typeof globalThis.Request !== 'undefined') {
   const NativeRequest = globalThis.Request
   class PatchedRequest extends NativeRequest {
     private readonly _rawFormData: FormData | null
     constructor(input: RequestInfo | URL, init?: RequestInit) {
-      super(input, init)
-      this._rawFormData = init?.body instanceof FormData ? init.body : null
+      const rawFormData = init?.body instanceof FormData ? init.body : null
+      super(input, rawFormData ? { ...init, body: undefined } : init)
+      this._rawFormData = rawFormData
     }
     formData(): Promise<FormData> {
       if (this._rawFormData) return Promise.resolve(this._rawFormData)

@@ -5,6 +5,8 @@ const { sendMailMock, prismaMock, tx } = vi.hoisted(() => {
     order: { findUnique: vi.fn(), update: vi.fn() },
     ticket: { createMany: vi.fn() },
     orderItem: { findMany: vi.fn() },
+    // Oversell check (spec oversell-detection O-1): no walk row → never oversold.
+    walk: { findMany: vi.fn().mockResolvedValue([]) },
     $executeRaw: vi.fn(),
   }
   return {
@@ -53,7 +55,7 @@ beforeEach(() => {
   sendMailMock.mockResolvedValue(undefined)
 })
 
-const pay = () => applyPaymentResult({ paymentId: 'pay-1', status: 'succeeded', amountKopecks: 1000 })
+const pay = () => applyPaymentResult({ invId: BigInt(101), status: 'succeeded', amountKopecks: 1000 })
 
 describe('order-paid mail data — ticket info (SC12, SC14)', () => {
   it('selects the ticket-info fields from the walk', async () => {

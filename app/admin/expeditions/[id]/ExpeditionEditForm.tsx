@@ -18,6 +18,10 @@ import { WalkSectionDifficulty } from '@/app/admin/walks/_sections/WalkSectionDi
 import { ImageUpload } from '@/components/admin/ImageUpload'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
+import { spotsLeftError, withSpotsLeftLabel } from '@/lib/admin/spots'
+import { ticketRowZeroError } from '@/lib/admin/ticketValues'
+import { UNEXPECTED_ERROR } from '@/lib/constants'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import type { ChecklistItem, GalleryItem } from '@/app/admin/expeditions/_actions'
 
 type DayRow = { clientId: string; dayNumber: number; title: string; description: string; photoUrl: string; photoCredit: string }
@@ -30,6 +34,7 @@ type ExpeditionData = {
   endsAt: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
+  coverPhotoAlt: string | null
   galleryItems: GalleryItem[]
   checklistItems: ChecklistItem[]
   durationDays: number | null
@@ -94,6 +99,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   const [endsAt, setEndsAt]           = useState(expedition.endsAt)
   const [coverUrl, setCoverUrl]         = useState(expedition.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(expedition.coverPhotoCredit ?? '')
+  const [coverAlt, setCoverAlt]         = useState(expedition.coverPhotoAlt ?? '')
   const [galleryItems, setGalleryItems]     = useState<GalleryItem[]>(expedition.galleryItems)
   const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>(expedition.checklistItems)
   const [durationDays, setDurationDays] = useState(expedition.durationDays != null ? String(expedition.durationDays) : '')
@@ -130,6 +136,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   const [reactivating, startReactivate] = useTransition()
 
   const titleId    = useId()
+  const spotsLeftId = useId()
+  const fieldId = useId()
   const requireAll   = expedition.status === EventStatus.ACTIVE
   const requirePhoto = expedition.status === EventStatus.ACTIVE
 
@@ -147,17 +155,24 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     if (!endsAt)                                               errors.push('Дата окончания')
     if (!durationDays || parseInt(durationDays) < 1)           errors.push('Длительность')
     if (!coverUrl.trim())                                      errors.push('Фото обложки')
+    if (!coverAlt.trim())                                      errors.push('Что на фото')
     if (guideIds.length === 0)                                 errors.push('Хотя бы один гид')
     if (!aboutTitle.trim())                                    errors.push('Заголовок «О поездке»')
     if (!aboutText.trim())                                     errors.push('Текст «О поездке»')
     if (difficulty == null)                                    errors.push('Сложность')
     if (!galleryItems.some(g => g.url.trim()))                 errors.push('Хотя бы одно фото в «Будем искать»')
+    if (galleryItems.some(g => g.url.trim() && !g.species.trim())) errors.push('Вид птицы для каждого фото в «Будем искать»')
+    if (galleryItems.some(g => g.url.trim() && !g.author.trim()))  errors.push('Автор фото для каждого фото в «Будем искать»')
     if (!checklistItems.some(c => c.title.trim()))             errors.push('Хотя бы один пункт «Важно знать»')
     if (!tickets.some(t => t.name.trim() && t.priceRub !== '' && t.capacity !== '')) errors.push('Хотя бы один тип билета')
     if (tickets.length > 1 && tickets.some(t => t.name.trim() && !t.description.trim())) errors.push('Описание для каждого типа билета')
     if (!includedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Включено в стоимость»')
     if (!excludedItems.some(s => s.trim()))                    errors.push('Хотя бы один пункт «Не входит в стоимость»')
     if (days.length === 0)                                     errors.push('Хотя бы один день программы')
+    // Every day's fields are marked required once the expedition is published.
+    if (days.some(d => !d.title.trim()))                       errors.push('Название каждого дня программы')
+    if (days.some(d => !d.description.trim()))                 errors.push('Описание каждого дня программы')
+    if (days.some(d => !d.photoUrl.trim()))                    errors.push('Фото каждого дня программы')
     if (days.some(d => d.photoUrl.trim() && !d.photoCredit.trim())) errors.push('Подпись к фото для всех фотографий в программе')
     return errors
   }
@@ -199,7 +214,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
       endsAt: endsAt || undefined,
       coverPhotoUrl:    coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || null,
-      galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), info: g.info.trim() })).filter(g => g.url),
+      coverPhotoAlt: coverAlt.trim() || null,
+      galleryItems:   galleryItems.map(g => ({ url: g.url.trim(), species: g.species.trim(), author: g.author.trim() })).filter(g => g.url),
       checklistItems: checklistItems.map(c => ({ title: c.title.trim(), text: c.text.trim() })).filter(c => c.title || c.text),
       durationDays: durationDays ? parseInt(durationDays, 10) : null,
       aboutTitle:    aboutTitle.trim() || null,
@@ -232,6 +248,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   function handleSave() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    if (spotsError) { showError(withSpotsLeftLabel(spotsError)); setFormTab('main'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { showError(zeroError); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('main'); return }
     if (expedition.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -239,11 +258,12 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     }
     startSave(async () => {
       try {
-        await updateExpedition(expedition.id, buildPayload())
+        const result = await updateExpedition(expedition.id, buildPayload())
+        if (!result.ok) { showError(result.error); return }
         setIsDirty(false)
         router.push(expeditionsListHref())
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка при сохранении')
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Ошибка при сохранении'))
       }
     })
   }
@@ -251,6 +271,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   function handlePublish() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    const zeroError = ticketRowZeroError(tickets)
+    if (zeroError) { showError(zeroError); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('main'); return }
     const errors = getPublishErrors()
     if (errors.length > 0) {
@@ -259,11 +281,12 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     }
     startPublish(async () => {
       try {
-        await publishExpedition(expedition.id)
+        const result = await publishExpedition(expedition.id)
+        if (!result.ok) { showError(`Экспедиция не опубликована: ${result.error}`); return }
         setPublishSuccess(true)
         router.refresh()
-      } catch (e) {
-        showError('Экспедиция не опубликована: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'))
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Экспедиция не опубликована: неизвестная ошибка'))
       }
     })
   }
@@ -273,11 +296,11 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     setShowDangerConfirm(null)
     startDanger(async () => {
       try {
-        if (action === 'cancel') await cancelExpedition(expedition.id)
-        else await deleteExpedition(expedition.id)
+        const result = action === 'cancel' ? await cancelExpedition(expedition.id) : await deleteExpedition(expedition.id)
+        if (!result.ok) { showError(result.error); return }
         router.push(ROUTES.admin.expeditions)
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
@@ -304,7 +327,7 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
   }
 
   function addGalleryItem() {
-    setGalleryItems(prev => [...prev, { url: '', info: '' }])
+    setGalleryItems(prev => [...prev, { url: '', species: '', author: '' }])
     markDirty()
   }
 
@@ -383,15 +406,18 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
     setError(null)
     startReactivate(async () => {
       try {
-        await reactivateExpedition(expedition.id)
+        const result = await reactivateExpedition(expedition.id)
+        if (!result.ok) { showError(result.error); return }
         router.refresh()
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
 
   const totalSpots    = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
+  // Live: recomputed on every keystroke in «Мест осталось» and in the ticket capacities
+  const spotsError    = spotsLeftError(parseInt(spotsLeft, 10) || 0, totalSpots)
   const canReactivate = expedition.status === EventStatus.CANCELLED && new Date(expedition.startsAt) > new Date()
   const publishErrors = expedition.status === EventStatus.DRAFT ? getPublishErrors() : []
   const canPublish    = !isDirty && publishErrors.length === 0
@@ -487,6 +513,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             onCoverUrl={v => { setCoverUrl(v); markDirty() }}
             coverCredit={coverCredit}
             onCoverCredit={v => { setCoverCredit(v); markDirty() }}
+            coverAlt={coverAlt}
+            onCoverAlt={v => { setCoverAlt(v); markDirty() }}
             folder="expeditions"
             disabled={!isEditable}
             requireAll={requireAll}
@@ -497,7 +525,8 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             onStartsAt={v => { setStartsAt(v); setDays(prev => syncDaysToDates(prev, v, endsAt)); markDirty() }}
             onEndsAt={v => { setEndsAt(v); setDays(prev => syncDaysToDates(prev, startsAt, v)); markDirty() }}
             durationDays={durationDays}
-            onDurationDays={v => { setDurationDays(v); markDirty() }}
+            // The date section recomputes the duration on mount: only a real change is unsaved work
+            onDurationDays={v => { if (v === durationDays) return; setDurationDays(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
             requireStartsAt
@@ -515,8 +544,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             <h2 className={styles.sectionTitle}>О поездке</h2>
             <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
               <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Заголовок</label>
+                <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-about-title`}>Заголовок</label>
                 <input
+                  id={`${fieldId}-about-title`}
                   className={styles.input}
                   value={aboutTitle}
                   onChange={e => { setAboutTitle(e.target.value); markDirty() }}
@@ -525,8 +555,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 />
               </div>
               <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Текст</label>
+                <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-about-text`}>Текст</label>
                 <textarea
+                  id={`${fieldId}-about-text`}
                   className={styles.textarea}
                   value={aboutText}
                   onChange={e => { setAboutText(e.target.value); markDirty() }}
@@ -557,16 +588,33 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     value={item.url}
                     onChange={v => { updateGalleryItem(i, 'url', v); markDirty() }}
                     disabled={!isEditable}
-                    targetWidth={800}
-                    targetHeight={600}
                   />
-                  <input
-                    className={styles.input}
-                    value={item.info}
-                    onChange={e => { updateGalleryItem(i, 'info', e.target.value); markDirty() }}
-                    disabled={!isEditable}
-                    placeholder="Вид птицы и автор фото"
-                  />
+                  <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
+                    <div className={styles.field}>
+                      <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-gallery-${i}-species`}>Вид птицы</label>
+                      <input
+                        id={`${fieldId}-gallery-${i}-species`}
+                        className={styles.input}
+                        value={item.species}
+                        onChange={e => { updateGalleryItem(i, 'species', e.target.value); markDirty() }}
+                        disabled={!isEditable}
+                        required={requireAll}
+                        placeholder="Например: Зимородок"
+                      />
+                    </div>
+                    <div className={styles.field}>
+                      <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-gallery-${i}-author`}>Автор фото</label>
+                      <input
+                        id={`${fieldId}-gallery-${i}-author`}
+                        className={styles.input}
+                        value={item.author}
+                        onChange={e => { updateGalleryItem(i, 'author', e.target.value); markDirty() }}
+                        disabled={!isEditable}
+                        required={requireAll}
+                        placeholder="Например: Иван Петров"
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -606,8 +654,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 </div>
                 <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={styles.label}>Заголовок</label>
+                    <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-title`}>Заголовок</label>
                     <input
+                      id={`${fieldId}-checklist-${i}-title`}
                       className={styles.input}
                       value={item.title}
                       onChange={e => updateChecklistItem(i, 'title', e.target.value)}
@@ -616,8 +665,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     />
                   </div>
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={styles.label}>Текст</label>
+                    <label className={styles.label} htmlFor={`${fieldId}-checklist-${i}-text`}>Текст</label>
                     <textarea
+                      id={`${fieldId}-checklist-${i}-text`}
                       className={styles.textarea}
                       value={item.text}
                       onChange={e => updateChecklistItem(i, 'text', e.target.value)}
@@ -709,8 +759,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
             <h2 className={styles.sectionTitle}>Места</h2>
             <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
               <div className={styles.field}>
-                <label className={styles.label}>Мест всего</label>
+                <label className={styles.label} htmlFor={`${fieldId}-total-spots`}>Мест всего</label>
                 <input
+                  id={`${fieldId}-total-spots`}
                   className={styles.input}
                   type="number"
                   value={totalSpots}
@@ -720,15 +771,22 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                 <span className={styles.photoNote}>Сумма мест по всем типам билетов</span>
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Мест осталось</label>
+                <label className={styles.label} htmlFor={spotsLeftId}>Мест осталось</label>
                 <input
-                  className={styles.input}
+                  id={spotsLeftId}
+                  className={spotsError ? `${styles.input} ${styles.inputError}` : styles.input}
                   type="number"
                   min="0"
+                  max={totalSpots}
                   value={spotsLeft}
                   onChange={e => { setSpotsLeft(e.target.value); markDirty() }}
                   disabled={!isEditable}
+                  aria-invalid={spotsError ? 'true' : undefined}
+                  aria-describedby={spotsError ? `${spotsLeftId}-error` : undefined}
                 />
+                {spotsError && (
+                  <span id={`${spotsLeftId}-error`} role="alert" className={styles.fieldError}>{spotsError}</span>
+                )}
               </div>
             </div>
           </section>
@@ -789,8 +847,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
               </div>
               <div className={`${styles.fieldRow} ${styles.fieldRow2}`}>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Название дня</label>
+                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-title`}>Название дня</label>
                   <input
+                    id={`${fieldId}-day-${day.clientId}-title`}
                     className={styles.input}
                     value={day.title}
                     onChange={e => updateDay(day.clientId, 'title', e.target.value)}
@@ -799,8 +858,9 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                   />
                 </div>
                 <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Описание</label>
+                  <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-description`}>Описание</label>
                   <textarea
+                    id={`${fieldId}-day-${day.clientId}-description`}
                     className={styles.textarea}
                     value={day.description}
                     onChange={e => updateDay(day.clientId, 'description', e.target.value)}
@@ -815,14 +875,13 @@ export function ExpeditionEditForm({ expedition, guides }: Props) {
                     value={day.photoUrl}
                     onChange={v => updateDay(day.clientId, 'photoUrl', v)}
                     disabled={!isEditable}
-                    targetWidth={800}
-                    targetHeight={600}
                   />
                 </div>
                 {day.photoUrl && (
                   <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-                    <label className={`${styles.label} ${requireAll ? styles.required : ''}`}>Подпись к фото</label>
+                    <label className={`${styles.label} ${requireAll ? styles.required : ''}`} htmlFor={`${fieldId}-day-${day.clientId}-credit`}>Подпись к фото</label>
                     <input
+                      id={`${fieldId}-day-${day.clientId}-credit`}
                       className={styles.input}
                       value={day.photoCredit}
                       onChange={e => updateDay(day.clientId, 'photoCredit', e.target.value)}

@@ -1,4 +1,5 @@
-import type { Metadata } from 'next'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateLocations } from '@/components/private/PrivateLocations'
 import { PrivateHighlights, type PrivateHighlight } from '@/components/private/PrivateHighlights'
@@ -7,13 +8,9 @@ import { PRIVATE_PARKS } from '@/lib/private/parks'
 import { ROUTES } from '@/utils/routes'
 import styles from './parks.module.css'
 
-const TITLE = 'Парки Москвы и окрестностей'
 const VK_ALBUMS_URL = 'https://vk.ru/albums-81135982'
 
-export const metadata: Metadata = {
-  title: `${TITLE} | Birdwatching Moscow`,
-  description: 'Примеры локаций для персональных прогулок с гидом Birdwatching Moscow: парки Москвы и Подмосковья.',
-}
+export const metadata = staticPageMetadata('privateParks')
 
 const HIGHLIGHTS: readonly PrivateHighlight[] = [
   {
@@ -63,7 +60,7 @@ export default function PrivateParksPage() {
   return (
     <main className={`container ${styles.page}`}>
       <PageHero
-        title={TITLE}
+        title={PAGE_H1.privateParks}
         description="Примеры локации для персональных прогулок с гидом Birdwatching Moscow."
         cta={{ label: 'Посмотреть стоимость', href: `#${PRICE_SECTION_ID}` }}
       />

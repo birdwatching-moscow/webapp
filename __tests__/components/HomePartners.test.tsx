@@ -24,22 +24,25 @@ describe('HomePartners — structure', () => {
 })
 
 describe('HomePartners — logos', () => {
-  it('renders all 8 partner logos', () => {
+  it('renders the first 8 partner logos', () => {
     render(<HomePartners />)
     const imgs = screen.getAllByRole('img')
     expect(imgs).toHaveLength(8)
   })
 
-  it('renders logos with correct src and alt', () => {
+  it('renders the first 8 logos, in order, with correct src and alt', () => {
     render(<HomePartners />)
-    expect(screen.getByAltText('Биологический факультет МГУ')).toHaveAttribute('src', '/images/partners/biofak.png')
-    expect(screen.getByAltText('Leica')).toHaveAttribute('src', '/images/partners/leica.png')
-    expect(screen.getByAltText('Парк Горького')).toHaveAttribute('src', '/images/partners/pg.png')
-    expect(screen.getByAltText('Bird ID')).toHaveAttribute('src', '/images/partners/birdid.png')
-    expect(screen.getByAltText('Macaulay Library')).toHaveAttribute('src', '/images/partners/macaulay.png')
-    expect(screen.getByAltText('Monticola')).toHaveAttribute('src', '/images/partners/monticola.png')
-    expect(screen.getByAltText('Элементы')).toHaveAttribute('src', '/images/partners/elements.png')
-    expect(screen.getByAltText('Союз охраны птиц России')).toHaveAttribute('src', '/images/partners/sopr.png')
+    const logos = screen.getAllByRole('img').map((img) => [img.getAttribute('src'), img.getAttribute('alt')])
+    expect(logos).toEqual([
+      ['/images/partners/biofak.png',       'Биологический факультет МГУ'],
+      ['/images/partners/leica.png',        'Leica'],
+      ['/images/partners/pg.png',           'Парк Горького'],
+      ['/images/partners/birdid.png',       'Bird ID'],
+      ['/images/partners/macaulay.png',     'Macaulay Library'],
+      ['/images/partners/elements.png',     'Элементы'],
+      ['/images/partners/sopr.png',         'Союз охраны птиц России'],
+      ['/images/partners/astrkhanskiy.jpg', 'Астраханский государственный заповедник'],
+    ])
   })
 
   it('each logo links to a new tab', () => {

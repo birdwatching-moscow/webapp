@@ -7,8 +7,9 @@ import { TeamMemberCard } from '@/components/cards/TeamMemberCard'
 import { getTeamMemberById } from '@/lib/team'
 import { validPhotoUrl } from '@/utils/image'
 import styles from './BookPage.module.css'
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 
-const TITLE = 'Книга «В том дереве слева»'
+const TITLE = PAGE_H1.book
 const DESCRIPTION = 'Книга орнитолога Вероники Самоцкой, основательницы Birdwatching Moscow'
 const PHOTO_CREDIT = 'Вероника Самоцкая'
 const NOTICE = 'Предположительно книга будет доступна в 2027 году'

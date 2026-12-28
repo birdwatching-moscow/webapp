@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/buttons/Button'
 import styles from '../[id]/walk-edit.module.css'
 import tabStyles from './walk-ticket-info-tab.module.css'
@@ -20,6 +20,7 @@ function TextareaWithMarkup({
   placeholder?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const textareaId = useId()
   const [sel, setSel] = useState<Sel | null>(null)
   const [showUrl, setShowUrl] = useState(false)
   const [url, setUrl] = useState('')
@@ -55,8 +56,9 @@ function TextareaWithMarkup({
 
   return (
     <div className={styles.field}>
-      <label className={labelCls}>{label}</label>
+      <label className={labelCls} htmlFor={textareaId}>{label}</label>
       <textarea
+        id={textareaId}
         ref={ref}
         className={styles.textarea}
         value={value}
@@ -119,6 +121,7 @@ export function WalkTicketInfoTab({
   onTicketDateTime, onMeetingPoint, onDirections, onAccompaniment, onImportantInfo, onReminderDaysBefore,
   disabled, requireAll,
 }: Props) {
+  const dateTimeId = useId()
   return (
     <div className={styles.sections}>
       <section className={styles.section}>
@@ -127,8 +130,9 @@ export function WalkTicketInfoTab({
         </p>
 
         <div className={styles.field}>
-          <label className={[styles.label, requireAll ? styles.required : ''].filter(Boolean).join(' ')}>Дата и время</label>
+          <label className={[styles.label, requireAll ? styles.required : ''].filter(Boolean).join(' ')} htmlFor={dateTimeId}>Дата и время</label>
           <input
+            id={dateTimeId}
             className={styles.input}
             value={ticketDateTime}
             onChange={e => onTicketDateTime(e.target.value)}

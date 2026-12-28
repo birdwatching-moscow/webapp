@@ -1,10 +1,7 @@
 import {Offer} from "@/components/Offer";
-import type {Metadata} from "next";
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 
-export const metadata: Metadata = {
-  title: "Оферта | Birdwatching Moscow",
-  description: "Бердвотчинг в Москве, экспедиции по России и за границей",
-};
+export const metadata = staticPageMetadata('oferta')
 
 export default function OfferPage() {
 return <Offer />;

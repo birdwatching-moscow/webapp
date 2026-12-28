@@ -1,13 +1,16 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useSession, signOut } from 'next-auth/react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Logo } from '@/components/ui/logo/Logo'
 import { ROUTES } from '@/utils/routes'
 import { isAdmin } from '@/lib/auth/permissions'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 import styles from './Header.module.css'
+
+const MENU_ID = 'site-menu'
 
 const NAV_LINKS = [
   { label: 'Прогулки',   href: ROUTES.walks },
@@ -26,6 +29,9 @@ export const Header = () => {
   const [openedOn, setOpenedOn] = useState<string | null>(null)
   const isOpen = openedOn === pathname
   const setIsOpen = (open: boolean) => setOpenedOn(open ? pathname : null)
+  const overlayRef = useRef<HTMLDivElement>(null)
+  // Moves focus into the menu, keeps Tab inside it, and gives focus back to «Открыть меню» on close.
+  useFocusTrap(overlayRef, isOpen)
 
   useEffect(() => {
     if (!isOpen) return
@@ -90,6 +96,8 @@ export const Header = () => {
         type="button"
         className={styles.hamburger}
         aria-label="Открыть меню"
+        aria-expanded={isOpen}
+        aria-controls={MENU_ID}
         onClick={() => setIsOpen(true)}
       >
         <span className={styles.bar} />
@@ -98,7 +106,14 @@ export const Header = () => {
       </button>
 
       {isOpen && (
-        <div className={styles.overlay}>
+        <div
+          ref={overlayRef}
+          id={MENU_ID}
+          className={styles.overlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Меню"
+        >
           <div className={styles.overlayHeader}>
             <Link href="/" onClick={close}><Logo /></Link>
             <button

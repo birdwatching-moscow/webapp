@@ -6,7 +6,8 @@ import { CheckoutReturnStatus } from '@/components/checkout/CheckoutReturnStatus
 
 function CheckoutReturnContent() {
   const searchParams = useSearchParams();
-  const orderId = searchParams.get('orderId');
+  // Robokassa's SuccessURL/FailURL carry the order as Shp_orderId (they are configured in its cabinet).
+  const orderId = searchParams.get('orderId') ?? searchParams.get('Shp_orderId');
 
   return <CheckoutReturnStatus orderId={orderId} />;
 }

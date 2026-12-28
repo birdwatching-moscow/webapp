@@ -23,6 +23,11 @@ body {
   color: var(--color-foreground);
 }
 
+/* Set by the header while the phone menu is open: the page behind it must not scroll */
+body.no-scroll {
+  overflow: hidden;
+}
+
 main {
   flex: 1;
 }

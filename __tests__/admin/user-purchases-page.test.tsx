@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 const { prismaMock, notFoundMock } = vi.hoisted(() => ({
-  prismaMock: { user: { findFirst: vi.fn() }, order: { findMany: vi.fn() } },
+  prismaMock: { user: { findFirst: vi.fn() }, order: { findMany: vi.fn(), count: vi.fn() } },
   notFoundMock: vi.fn(() => { throw new Error('NEXT_NOT_FOUND') }),
 }))
 
@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({ notFound: notFoundMock }))
 vi.mock('@/hooks/useBrowserTimeZone', () => ({ useBrowserTimeZone: () => 'Europe/Moscow' }))
 
 import UserPurchasesPage from '@/app/admin/users/[id]/page'
+import { resolveServerTree } from './helpers/resolveServerTree'
 
 const USER = {
   id: 'user-1', email: 'anna@test.com', name: 'Анна', role: 'USER',
@@ -33,13 +34,17 @@ const ORDERS = [
 ]
 
 const renderPage = async (id = 'user-1') =>
-  render(await UserPurchasesPage({ params: Promise.resolve({ id }) }))
+  render(await resolveServerTree(UserPurchasesPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })))
 
 beforeEach(() => {
   vi.clearAllMocks()
   prismaMock.user.findFirst.mockResolvedValue(USER)
   prismaMock.order.findMany.mockResolvedValue(ORDERS)
+  prismaMock.order.count.mockResolvedValue(ORDERS.length)
 })
+
+// Changed with human OK (walk-all-tickets): an unrecognised issue text is explained in Russian
+const ISSUE_RU = 'Проблема с оплатой, которую сайт не смог расшифровать. Передайте разработчикам текст: «amount mismatch».'
 
 describe('/admin/users/[id] — not found', () => {
   it('404 when the user does not exist or is soft-deleted', async () => {
@@ -120,7 +125,7 @@ describe('/admin/users/[id] — purchases table', () => {
     await renderPage()
     const [first, second] = screen.getAllByRole('row').slice(1)
     expect(within(first).queryByText('Требует проверки')).toBeNull()
-    expect(within(second).getByText('Требует проверки')).toHaveAttribute('title', 'amount mismatch')
+    expect(within(second).getByText('Требует проверки')).toHaveAttribute('title', ISSUE_RU)
   })
 
   it('«Покупок нет» when the user has no orders', async () => {
@@ -128,6 +133,41 @@ describe('/admin/users/[id] — purchases table', () => {
     await renderPage()
     expect(screen.getByText('Покупок нет')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+})
+
+describe('/admin/users/[id] — resolved payment issues (resolve-payment-issues SC-16)', () => {
+  it('a resolved issue shows «Проблема решена» with the comment instead of «Требует проверки»', async () => {
+    prismaMock.order.findMany.mockResolvedValue([
+      ORDERS[0],
+      { ...ORDERS[1], paymentIssueResolvedAt: new Date('2026-12-11T15:00:00Z'), paymentIssueResolution: 'Вернули разницу' },
+    ])
+    await renderPage()
+    const [, second] = screen.getAllByRole('row').slice(1)
+    expect(within(second).getByText('Проблема решена')).toBeInTheDocument()
+    expect(within(second).getByText('Вернули разницу')).toBeInTheDocument()
+    expect(within(second).queryByText('Требует проверки')).toBeNull()
+  })
+
+  it('loads the resolution fields, still without secrets', async () => {
+    await renderPage()
+    const orderSelect = prismaMock.order.findMany.mock.calls[0][0].select
+    expect(orderSelect).toMatchObject({ paymentIssueResolvedAt: true, paymentIssueResolution: true })
+  })
+})
+
+describe('/admin/users/[id] — order lookup links (admin-order-lookup SC-15)', () => {
+  it('shows the payment issue as visible text, not only in a tooltip', async () => {
+    await renderPage()
+    const [, second] = screen.getAllByRole('row').slice(1)
+    expect(within(second).getByText(ISSUE_RU)).toBeInTheDocument()
+  })
+
+  it('links each order date to its order page', async () => {
+    await renderPage()
+    const [first, second] = screen.getAllByRole('row').slice(1)
+    expect(within(first).getAllByRole('link').map(a => a.getAttribute('href'))).toContain('/admin/orders/order-new')
+    expect(within(second).getAllByRole('link').map(a => a.getAttribute('href'))).toContain('/admin/orders/order-old')
   })
 })
 
@@ -139,7 +179,7 @@ describe('/admin/users/[id] — data access', () => {
     expect(userSelect).toBeDefined()
     expect(orderSelect).toBeDefined()
     const json = JSON.stringify({ userSelect, orderSelect })
-    for (const field of ['passwordHash', 'sessionVersion', 'yooKassaPaymentId']) {
+    for (const field of ['passwordHash', 'sessionVersion', 'paymentInvId', 'robokassaOpKey']) {
       expect(json).not.toContain(field)
     }
   })

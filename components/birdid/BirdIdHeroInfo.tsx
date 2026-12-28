@@ -1,8 +1,9 @@
-import { Button } from '@/components/ui/buttons/Button'
 import { pluralRu } from '@/utils/pluralRu'
 import { formatDayMonth } from '@/utils/formatWalkDate'
 import { MOS_TZ } from '@/lib/constants'
 import type { BirdIdPublicData } from '@/lib/birdid'
+import { BirdIdApplyButton } from './BirdIdApplyButton'
+import { BirdIdHeading } from './BirdIdHeading'
 import styles from './BirdIdHeroInfo.module.css'
 
 function formatDateRange(startsAt: Date | null, endsAt: Date | null): string | null {
@@ -14,11 +15,11 @@ function formatDateRange(startsAt: Date | null, endsAt: Date | null): string | n
   return `С ${start} по ${formatDayMonth(endsAt)} ${year}`
 }
 
-type Props = Pick<BirdIdPublicData, 'title' | 'formUrl' | 'startsAt' | 'endsAt' | 'durationDays' | 'durationHours' | 'difficulty'>
+type Props = Pick<BirdIdPublicData, 'title' | 'registrationOpen' | 'startsAt' | 'endsAt' | 'durationDays' | 'durationHours' | 'difficulty'>
 
 export const BirdIdHeroInfo = ({
   title,
-  formUrl,
+  registrationOpen,
   startsAt,
   endsAt,
   durationDays,
@@ -26,12 +27,11 @@ export const BirdIdHeroInfo = ({
   difficulty,
 }: Props) => {
   const dateRange = formatDateRange(startsAt, endsAt)
-  const showCta = formUrl
 
   return (
     <section className={styles.info}>
-      <h1 className={`text-display ${styles.title}`}>{title}</h1>
-      <p className={`text-body-l ${styles.subtitle}`}>Углублённый курс полевой идентификации птиц.</p>
+      <BirdIdHeading />
+      <p className={`text-body-l ${styles.subtitle}`}>{title}</p>
 
       <div className={styles.stats}>
         {durationDays != null && (
@@ -62,11 +62,7 @@ export const BirdIdHeroInfo = ({
         )}
       </div>
 
-      {showCta && (
-        <Button as="a" href={formUrl} target="_blank" rel="noopener noreferrer" size="lg" fullWidth className={styles.cta}>
-          Заполнить форму
-        </Button>
-      )}
+      <BirdIdApplyButton courseTitle={title} registrationOpen={registrationOpen} className={styles.cta} />
     </section>
   )
 }

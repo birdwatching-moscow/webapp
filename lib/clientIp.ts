@@ -5,7 +5,7 @@ const UNKNOWN_IP = 'unknown'
  * X-Forwarded-For is `<whatever the client sent>, $remote_addr`: its leftmost entries
  * are client-controlled and can be forged per request, so only the last one is trusted.
  */
-export const getClientIp = (req: Request): string => {
+export const getClientIp = (req: Pick<Request, 'headers'>): string => {
   const realIp = req.headers.get('x-real-ip')?.trim()
   if (realIp) return realIp
 

@@ -24,7 +24,7 @@ jobs:
       - name: Run k6
         uses: grafana/k6-action@v0.3.1
         with:
-          filename: k6/check-email.js
+          filename: perf/k6/check-email.js
         env:
           BASE_URL: ${{ secrets.STAGING_URL }}
           STAGING_USER: ${{ secrets.STAGING_USER }}

@@ -35,6 +35,11 @@ export const ROUTES = {
   resetPassword: `/${PASSWORD_RESET_SEGMENT}/reset-password`,
   profile:       '/profile',
 
+  // Dev-only (ROBOKASSA_MODE=stub): stands in for the Robokassa payment form
+  dev: {
+    robokassaStub: (invId: string) => `/dev/robokassa/${invId}` as const,
+  },
+
   // Admin
   admin: {
     walks:          '/admin/walks',
@@ -46,7 +51,12 @@ export const ROUTES = {
     teamNew:        '/admin/team/new',
     requests:       '/admin/requests',
     users:          '/admin/users',
+    orders:         '/admin/orders',
+    analytics:      '/admin/analytics',
     help:           '/admin/help',
+    alerts:         '/admin/alerts',
+    faq:            '/admin/faq',
+    faqNew:         '/admin/faq/new',
   },
 } as const
 
@@ -64,6 +74,9 @@ export const API_ROUTES = {
     walksExport:    '/api/admin/walks/export',
     requestsExport: '/api/admin/requests/export',
     usersExport:    '/api/admin/users/export',
+    faq:            '/api/admin/faq',
+    faqItem:        (id: number) => `/api/admin/faq/${id}`,
+    faqReorder:     '/api/admin/faq/reorder',
   },
 
   auth: {
@@ -78,6 +91,11 @@ export const API_ROUTES = {
   },
 
   payments: {
-    yookassaWebhook: '/api/payments/yookassa/webhook',
+    robokassaResult: '/api/payments/robokassa/result',
+  },
+
+  dev: {
+    robokassaPay:    '/api/dev/robokassa/pay',
+    robokassaCancel: '/api/dev/robokassa/cancel',
   },
 } as const

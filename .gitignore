@@ -39,3 +39,9 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 *.stackdump
+# deploy builds aside (NEXT_DIST_DIR) and swaps — see .github/workflows/deploy.yml
+/.next-build/
+/.next-prev/
+
+# k6 perf runs: session cookies of test users
+perf/.data/

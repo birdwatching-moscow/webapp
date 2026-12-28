@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { CloseIcon } from '@/components/icons/CloseIcon';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import styles from './Modal.module.css';
 
 type ModalProps = {
@@ -29,26 +30,7 @@ export const Modal = ({ open, onClose, title, children, footer }: ModalProps) =>
     return () => document.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  useEffect(() => {
-    if (!open) return;
-    const el = dialogRef.current;
-    if (!el) return;
-    const focusable = el.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const trap = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
-      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        e.preventDefault();
-        (e.shiftKey ? last : first)?.focus();
-      }
-    };
-    document.addEventListener('keydown', trap);
-    first?.focus();
-    return () => document.removeEventListener('keydown', trap);
-  }, [open]);
+  useFocusTrap(dialogRef, open);
 
   if (!open) return null;
 

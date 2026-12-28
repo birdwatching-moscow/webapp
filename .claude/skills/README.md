@@ -1,6 +1,8 @@
 # Skills
 
-Custom Claude Code skills (slash commands) used in the course. These go in your project's `.claude/skills/` folder. Each skill has its own subfolder with a `SKILL.md` file.
+Claude Code skills (slash commands) for this project (`.claude/skills/`). Each skill has its own subfolder with a `SKILL.md` file. The `prisma-*` folders are Prisma's official skills, installed as a package (`skills-lock.json`, mirrored in `.agents/` and `.windsurf/`) — update them with the installer, don't edit by hand.
+
+Project skills:
 
 - `feature/` - Main workflow command for loading, starting, reviewing, testing and completing features
 - `research/` - Generates documentation from research spec files into the `@/dev/research` folder

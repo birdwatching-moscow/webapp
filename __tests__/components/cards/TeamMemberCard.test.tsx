@@ -58,8 +58,10 @@ describe('TeamMemberCard — eBird link', () => {
 describe('TeamMemberCard — photo', () => {
   it('renders the 1:1 placeholder image when imageUrl is not provided', () => {
     const { ebirdHref: _unused, ...noLink } = base
-    render(<TeamMemberCard {...noLink} />)
-    expect(screen.getByAltText(base.imageAlt)).toHaveAttribute('src', IMAGE_PLACEHOLDER['1-1'])
+    const { container } = render(<TeamMemberCard {...noLink} />)
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('src', IMAGE_PLACEHOLDER['1-1'])
+    expect(img).toHaveAttribute('alt', '')
   })
 
   it('renders img element when imageUrl is provided', () => {

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { RequestStatus } from '@/lib/enums'
 import { updateRequestStatus } from './_actions'
-import { STATUS_DISPLAY, STATUS_PICKER_BASE, STATUS_PICKER_WAITLIST } from './_constants'
+import { STATUS_DISPLAY, STATUS_PICKER_BASE, STATUS_PICKER_WAITLIST, WAITLIST_TYPES } from './_constants'
 import styles from './requests.module.css'
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function StatusPicker({ id, status, type }: Props) {
-  const statusOptions = type === 'EXPEDITION'
+  const statusOptions = (WAITLIST_TYPES as readonly string[]).includes(type)
     ? [STATUS_PICKER_WAITLIST, ...STATUS_PICKER_BASE]
     : STATUS_PICKER_BASE
   const [open, setOpen] = useState(false)

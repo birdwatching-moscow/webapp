@@ -40,10 +40,10 @@ describe('PrivatePricing', () => {
     expect(screen.getByText(props.terms)).toBeInTheDocument()
   })
 
-  it('«Оставить заявку» opens the contact form for a private event', () => {
+  it('«Оставить заявку» opens the contact form for a private walk', () => {
     render(<PrivatePricing {...props} />)
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Оставить заявку' }))
-    expect(screen.getByRole('dialog')).toHaveAttribute('data-type', 'PRIVATE_EVENT')
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-type', 'PRIVATE_WALK')
   })
 })

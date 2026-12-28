@@ -1,3 +1,4 @@
+import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { getActiveExpeditions } from '@/lib/expeditions'
 import { ExpeditionCard } from '@/components/ExpeditionCard/ExpeditionCard'
 import { VideoPlayer } from '@/components/VideoPlayer/VideoPlayer'
@@ -24,7 +25,7 @@ export const Expeditions = async () => {
         </div>
 
         <div className={styles.text}>
-          <h1 className={`text-display ${styles.heading}`}>Экспедиции</h1>
+          <h1 className={`text-display ${styles.heading}`}>{PAGE_H1.expeditions}</h1>
 
           <div className={styles.paragraphs}>
             <p className={`text-body-l ${styles.paragraph}`}>

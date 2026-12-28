@@ -12,12 +12,12 @@ import { PRIVATE_PARKS } from '@/lib/private/parks'
 
 describe('/private-parks page', () => {
   it('sets the page title', () => {
-    expect(metadata.title).toBe('Парки Москвы и окрестностей | Birdwatching Moscow')
+    expect(metadata.title).toBe('Прогулки с гидом в парках Москвы | Birdwatching Moscow')
   })
 
   it('hero: h1, subtitle and «Посмотреть стоимость» jumping to the price section', () => {
     render(<ParksPage />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Парки Москвы и окрестностей' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Прогулки с гидом в парках Москвы' })).toBeInTheDocument()
     expect(
       screen.getByText('Примеры локации для персональных прогулок с гидом Birdwatching Moscow.'),
     ).toBeInTheDocument()

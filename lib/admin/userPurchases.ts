@@ -1,6 +1,7 @@
 import type { OrderStatus } from '@/generated/prisma/client'
 import { ORDER_STATUS_LABELS } from '@/lib/orderStatus'
 import { formatKopecksShort } from '@/utils/formatMoney'
+import { describePaymentIssue } from '@/lib/admin/paymentIssueText'
 
 export type PurchaseOrder = {
   id: string
@@ -9,6 +10,8 @@ export type PurchaseOrder = {
   expiresAt: Date
   totalKopecks: number
   paymentIssue: string | null
+  paymentIssueResolvedAt?: Date | null
+  paymentIssueResolution?: string | null
   orderItems: {
     quantity: number
     unitPriceKopecks: number
@@ -27,6 +30,8 @@ export type PurchaseRow = {
   status: OrderStatus
   statusLabel: string
   paymentIssue: string | null
+  /** Set when an admin marked the issue resolved: their comment. */
+  paymentIssueResolution: string | null
 }
 
 const OPEN_STATUSES: readonly OrderStatus[] = ['PENDING', 'AWAITING_PAYMENT']
@@ -60,6 +65,8 @@ export function toPurchaseRow(order: PurchaseOrder, now: Date = new Date()): Pur
     total: formatKopecksShort(order.totalKopecks),
     status,
     statusLabel: ORDER_STATUS_LABELS[status],
-    paymentIssue: order.paymentIssue,
+    // In Russian for admins; the stored English text stays for logs and alerts
+    paymentIssue: order.paymentIssue && describePaymentIssue(order.paymentIssue, [...walks.values()]),
+    paymentIssueResolution: order.paymentIssueResolvedAt ? (order.paymentIssueResolution ?? '') : null,
   }
 }

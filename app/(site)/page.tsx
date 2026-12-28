@@ -14,6 +14,9 @@ import { SaveBirds } from '@/components/SaveBirds/SaveBirds'
 import styles from './home.module.css'
 import { getActiveWalks } from '@/lib/walks'
 import { getActiveExpeditions } from '@/lib/expeditions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
+
+export const metadata = staticPageMetadata('home')
 
 export default async function Home() {
   const [walks, expeditions] = await Promise.all([

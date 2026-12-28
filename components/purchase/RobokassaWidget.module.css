@@ -1,0 +1,30 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-muted-foreground);
+}
+
+/* Stub mode only: the dev payment page, same origin. */
+.stubFrame {
+  display: block;
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 768px) {
+  .wrapper {
+    align-items: center;
+    text-align: center;
+  }
+
+  .stubFrame {
+    min-height: 360px;
+  }
+}

@@ -21,7 +21,6 @@ export const WalkRow = ({ walk, className }: WalkRowProps) => {
     <Link
       href={ROUTES.walk(walk.slug)}
       className={`${styles.row}${className ? ` ${className}` : ''}`}
-      aria-label={walk.title}
     >
       <span className={`text-body ${styles.colDate} ${styles.dateText}`}>{formatWalkDate(walk.startsAt, walk.endsAt)}</span>
       <span className={`text-body ${styles.colTitle}`}>{walk.title}</span>

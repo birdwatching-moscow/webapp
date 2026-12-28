@@ -1,10 +1,7 @@
 import {Private} from "@/components/private/Private";
-import type {Metadata} from "next";
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 
-export const metadata: Metadata = {
-  title: "Частные события | Birdwatching Moscow",
-  description: "Бердвотчинг в Москве, экспедиции по России и за границей",
-};
+export const metadata = staticPageMetadata('private')
 
 export default function PrivatePage() {
   return <Private />

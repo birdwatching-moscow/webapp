@@ -2,6 +2,7 @@
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/auth/permissions'
+import { ticketTypesZeroPriceError } from '@/lib/admin/ticketValues'
 
 const SINGLETON_ID = 'singleton'
 
@@ -15,7 +16,6 @@ export type BirdIdTicketInput = { name: string; priceKopecks: number | null; cap
 
 export type BirdIdInput = {
   title: string
-  formUrl: string | null
   startsAt: string | null
   endsAt: string | null
   durationHours: number | null
@@ -33,7 +33,6 @@ export type BirdIdInput = {
 export type BirdIdData = {
   id: string
   title: string
-  formUrl: string | null
   startsAt: string | null
   endsAt: string | null
   durationDays: number | null
@@ -62,7 +61,6 @@ export async function getBirdId(): Promise<BirdIdData | null> {
   return {
     id:                   record.id,
     title:                record.title,
-    formUrl:              record.formUrl,
     startsAt:             record.startsAt ? record.startsAt.toISOString().split('T')[0] : null,
     endsAt:               record.endsAt   ? record.endsAt.toISOString().split('T')[0]   : null,
     durationDays:         record.durationDays,
@@ -95,6 +93,8 @@ function computeDurationDays(startsAt: string | null, endsAt: string | null): nu
 
 export async function saveBirdId(input: BirdIdInput): Promise<void> {
   const session = await requireAdmin()
+  const priceError = ticketTypesZeroPriceError(input.ticketTypes)
+  if (priceError) throw new Error(priceError)
   const durationDays = computeDurationDays(input.startsAt, input.endsAt)
 
   await prisma.birdIdTicketType.deleteMany({ where: { birdIdId: SINGLETON_ID } })
@@ -104,7 +104,6 @@ export async function saveBirdId(input: BirdIdInput): Promise<void> {
     create: {
       id:                   SINGLETON_ID,
       title:                input.title,
-      formUrl:              input.formUrl,
       startsAt:             input.startsAt ? new Date(input.startsAt) : null,
       endsAt:               input.endsAt   ? new Date(input.endsAt)   : null,
       durationDays,
@@ -122,7 +121,6 @@ export async function saveBirdId(input: BirdIdInput): Promise<void> {
     },
     update: {
       title:                input.title,
-      formUrl:              input.formUrl,
       startsAt:             input.startsAt ? new Date(input.startsAt) : null,
       endsAt:               input.endsAt   ? new Date(input.endsAt)   : null,
       durationDays,

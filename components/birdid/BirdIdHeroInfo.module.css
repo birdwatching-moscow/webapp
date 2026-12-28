@@ -5,10 +5,6 @@
   padding-top: var(--space-6);
 }
 
-.title {
-  margin: 0;
-}
-
 .subtitle {
   margin: 0;
   color: var(--color-muted-foreground);

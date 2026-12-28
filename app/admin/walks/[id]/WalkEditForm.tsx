@@ -7,9 +7,11 @@ import { Modal } from '@/components/ui/modal/Modal'
 import { updateWalkFull, publishWalk, cancelWalk, deleteWalk, reactivateWalk } from '@/app/admin/walks/_actions'
 import { CopyWalkButton } from './CopyWalkButton'
 import { ROUTES } from '@/utils/routes'
+import { actionErrorMessage } from '@/utils/actionErrorMessage'
 import { formatTicketDateTime } from '@/utils/formatWalkDate'
+import { parseMoscowDatetimeLocal } from '@/lib/moscowTime'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
-import { makeKey } from '@/app/admin/walks/_sections/types'
+import { makeKey, DRAFT_CREATED_PARAM } from '@/app/admin/walks/_sections/types'
 import { WalkSectionMain } from '@/app/admin/walks/_sections/WalkSectionMain'
 import { WalkSectionDateTime } from '@/app/admin/walks/_sections/WalkSectionDateTime'
 import { WalkSectionGuides } from '@/app/admin/walks/_sections/WalkSectionGuides'
@@ -20,6 +22,9 @@ import { WalkTicketsTab } from '@/app/admin/walks/_sections/WalkTicketsTab'
 import styles from './walk-edit.module.css'
 import { EventStatus } from '@/lib/enums'
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/reminderDays'
+import { capacityBelowSoldError } from '@/lib/admin/spots'
+import { capacityFormValue, ticketRowZeroError } from '@/lib/admin/ticketValues'
+import { UNEXPECTED_ERROR } from '@/lib/constants'
 
 type WalkData = {
   id: string
@@ -31,7 +36,8 @@ type WalkData = {
   location: string
   coverPhotoUrl: string
   coverPhotoCredit: string | null
-  guideId: number
+  coverPhotoAlt: string | null
+  guideId: number | null
   status: string
   reminderDaysBefore: number | null
   ticketDateTime: string | null
@@ -40,6 +46,8 @@ type WalkData = {
   accompaniment: string | null
   importantInfo: string | null
   ticketTypes: { name: string; priceKopecks: number | null; capacity: number; description: string | null }[]
+  /** Tickets already sold; total seats can't go below it. Missing → nothing sold. */
+  soldTickets?: number
 }
 
 interface Props {
@@ -67,7 +75,7 @@ function initialTickets(types: WalkData['ticketTypes']): TicketTypeRow[] {
     key: makeKey(),
     name: t.name,
     priceRub: t.priceKopecks != null ? String(t.priceKopecks / 100) : '',
-    capacity: String(t.capacity),
+    capacity: capacityFormValue(t.capacity),
     description: t.description ?? '',
   }))
 }
@@ -85,13 +93,19 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [location, setLocation] = useState(walk.location)
   const [coverUrl, setCoverUrl]         = useState(walk.coverPhotoUrl)
   const [coverCredit, setCoverCredit]   = useState(walk.coverPhotoCredit ?? '')
-  const [guideId, setGuideId]           = useState(String(walk.guideId))
+  const [coverAlt, setCoverAlt]         = useState(walk.coverPhotoAlt ?? '')
+  const [guideId, setGuideId]           = useState(walk.guideId != null ? String(walk.guideId) : '')
   const [tickets, setTickets]           = useState<TicketTypeRow[]>(() => initialTickets(walk.ticketTypes))
+  // Live: recomputed on every change of a ticket type's «Количество» or when a type is removed
+  const soldTickets   = walk.soldTickets ?? 0
+  const totalCapacity = tickets.reduce((sum, t) => sum + (parseInt(t.capacity, 10) || 0), 0)
+  const capacityError = capacityBelowSoldError(totalCapacity, soldTickets)
+  const ticketZeroError = ticketRowZeroError(tickets)
   const [reminderDaysBefore, setReminderDaysBefore] = useState(walk.reminderDaysBefore ?? DEFAULT_REMINDER_DAYS)
   const [ticketDateTime, setTicketDateTime] = useState(() => {
     if (walk.ticketDateTime) return walk.ticketDateTime
     if (!walk.startsAt) return ''
-    return formatTicketDateTime(new Date(walk.startsAt), walk.endsAt ? new Date(walk.endsAt) : null)
+    return formatTicketDateTime(parseMoscowDatetimeLocal(walk.startsAt), walk.endsAt ? parseMoscowDatetimeLocal(walk.endsAt) : null)
   })
   const [meetingPoint, setMeetingPoint] = useState(walk.meetingPoint ?? '')
   const [directions, setDirections]     = useState(walk.directions ?? '')
@@ -110,6 +124,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   const [reactivating, startReactivate] = useTransition()
 
   const titleId = useId()
+  const createdBannerTitleId = useId()
   const requireAll = walk.status === EventStatus.ACTIVE
 
   function showError(msg: string) {
@@ -121,6 +136,7 @@ export function WalkEditForm({ walk, guides }: Props) {
 
   function getPublishErrors(): string[] {
     const errors: string[] = []
+    if (!title.trim()) errors.push('Название')
     if (!subtitle.trim()) errors.push('Подзаголовок')
     if (!description.trim()) errors.push('Описание')
     if (!startsAt) errors.push('Дата начала')
@@ -128,6 +144,8 @@ export function WalkEditForm({ walk, guides }: Props) {
     if (!location.trim()) errors.push('Локация')
     if (!guideId) errors.push('Гид')
     if (!coverUrl.trim()) errors.push('URL фото')
+    if (!coverCredit.trim()) errors.push('Подпись к фото')
+    if (!coverAlt.trim()) errors.push('Что на фото')
     if (!tickets.some(t => t.name.trim() !== '' && t.priceRub !== '' && t.capacity !== '')) errors.push('хотя бы один билет с названием, ценой и количеством')
 
     if (!ticketDateTime.trim()) errors.push('Дата и время (информация в билете)')
@@ -176,7 +194,8 @@ export function WalkEditForm({ walk, guides }: Props) {
       location: location.trim(),
       coverPhotoUrl: coverUrl.trim(),
       coverPhotoCredit: coverCredit.trim() || undefined,
-      guideId: Number(guideId),
+      coverPhotoAlt: coverAlt.trim() || null,
+      guideId: guideId ? Number(guideId) : null,
       reminderDaysBefore,
       ticketDateTime: ticketDateTime.trim() || undefined,
       meetingPoint: meetingPoint.trim() || undefined,
@@ -194,6 +213,8 @@ export function WalkEditForm({ walk, guides }: Props) {
 
   function handleSave() {
     setError(null)
+    if (capacityError) { showError(capacityError); setFormTab('walk'); return }
+    if (ticketZeroError) { showError(ticketZeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     if (walk.status === EventStatus.ACTIVE) {
       const errors = getPublishErrors()
@@ -206,11 +227,12 @@ export function WalkEditForm({ walk, guides }: Props) {
     }
     startSave(async () => {
       try {
-        await updateWalkFull(walk.id, buildPayload())
+        const result = await updateWalkFull(walk.id, buildPayload())
+        if (!result.ok) { showError(result.error); return }
         setIsDirty(false)
         router.push(walksListHref())
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка при сохранении')
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Ошибка при сохранении'))
       }
     })
   }
@@ -218,6 +240,7 @@ export function WalkEditForm({ walk, guides }: Props) {
   function handlePublish() {
     setError(null)
     if (!title.trim()) { showError('Название обязательно'); return }
+    if (ticketZeroError) { showError(ticketZeroError); setFormTab('walk'); return }
     if (startsAt && endsAt && endsAt <= startsAt) { showError('Дата окончания не может быть раньше даты начала'); setFormTab('walk'); return }
     const errors = getPublishErrors()
     if (errors.length > 0) {
@@ -226,11 +249,12 @@ export function WalkEditForm({ walk, guides }: Props) {
     }
     startPublish(async () => {
       try {
-        await publishWalk(walk.id)
+        const result = await publishWalk(walk.id)
+        if (!result.ok) { showError(`Прогулка не опубликована: ${result.error}`); return }
         setPublishSuccess(true)
         router.refresh()
-      } catch (e) {
-        showError('Прогулка не опубликована: ' + (e instanceof Error ? e.message : 'неизвестная ошибка'))
+      } catch (err) {
+        showError(actionErrorMessage(err, 'Прогулка не опубликована: неизвестная ошибка'))
       }
     })
   }
@@ -240,11 +264,11 @@ export function WalkEditForm({ walk, guides }: Props) {
     setShowDangerConfirm(null)
     startDanger(async () => {
       try {
-        if (action === 'cancel') await cancelWalk(walk.id)
-        else await deleteWalk(walk.id)
+        const result = action === 'cancel' ? await cancelWalk(walk.id) : await deleteWalk(walk.id)
+        if (!result.ok) { showError(result.error); return }
         router.push(ROUTES.admin.walks)
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
@@ -253,17 +277,19 @@ export function WalkEditForm({ walk, guides }: Props) {
     setError(null)
     startReactivate(async () => {
       try {
-        await reactivateWalk(walk.id)
+        const result = await reactivateWalk(walk.id)
+        if (!result.ok) { showError(result.error); return }
         router.refresh()
-      } catch (e) {
-        showError(e instanceof Error ? e.message : 'Ошибка')
+      } catch (err) {
+        showError(actionErrorMessage(err, UNEXPECTED_ERROR))
       }
     })
   }
 
-  const canReactivate  = walk.status === EventStatus.CANCELLED && new Date(walk.startsAt) > new Date()
+  const canReactivate  = walk.status === EventStatus.CANCELLED && parseMoscowDatetimeLocal(walk.startsAt) > new Date()
   const publishErrors  = walk.status === EventStatus.DRAFT ? getPublishErrors() : []
   const canPublish     = !isDirty && publishErrors.length === 0
+  const showCreatedBanner = walk.status === EventStatus.DRAFT && !publishSuccess && searchParams.get(DRAFT_CREATED_PARAM) === '1'
 
   return (
     <div className={styles.page}>
@@ -300,6 +326,19 @@ export function WalkEditForm({ walk, guides }: Props) {
       {publishSuccess && (
         <div className={styles.readonlyBanner} style={{ color: 'var(--color-success, #1f7a3b)', borderColor: 'var(--color-success, #1f7a3b)' }}>
           Прогулка успешно опубликована
+        </div>
+      )}
+
+      {showCreatedBanner && (
+        <div role="status" aria-labelledby={createdBannerTitleId} className={styles.createdBanner}>
+          <p className={styles.createdBannerTitle}>
+            <span id={createdBannerTitleId}>Черновик создан</span>. Он не виден на сайте, пока вы его не опубликуете.
+          </p>
+          {publishErrors.length > 0 ? (
+            <p>Чтобы опубликовать, заполните: {publishErrors.join(', ')}</p>
+          ) : (
+            <p>Все поля заполнены — черновик можно опубликовать{isDirty ? ' после сохранения' : ''}.</p>
+          )}
         </div>
       )}
 
@@ -344,7 +383,7 @@ export function WalkEditForm({ walk, guides }: Props) {
             className={[styles.formTab, formTab === 'tickets' ? styles.formTabActive : ''].filter(Boolean).join(' ')}
             onClick={() => setFormTab('tickets')}
           >
-            Проданные билеты
+            Билеты
           </button>
         )}
       </nav>
@@ -371,6 +410,7 @@ export function WalkEditForm({ walk, guides }: Props) {
           <WalkSectionGuides
             guides={guides} guideId={guideId}
             onGuideId={v => { setGuideId(v); markDirty() }}
+            placeholderOption={walk.guideId == null}
             disabled={!isEditable}
             requireAll={requireAll}
           />
@@ -379,14 +419,19 @@ export function WalkEditForm({ walk, guides }: Props) {
             onCoverUrl={v => { setCoverUrl(v); markDirty() }}
             coverCredit={coverCredit}
             onCoverCredit={v => { setCoverCredit(v); markDirty() }}
+            coverAlt={coverAlt}
+            onCoverAlt={v => { setCoverAlt(v); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
+            requireCredit={requireAll}
           />
           <WalkSectionTickets
             tickets={tickets}
             onChange={t => { setTickets(t); markDirty() }}
             disabled={!isEditable}
             requireAll={requireAll}
+            soldTickets={soldTickets}
+            capacityError={capacityError}
           />
         </div>
       )}

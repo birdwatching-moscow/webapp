@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { kopecksToString } from '@/lib/payments/money'
+import { kopecksToString, parseOutSum, formatOutSum6 } from '@/lib/payments/money'
 
 describe('kopecksToString', () => {
   it.each([
@@ -27,5 +27,40 @@ describe('kopecksToString', () => {
 
   it('converts 0 kopecks to "0.00"', () => {
     expect(kopecksToString(0)).toBe('0.00')
+  })
+})
+
+// Spec: dev/specs/robokassa-payment/spec.md — SC5.
+describe('parseOutSum (SC5)', () => {
+  it.each([
+    ['100.000000', 10000],
+    ['100.00', 10000],
+    ['99.9', 9990],
+    ['0.01', 1],
+    ['1500', 150000],
+    ['1500.500000', 150050],
+  ])('%j -> %i kopecks', (value, kopecks) => {
+    expect(parseOutSum(value)).toBe(kopecks)
+  })
+
+  it.each(['', 'abc', '-1', '1,5', '10.005000', '1e3', '1.0000000', '1.', '.5', ' 1.00', '1.00 '])(
+    '%j is not an amount',
+    (value) => {
+      expect(parseOutSum(value)).toBeUndefined()
+    },
+  )
+})
+
+describe('formatOutSum6', () => {
+  it.each([
+    [10000, '100.000000'],
+    [1, '0.010000'],
+    [150050, '1500.500000'],
+  ])('%i kopecks -> %j', (kopecks, value) => {
+    expect(formatOutSum6(kopecks)).toBe(value)
+  })
+
+  it('round-trips through parseOutSum', () => {
+    expect(parseOutSum(formatOutSum6(123456))).toBe(123456)
   })
 })

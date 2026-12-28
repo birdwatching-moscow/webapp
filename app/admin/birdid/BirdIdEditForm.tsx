@@ -11,6 +11,7 @@ import { saveBirdId } from './_actions'
 import type { BirdIdData } from './_actions'
 import type { Guide, TicketTypeRow } from '@/app/admin/walks/_sections/types'
 import { makeKey } from '@/app/admin/walks/_sections/types'
+import { TICKET_ZERO_PRICE_ERROR, ticketFieldIsZero } from '@/lib/admin/ticketValues'
 import styles from '@/app/admin/walks/[id]/walk-edit.module.css'
 
 interface Props {
@@ -37,7 +38,6 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
   const titleId = useId()
 
   const [title,                setTitle]                = useState(initial?.title ?? '')
-  const [formUrl,              setFormUrl]              = useState(initial?.formUrl ?? '')
   const [startsAt,             setStartsAt]             = useState(initial?.startsAt ?? '')
   const [endsAt,               setEndsAt]               = useState(initial?.endsAt ?? '')
   const [durationHours,        setDurationHours]        = useState(initial?.durationHours != null ? String(initial.durationHours) : '')
@@ -65,22 +65,9 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
     setSuccess(false)
   }
 
-  function isValidUrl(url: string): boolean {
-    try {
-      const { protocol } = new URL(url)
-      return protocol === 'https:' || protocol === 'http:'
-    } catch {
-      return false
-    }
-  }
-
-  const formUrlInvalid = formUrl.trim() !== '' && !isValidUrl(formUrl.trim())
-
   function getValidationErrors(): string[] {
     const errors: string[] = []
     if (!title.trim())               errors.push('Заголовок')
-    if (!formUrl.trim())             errors.push('Ссылка на форму')
-    else if (formUrlInvalid)         errors.push('Ссылка на форму (неверный формат)')
     if (!startsAt)                   errors.push('Дата начала курса')
     if (!durationHours || parseInt(durationHours, 10) < 1) errors.push('Количество часов')
     if (!endsAt)                     errors.push('Дата окончания курса')
@@ -98,6 +85,7 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
   function handleSave() {
     setError(null)
     setSuccess(false)
+    if (tickets.some(t => ticketFieldIsZero(t.priceRub))) { setError(TICKET_ZERO_PRICE_ERROR); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (startsAt && endsAt && endsAt < startsAt) { setError('Дата окончания курса не может быть раньше даты начала'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (registrationDeadline && endsAt && registrationDeadline > endsAt) { setError('Дата окончания регистрации не может быть позднее даты окончания курса'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     const errors = getValidationErrors()
@@ -107,7 +95,6 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
       try {
         await saveBirdId({
           title:                title.trim(),
-          formUrl:              formUrl.trim() || null,
           durationHours:        durationHours ? parseInt(durationHours, 10) : null,
           difficulty,
           startsAt:             startsAt || null,
@@ -171,19 +158,6 @@ export const BirdIdEditForm = ({ initial, guides }: Props) => {
                 onChange={e => { setTitle(e.target.value); markDirty() }}
                 placeholder="Например: BirdID — курс полевой идентификации птиц"
               />
-            </div>
-            <div className={`${styles.field} ${styles.fieldFullWidth}`}>
-              <label className={`${styles.label} ${styles.required}`}>Ссылка на форму регистрации</label>
-              <input
-                className={`${styles.input}${formUrlInvalid ? ` ${styles.inputError}` : ''}`}
-                type="url"
-                value={formUrl}
-                onChange={e => { setFormUrl(e.target.value); markDirty() }}
-                placeholder="https://…"
-              />
-              {formUrlInvalid && (
-                <span className={styles.fieldError}>Введите корректный URL, начинающийся с https:// или http://</span>
-              )}
             </div>
             <div className={styles.field}>
               <label className={`${styles.label} ${styles.required}`}>Запись на курс открыта</label>

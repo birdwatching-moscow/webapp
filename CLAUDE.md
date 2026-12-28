@@ -152,18 +152,18 @@ pnpm exec vitest run __tests__/lib/utils.test.ts  # run a single test file
 
 ## Payments
 
-Checkout uses the **ЮKassa widget** for payment confirmation (not a redirect to a hosted page).
-Docs: https://yookassa.ru/developers/payment-acceptance/integration-scenarios/widget/basics
+Checkout uses the **Robokassa iframe** (`Robokassa.StartPayment` with params signed by password #1; no redirect, no SDK — signatures via `node:crypto` in `lib/payments/robokassa/`). Payments are confirmed only by the **ResultURL** callback (`/api/payments/robokassa/result`, verified with password #2) or the reconciliation cron (OpStateExt) — never by the browser; the checkout modal polls the order status.
+Docs: https://docs.robokassa.ru/ · setup: `dev/infrastructure.md` «Robokassa»
 
 ## Infrastructure
 
-> Service setup, credentials, and local dev instructions: [`dev/infrastructure.md`](dev/infrastructure.md)
+> How the project works: [`docs/developer-guide.en.md`](docs/developer-guide.en.md) (Russian: `docs/developer-guide.ru.md` — keep both identical). Services, cron, monitoring, backups: [`dev/infrastructure.md`](dev/infrastructure.md). Deploys and server setup: [`DEPLOY.md`](DEPLOY.md). All documents: [`README.md`](README.md).
 
 Deployed on **Selectel VPS** (not Vercel/serverless). Implications:
 
 - No function timeout constraints — long-running server tasks are fine
 - **Ticket concurrency** — wrap purchases in Prisma transactions with row-level locks to prevent double-booking under simultaneous requests
-- **Certificate generation (stage 2)** — generate via Puppeteer using fire-and-forget (`generateCertificate(orderId).catch(...)`) so the HTTP response is not blocked; no job queue needed
+- **Gift certificate generation (planned)** — not built yet; the image tool is not chosen (Puppeteer is not installed; `sharp` is). Whatever is chosen, run it fire-and-forget (`generateCertificate(orderId).catch(...)`) so the HTTP response is not blocked; no job queue needed
 - **Auth** — NextAuth.js v5 (Auth.js) with **JWT sessions** (`strategy: 'jwt'` in `lib/auth.ts`, no Prisma adapter) — Auth.js forces JWT with Credentials providers, so database sessions are not possible here. Sessions live in a signed cookie (`SESSION_MAX_AGE_SECONDS`); there is no Session table to delete rows from, so revoking a session needs an explicit check against the DB; secrets in `.env.production` (production/staging) — `prisma.config.ts` hard-codes this path; never commit it
 
 ## Testing
