@@ -14,6 +14,8 @@ import { buildPageTitle } from '@/utils/buildPageTitle'
 import { WALK_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
 import { WALK_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
 import { buildEventDescription } from '@/utils/buildEventDescription'
+import { buildPageMetadata } from '@/utils/buildPageMetadata'
+import { coverAlt } from '@/utils/coverAlt'
 import { formatDayMonth } from '@/utils/formatWalkDate'
 import styles from './walk.module.css'
 
@@ -48,13 +50,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const walk = await prisma.walk.findFirst({
     where: { slug, status: EventStatus.ACTIVE },
-    select: { title: true, startsAt: true },
+    select: { title: true, startsAt: true, coverPhotoUrl: true, coverPhotoAlt: true },
   })
   if (!walk) return { title: buildPageTitle(WALK_FALLBACK_TITLE) }
-  return {
-    title: buildPageTitle(walk.title),
+  const title = buildPageTitle(walk.title)
+  return buildPageMetadata({
+    title,
     description: buildEventDescription(walk.title, formatDayMonth(walk.startsAt), WALK_DESCRIPTION_TAIL),
-  }
+    path: ROUTES.walk(slug),
+    image: walk.coverPhotoUrl ? { url: walk.coverPhotoUrl, alt: coverAlt(walk) } : undefined,
+  })
 }
 
 export default async function WalkPage({ params }: Props) {

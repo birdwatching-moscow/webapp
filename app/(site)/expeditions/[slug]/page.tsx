@@ -12,10 +12,13 @@ import { ExpeditionGuides } from '@/components/expedition/ExpeditionGuides'
 import { ExpeditionProgramme } from '@/components/expedition/ExpeditionProgramme'
 import { ExpeditionPricing } from '@/components/expedition/ExpeditionPricing'
 import { ExpeditionContactTrigger } from '@/components/expedition/ExpeditionContactTrigger'
+import { ROUTES } from '@/utils/routes'
 import { buildPageTitle } from '@/utils/buildPageTitle'
 import { EXPEDITION_FALLBACK_TITLE } from '@/lib/seo/pageTitles'
 import { EXPEDITION_DESCRIPTION_TAIL } from '@/lib/seo/pageDescriptions'
 import { buildEventDescription } from '@/utils/buildEventDescription'
+import { buildPageMetadata } from '@/utils/buildPageMetadata'
+import { coverAlt } from '@/utils/coverAlt'
 import { formatExpeditionDate } from '@/utils/formatExpeditionDate'
 import styles from './expedition.module.css'
 
@@ -27,14 +30,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const expedition = await getSeo(slug)
   if (!expedition) return { title: buildPageTitle(EXPEDITION_FALLBACK_TITLE) }
-  return {
-    title: buildPageTitle(expedition.title),
+  const title = buildPageTitle(expedition.title)
+  return buildPageMetadata({
+    title,
     description: buildEventDescription(
       expedition.title,
       formatExpeditionDate(expedition.startsAt, expedition.endsAt),
       EXPEDITION_DESCRIPTION_TAIL,
     ),
-  }
+    path: ROUTES.expedition(slug),
+    image: expedition.coverPhotoUrl ? { url: expedition.coverPhotoUrl, alt: coverAlt(expedition) } : undefined,
+  })
 }
 
 export default async function ExpeditionPage({ params }: Props) {

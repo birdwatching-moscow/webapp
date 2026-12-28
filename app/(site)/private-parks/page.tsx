@@ -1,6 +1,4 @@
-import type { Metadata } from 'next'
-import { PAGE_TITLES } from '@/lib/seo/pageTitles'
-import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateLocations } from '@/components/private/PrivateLocations'
@@ -12,10 +10,7 @@ import styles from './parks.module.css'
 
 const VK_ALBUMS_URL = 'https://vk.ru/albums-81135982'
 
-export const metadata: Metadata = {
-  title: PAGE_TITLES.privateParks,
-  description: PAGE_DESCRIPTIONS.privateParks,
-}
+export const metadata = staticPageMetadata('privateParks')
 
 const HIGHLIGHTS: readonly PrivateHighlight[] = [
   {

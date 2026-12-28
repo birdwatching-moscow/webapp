@@ -1,4 +1,3 @@
-import type { Metadata } from 'next'
 import { Hero } from '@/components/Hero/Hero'
 import { HomeAbout } from '@/components/HomeAbout/HomeAbout'
 import { HomeWalks } from '@/components/HomeWalks/HomeWalks'
@@ -15,13 +14,9 @@ import { SaveBirds } from '@/components/SaveBirds/SaveBirds'
 import styles from './home.module.css'
 import { getActiveWalks } from '@/lib/walks'
 import { getActiveExpeditions } from '@/lib/expeditions'
-import { PAGE_TITLES } from '@/lib/seo/pageTitles'
-import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 
-export const metadata: Metadata = {
-  title: PAGE_TITLES.home,
-  description: PAGE_DESCRIPTIONS.home,
-}
+export const metadata = staticPageMetadata('home')
 
 export default async function Home() {
   const [walks, expeditions] = await Promise.all([

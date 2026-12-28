@@ -1,6 +1,4 @@
-import type { Metadata } from 'next'
-import { PAGE_TITLES } from '@/lib/seo/pageTitles'
-import { PAGE_DESCRIPTIONS } from '@/lib/seo/pageDescriptions'
+import { staticPageMetadata } from '@/lib/seo/staticPageMetadata'
 import { PAGE_H1 } from '@/lib/seo/pageHeadings'
 import { PageHero } from '@/components/PageHero/PageHero'
 import { PrivateConsultations } from '@/components/private/PrivateConsultations'
@@ -13,10 +11,7 @@ const INTRO = [
   'Поможем спланировать самостоятельное birdwatching-путешествие, сделать территорию безопаснее и привлекательнее для птиц, разобраться с профессиональным развитием или разработать собственный проект.',
 ] as const
 
-export const metadata: Metadata = {
-  title: PAGE_TITLES.privateConsultations,
-  description: PAGE_DESCRIPTIONS.privateConsultations,
-}
+export const metadata = staticPageMetadata('privateConsultations')
 
 export default function PrivateConsultationsPage() {
   return (
