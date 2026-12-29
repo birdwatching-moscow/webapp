@@ -67,7 +67,7 @@
 }
 
 /* Desktop: the box fills the space between the logo and the links, up to the
-   mockup's 392px; the whole bird shows, as in the hero, never cut */
+   mockup's 392px, centred in it; the whole bird shows, as in the hero, never cut */
 @media (min-width: 1248px) {
   .birdPhoto {
     --footer-bird-max-width: 392px;
@@ -75,6 +75,7 @@
     flex: 1 0 0;
     width: auto;
     max-width: var(--footer-bird-max-width);
+    margin-inline: auto; /* centred between the logo block and the links */
   }
 }
 
@@ -103,7 +104,6 @@
   .navSection {
     flex-direction: row;
     gap: var(--space-8);
-    margin-left: auto; /* links stay on the right edge whatever the bird box's width */
   }
 
   .navRow {
