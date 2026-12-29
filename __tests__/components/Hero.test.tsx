@@ -3,18 +3,14 @@ import { render, screen } from '@testing-library/react'
 import { Hero } from '@/components/Hero/Hero'
 
 vi.mock('next/image', () => ({
-  getImageProps: ({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) =>
-    ({ props: { src, srcSet: src, alt, width, height } }),
+  default: ({ src, alt, width, height, priority }: { src: string; alt: string; width: number; height: number; priority?: boolean }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={alt} width={width} height={height} data-priority={priority ? 'true' : undefined} />
+  ),
 }))
 
-const HERO_BIRD = {
-  desktop: { src: '/hero-footer-birds/hero-robin.png', name: 'Robin', width: 1466, height: 818 },
-  mobile:  { src: '/hero-footer-birds/mobile-hero-robin.png', name: 'Robin', width: 984, height: 549 },
-  insetRight: false,
-}
-
 vi.mock('@/lib/footer-birds', () => ({
-  getHeroBird: vi.fn(() => HERO_BIRD),
+  getPageBird: vi.fn(() => ({ src: '/hero-footer-birds/robin.png', name: 'Robin', width: 1800, height: 1440 })),
 }))
 
 describe('Hero — structure', () => {
@@ -73,26 +69,24 @@ describe('Hero — media', () => {
     expect(container.querySelector('[data-testid="hero-media"]')).toBeInTheDocument()
   })
 
-  it('serves the desktop bird from a (min-width: 1248px) <source>', () => {
+  it('shows the page bird from getPageBird — the same file on every screen size', () => {
     const { container } = render(<Hero />)
-    const source = container.querySelector('[data-testid="hero-media"] picture source')
-    expect(source).toHaveAttribute('media', '(min-width: 1248px)')
-    expect(source).toHaveAttribute('srcset', '/hero-footer-birds/hero-robin.png')
+    expect(container.querySelector('[data-testid="hero-media"] picture')).toBeNull()
+    const imgs = container.querySelectorAll('[data-testid="hero-media"] img')
+    expect(imgs).toHaveLength(1)
+    expect(imgs[0]).toHaveAttribute('src', '/hero-footer-birds/robin.png')
   })
 
-  it('shows the desktop bird at half its pixel size (files are exported at 2×)', () => {
-    const { container } = render(<Hero />)
-    const source = container.querySelector('[data-testid="hero-media"] picture source')
-    expect(source).toHaveAttribute('width', '733')
-    expect(source).toHaveAttribute('height', '409')
+  it('passes the file’s pixel size so the browser reserves the right space', () => {
+    render(<Hero />)
+    const img = screen.getByAltText('Robin')
+    expect(img).toHaveAttribute('width', '1800')
+    expect(img).toHaveAttribute('height', '1440')
   })
 
-  it('serves the mobile bird as the fallback <img> with its own proportions', () => {
-    const { container } = render(<Hero />)
-    const img = container.querySelector('[data-testid="hero-media"] picture img')
-    expect(img).toHaveAttribute('src', '/hero-footer-birds/mobile-hero-robin.png')
-    expect(img).toHaveAttribute('width', '984')
-    expect(img).toHaveAttribute('height', '549')
+  it('loads the bird with priority (above the fold)', () => {
+    render(<Hero />)
+    expect(screen.getByAltText('Robin')).toHaveAttribute('data-priority', 'true')
   })
 
   it('uses the bird name as alt text', () => {
@@ -100,21 +94,9 @@ describe('Hero — media', () => {
     expect(screen.getByAltText('Robin')).toBeInTheDocument()
   })
 
-  it('is flush with the right edge by default', () => {
-    const { container } = render(<Hero />)
-    expect(container.querySelector('[data-testid="hero-media"]')).not.toHaveAttribute('data-inset', 'right')
-  })
-
-  it('insets the bird from the right edge when getHeroBird asks for it', async () => {
-    const { getHeroBird } = await import('@/lib/footer-birds')
-    vi.mocked(getHeroBird).mockReturnValueOnce({ ...HERO_BIRD, insetRight: true })
-    const { container } = render(<Hero />)
-    expect(container.querySelector('[data-testid="hero-media"]')).toHaveAttribute('data-inset', 'right')
-  })
-
-  it('renders no <img> when getHeroBird returns null', async () => {
-    const { getHeroBird } = await import('@/lib/footer-birds')
-    vi.mocked(getHeroBird).mockReturnValueOnce(null)
+  it('renders no <img> when getPageBird returns null', async () => {
+    const { getPageBird } = await import('@/lib/footer-birds')
+    vi.mocked(getPageBird).mockReturnValueOnce(null)
     const { container } = render(<Hero />)
     expect(container.querySelector('[data-testid="hero-media"] img')).toBeNull()
   })
