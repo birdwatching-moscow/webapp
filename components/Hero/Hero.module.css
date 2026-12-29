@@ -11,18 +11,17 @@
 
 .heading { display: block; }
 
-/* Mobile: the bird spans the content width; its height follows the file's proportions */
+/* Designer's rule for every bird box: the image is 100% of the box width,
+   pinned to the box's top; the box height comes from the component.
+   Mobile: the box follows the file's 5:4 frame, so the whole bird shows. */
 .heroMedia {
   width: 100%;
 }
 
-/* Birds are transparent cutouts cropped by the designer — never crop them again.
-   No `width` here: on desktop the size comes from the <source> width/height (file px ÷ 2). */
 .birdImage {
   display: block;
-  max-width: 100%;
+  width: 100%;
   height: auto;
-  margin-left: auto;
 }
 
 .subheading {
@@ -32,28 +31,27 @@
 
 /* ─── Desktop ─────────────────────────────────────────────────────────────── */
 /*
-  Text sits in the left column, vertically centred. The bird is taken out of
-  the grid and pinned to the hero's bottom-right corner (Figma: bottom edge on
-  the hero's bottom, right edge on the content edge), at its own size.
+  Text in the left column, the bird's 600×480 box in the right one, right edge
+  64px from the page edge. The bird's top is level with the heading's top
+  (mockups); the last 1fr row takes up whatever the bird is taller than the text.
 
   ┌─────────────────┬─────────────────┐
-  │  heading        │                 │
-  │  subheading     │           ┌─────┤
-  │  cta            │           │bird │
-  └─────────────────┴───────────┴─────┘
+  │  heading        │   ┌───────────┐ │
+  │  subheading     │   │   bird    │ │
+  │  cta            │   └───────────┘ │
+  └─────────────────┴─────────────────┘
 */
 
 @media (min-width: 1248px) {
   .hero {
     /* Values from the Figma hero (1440 frame) */
     --hero-min-height: 633px;
-    --hero-bird-inset: 86px;    /* right inset for birds the mockup sets in (swift) */
+    --hero-bird-box-width: 600px; /* box 600 × 480 */
+    --hero-bird-right: var(--space-8); /* bird's right edge from the page edge */
 
-    position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto auto auto;
-    align-content: center;
+    grid-template-rows: auto auto auto 1fr;
     column-gap: var(--space-7);
     row-gap: var(--space-3);
     min-height: var(--hero-min-height);
@@ -61,40 +59,23 @@
     padding-bottom: var(--space-10);
   }
 
-  .heading,
-  .subheading,
-  .cta {
-    position: relative;
-    z-index: 1;
-  }
-
   .heading {
     grid-column: 1;
     grid-row: 1;
   }
 
+  /* 600 × 480 (narrower if the column is). Mockups: right edge 64px from the
+     page edge, so the box reaches into the gutter by the difference */
   .heroMedia {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%; /* the right half — the bird never covers the text */
-    right: var(--page-gutter);
-    width: auto;
-    display: flex;
-    justify-content: flex-end;
-    align-items: flex-end;
-    pointer-events: none;
-  }
-
-  .heroMedia[data-inset='right'] {
-    right: calc(var(--page-gutter) + var(--hero-bird-inset));
-  }
-
-  /* Never taller than the hero; if capped, keep proportions and stay bottom-right */
-  .birdImage {
-    max-height: 100%;
-    object-fit: contain;
-    object-position: right bottom;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    justify-self: end;
+    width: calc(100% + var(--page-gutter) - var(--hero-bird-right));
+    max-width: var(--hero-bird-box-width);
+    margin-right: calc(var(--hero-bird-right) - var(--page-gutter));
+    aspect-ratio: 5 / 4;
+    overflow: hidden; /* the image keeps width 100% and its top; a taller file is cut at the bottom */
   }
 
   .subheading {

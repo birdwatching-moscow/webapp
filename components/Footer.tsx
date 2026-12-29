@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Logo } from '@/components/ui/logo/Logo'
-import { getFooterBird } from '@/lib/footer-birds'
+import { getPageBird } from '@/lib/footer-birds'
 import { ROUTES, TELEGRAM_URL } from '@/utils/routes'
 import styles from './Footer.module.css'
 
@@ -27,12 +27,12 @@ const CONTACT_LINKS: { label: string; href: string; external?: true }[] = [
   { label: 'Телеграм',            href: TELEGRAM_URL,                         external: true },
 ]
 
-/** Full width on mobile; a 355px-wide box on desktop. */
-const PHOTO_SIZES = '(min-width: 1248px) 355px, 100vw'
+/** Full width on mobile; a box at most 392px wide on desktop. */
+const PHOTO_SIZES = '(min-width: 1248px) 392px, 100vw'
 
 export const Footer = () => {
   const year = new Date().getFullYear()
-  const bird = getFooterBird()
+  const bird = getPageBird()
 
   return (
     <footer className={styles.footer}>
