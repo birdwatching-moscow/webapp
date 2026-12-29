@@ -32,8 +32,8 @@ describe('parsePngSize', () => {
 
 describe('readPngSize', () => {
   it('reads the size of a real PNG on disk', () => {
-    const file = path.join(process.cwd(), 'public', 'hero-footer-birds', 'hero-robin.png')
-    expect(readPngSize(file)).toEqual({ width: 1466, height: 818 })
+    const file = path.join(process.cwd(), 'public', 'hero-footer-birds', 'robin.png')
+    expect(readPngSize(file)).toEqual({ width: 1800, height: 1440 })
   })
 
   it('returns null when the file does not exist', () => {

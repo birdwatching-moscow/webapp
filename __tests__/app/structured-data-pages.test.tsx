@@ -26,15 +26,9 @@ vi.mock('next/image', () => ({
   getImageProps: ({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) =>
     ({ props: { src, srcSet: src, alt, width, height } }),
 }))
-vi.mock('@/lib/footer-birds', () => {
-  const mobile = { src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher', width: 1052, height: 571 }
-  const hero = {
-    desktop: { src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher', width: 3165, height: 1672 },
-    mobile,
-    insetRight: false,
-  }
-  return { getHeroBird: vi.fn(() => hero), getFooterBird: vi.fn(() => mobile) }
-})
+vi.mock('@/lib/footer-birds', () => ({
+  getPageBird: vi.fn(() => ({ src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher', width: 1800, height: 1440 })),
+}))
 // The event pages' visible sections are covered elsewhere; here only the JSON-LD matters.
 vi.mock('@/components/walk/WalkHero', () => ({ WalkHero: () => null }))
 vi.mock('@/components/walk/WalkAbout', () => ({ WalkAbout: () => null }))

@@ -17,10 +17,7 @@ const IMAGE_EXTENSION = /\.(jpe?g|png|webp|gif|avif)$/i
  * Files allowed above the limit, each capped at its own size so it cannot grow.
  * Keep this list short and give a reason for every entry.
  */
-const EXCEPTIONS_KB: Record<string, number> = {
-  // Transparent desktop hero cutout, exported at 2× on purpose; PNG is only compressed losslessly
-  'hero-footer-birds/kingfisher.png': 1040,
-}
+const EXCEPTIONS_KB: Record<string, number> = {}
 
 const listImages = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {

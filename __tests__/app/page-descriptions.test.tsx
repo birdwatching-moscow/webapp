@@ -21,7 +21,7 @@ vi.mock('@/lib/birdid', () => ({ getBirdIdPublic: vi.fn() }))
 vi.mock('@/lib/api/requests', () => ({ submitContactRequest: vi.fn() }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }))
 vi.mock('@/components/ContactModal/ContactModal', () => ({ ContactModal: () => null }))
-vi.mock('@/lib/footer-birds', () => ({ getHeroBird: vi.fn(), getFooterBird: vi.fn() }))
+vi.mock('@/lib/footer-birds', () => ({ getPageBird: vi.fn() }))
 
 import { PAGE_TITLES } from '@/lib/seo/pageTitles'
 import {

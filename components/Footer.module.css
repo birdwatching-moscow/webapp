@@ -53,30 +53,29 @@
 
 /* ─── Bird photo ──────────────────────────────────────────────────────────── */
 
+/* The image is 100% of the box width and keeps the file's 5:4 frame,
+   so the whole bird always shows */
 .birdPhoto {
   width: 100%;
-  height: 190px;
   flex-shrink: 0;
-  overflow: hidden;
 }
 
-/* Birds are transparent cutouts — fit, never crop */
 .birdImage {
   width: 100%;
-  height: 100%;
+  height: auto;
   display: block;
-  object-fit: contain;
-  object-position: center bottom;
 }
 
+/* Desktop: the box fills the space between the logo and the links, up to the
+   mockup's 392px, centred in it; the whole bird shows, as in the hero, never cut */
 @media (min-width: 1248px) {
   .birdPhoto {
+    --footer-bird-max-width: 392px;
+
     flex: 1 0 0;
     width: auto;
-    height: 187px;
-    padding-right: 10px;
-    display: flex;
-    align-items: center;
+    max-width: var(--footer-bird-max-width);
+    margin-inline: auto; /* centred between the logo block and the links */
   }
 }
 

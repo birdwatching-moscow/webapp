@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import path from 'path'
 import { readdirSync } from 'fs'
 import { readPngSize } from '@/lib/imageSize'
-import { nameFromFilename, getHeroBird, getFooterBird } from '@/lib/footer-birds'
+import { nameFromFilename, getPageBird } from '@/lib/footer-birds'
 
 vi.mock('fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('fs')>()
@@ -11,34 +11,46 @@ vi.mock('fs', async (importOriginal) => {
 
 vi.mock('@/lib/imageSize', () => ({ readPngSize: vi.fn() }))
 
+// Outside a server render React's `cache` does not memoize; make it behave as it
+// does within one server request, so a request-memoized picker would be caught.
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>()
+  const serverCache = <A extends unknown[], R>(fn: (...args: A) => R) => {
+    let hit = false
+    let value: R
+    return (...args: A): R => {
+      if (!hit) { value = fn(...args); hit = true }
+      return value
+    }
+  }
+  return { ...actual, cache: serverCache }
+})
+
 const BIRDS_DIR = path.join(process.cwd(), 'public', 'hero-footer-birds')
 
 /** Pixel size every mocked file reports unless a test overrides it. */
-const SIZE = { width: 1000, height: 500 }
+const SIZE = { width: 1800, height: 1440 }
 
 const FOLDER_FILES = [
+  'bluethroat.png',
+  'crossbill.png',
   'great-tit.png',
-  'hero-crossbill.png',
-  'hero-robin.png',
-  'hero-swift.png',
   'kingfisher.png',
-  'mobile-great-tit.png',
-  'mobile-hero-crossbill.png',
-  'mobile-kingfisher.png',
   'notes.txt',
+  'robin.png',
 ]
 
 const mockFolder = (files: string[]) => {
   vi.mocked(readdirSync).mockReturnValue(files as never)
 }
 
-/** Every value a picker can return for `key`, by sweeping Math.random across [0, 1). */
-const allPicks = <T>(pick: () => T | null, key: (v: T) => string, steps = 60) => {
+/** Every value the picker can return, by sweeping Math.random across [0, 1). */
+const allPicks = (steps = 60) => {
   const picks = new Set<string>()
   for (let i = 0; i < steps; i++) {
     vi.spyOn(Math, 'random').mockReturnValue(i / steps)
-    const v = pick()
-    if (v) picks.add(key(v))
+    const bird = getPageBird()
+    if (bird) picks.add(bird.src)
   }
   return picks
 }
@@ -53,100 +65,46 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('getHeroBird — desktop', () => {
+describe('getPageBird', () => {
   it('reads images from public/hero-footer-birds', () => {
-    mockFolder(['hero-robin.png'])
-    getHeroBird()
+    mockFolder(['robin.png'])
+    getPageBird()
     expect(readdirSync).toHaveBeenCalledWith(BIRDS_DIR)
   })
 
-  it('picks from hero- and unprefixed birds, never mobile-', () => {
+  it('picks from every image in the folder and nothing else', () => {
     mockFolder(FOLDER_FILES)
-    expect(allPicks(getHeroBird, b => b.desktop.src)).toEqual(new Set([
-      src('great-tit.png'), src('hero-crossbill.png'), src('hero-robin.png'),
-      src('hero-swift.png'), src('kingfisher.png'),
-    ]))
-  })
-
-  it('reports the pixel size of the desktop and mobile files', () => {
-    mockFolder(['hero-crossbill.png', 'mobile-hero-crossbill.png'])
-    vi.mocked(readPngSize).mockImplementation(file =>
-      String(file).endsWith('mobile-hero-crossbill.png') ? { width: 984, height: 718 } : { width: 1168, height: 914 })
-    expect(getHeroBird()).toMatchObject({
-      desktop: { src: src('hero-crossbill.png'), name: 'Crossbill', width: 1168, height: 914 },
-      mobile:  { src: src('mobile-hero-crossbill.png'), name: 'Crossbill', width: 984, height: 718 },
-    })
-  })
-
-  it('skips files whose size cannot be read', () => {
-    mockFolder(['hero-robin.png', 'hero-broken.png'])
-    vi.mocked(readPngSize).mockImplementation(file => String(file).endsWith('hero-broken.png') ? null : SIZE)
-    expect(allPicks(getHeroBird, b => b.desktop.src)).toEqual(new Set([src('hero-robin.png')]))
-  })
-
-  it('returns null when only mobile- images exist', () => {
-    mockFolder(['mobile-kingfisher.png'])
-    expect(getHeroBird()).toBeNull()
-  })
-
-  it('returns null when the folder is missing', () => {
-    vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
-    expect(getHeroBird()).toBeNull()
-  })
-})
-
-describe('getHeroBird — mobile', () => {
-  it('uses the bird’s own mobile- file for a hero- bird', () => {
-    mockFolder(['hero-crossbill.png', 'mobile-hero-crossbill.png', 'mobile-kingfisher.png'])
-    expect(getHeroBird()?.mobile.src).toBe(src('mobile-hero-crossbill.png'))
-  })
-
-  it('uses the bird’s own mobile- file for an unprefixed bird', () => {
-    mockFolder(['kingfisher.png', 'mobile-great-tit.png', 'mobile-kingfisher.png'])
-    expect(getHeroBird()?.mobile.src).toBe(src('mobile-kingfisher.png'))
-  })
-
-  it('falls back to the same bird’s desktop image, never another bird', () => {
-    mockFolder(['hero-robin.png', 'mobile-great-tit.png', 'mobile-kingfisher.png'])
-    const bird = getHeroBird()
-    expect(bird?.mobile).toEqual(bird?.desktop)
-  })
-})
-
-describe('getHeroBird — right inset', () => {
-  it('insets the swift from the right edge, as in the mockup', () => {
-    mockFolder(['hero-swift.png'])
-    expect(getHeroBird()?.insetRight).toBe(true)
-  })
-
-  it.each(['hero-robin.png', 'kingfisher.png'])('keeps %s flush with the right edge', (file) => {
-    mockFolder([file])
-    expect(getHeroBird()?.insetRight).toBe(false)
-  })
-})
-
-describe('getFooterBird', () => {
-  it('picks from every mobile- image and nothing else', () => {
-    mockFolder(FOLDER_FILES)
-    expect(allPicks(getFooterBird, b => b.src)).toEqual(new Set([
-      src('mobile-great-tit.png'), src('mobile-hero-crossbill.png'), src('mobile-kingfisher.png'),
+    expect(allPicks()).toEqual(new Set([
+      src('bluethroat.png'), src('crossbill.png'), src('great-tit.png'),
+      src('kingfisher.png'), src('robin.png'),
     ]))
   })
 
   it('returns the photo with its name and pixel size', () => {
-    mockFolder(['mobile-kingfisher.png'])
-    vi.mocked(readPngSize).mockReturnValue({ width: 1052, height: 571 })
-    expect(getFooterBird()).toEqual({ src: src('mobile-kingfisher.png'), name: 'Kingfisher', width: 1052, height: 571 })
+    mockFolder(['great-tit.png'])
+    expect(getPageBird()).toEqual({ src: src('great-tit.png'), name: 'Great tit', width: 1800, height: 1440 })
   })
 
-  it('returns null when there are no mobile- images', () => {
-    mockFolder(['hero-robin.png', 'kingfisher.png'])
-    expect(getFooterBird()).toBeNull()
+  it('skips files whose size cannot be read', () => {
+    mockFolder(['robin.png', 'broken.png'])
+    vi.mocked(readPngSize).mockImplementation(file => String(file).endsWith('broken.png') ? null : SIZE)
+    expect(allPicks()).toEqual(new Set([src('robin.png')]))
+  })
+
+  it('picks again on every call, so the hero and the footer get separate birds', () => {
+    mockFolder(['kingfisher.png', 'robin.png'])
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.99)
+    expect([getPageBird()?.src, getPageBird()?.src]).toEqual([src('kingfisher.png'), src('robin.png')])
+  })
+
+  it('returns null when the folder has no images', () => {
+    mockFolder(['notes.txt'])
+    expect(getPageBird()).toBeNull()
   })
 
   it('returns null when the folder is missing', () => {
     vi.mocked(readdirSync).mockImplementation(() => { throw new Error('ENOENT') })
-    expect(getFooterBird()).toBeNull()
+    expect(getPageBird()).toBeNull()
   })
 })
 
@@ -180,17 +138,5 @@ describe('nameFromFilename', () => {
     expect(nameFromFilename('swift.png')).toBe('Swift')
     expect(nameFromFilename('swift.webp')).toBe('Swift')
     expect(nameFromFilename('swift.avif')).toBe('Swift')
-  })
-
-  it('strips the hero- prefix', () => {
-    expect(nameFromFilename('hero-blue-cheeked-bee-eater.png')).toBe('Blue cheeked bee eater')
-  })
-
-  it('strips the mobile- prefix', () => {
-    expect(nameFromFilename('mobile-great-tit.png')).toBe('Great tit')
-  })
-
-  it('strips a combined mobile-hero- prefix', () => {
-    expect(nameFromFilename('mobile-hero-crossbill.png')).toBe('Crossbill')
   })
 })

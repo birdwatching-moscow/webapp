@@ -10,7 +10,7 @@ vi.mock('next/image', () => ({
 }))
 
 vi.mock('@/lib/footer-birds', () => ({
-  getFooterBird: vi.fn(() => ({ src: '/hero-footer-birds/mobile-kingfisher.png', name: 'Kingfisher', width: 1052, height: 571 })),
+  getPageBird: vi.fn(() => ({ src: '/hero-footer-birds/kingfisher.png', name: 'Kingfisher', width: 1800, height: 1440 })),
 }))
 
 describe('Footer — structure', () => {
@@ -33,27 +33,27 @@ describe('Footer — logo block', () => {
 })
 
 describe('Footer — bird photo', () => {
-  it('shows the mobile- bird from getFooterBird on every screen size', () => {
+  it('shows the bird from getPageBird on every screen size', () => {
     const { container } = render(<Footer />)
     expect(container.querySelector('footer picture')).toBeNull()
-    expect(screen.getByAltText('Kingfisher')).toHaveAttribute('src', '/hero-footer-birds/mobile-kingfisher.png')
+    expect(screen.getByAltText('Kingfisher')).toHaveAttribute('src', '/hero-footer-birds/kingfisher.png')
   })
 
   it('passes the file’s pixel size so the browser reserves the right space', () => {
     render(<Footer />)
     const img = screen.getByAltText('Kingfisher')
-    expect(img).toHaveAttribute('width', '1052')
-    expect(img).toHaveAttribute('height', '571')
+    expect(img).toHaveAttribute('width', '1800')
+    expect(img).toHaveAttribute('height', '1440')
   })
 
-  it('uses bird name from getFooterBird as alt text', () => {
+  it('uses bird name from getPageBird as alt text', () => {
     render(<Footer />)
     expect(screen.getByAltText('Kingfisher')).toBeInTheDocument()
   })
 
-  it('renders no bird image when getFooterBird returns null', async () => {
-    const { getFooterBird } = await import('@/lib/footer-birds')
-    vi.mocked(getFooterBird).mockReturnValueOnce(null)
+  it('renders no bird image when getPageBird returns null', async () => {
+    const { getPageBird } = await import('@/lib/footer-birds')
+    vi.mocked(getPageBird).mockReturnValueOnce(null)
     const { container } = render(<Footer />)
     expect(container.querySelector('img')).toBeNull()
   })
