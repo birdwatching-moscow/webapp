@@ -67,7 +67,12 @@ describe('getPageBird', () => {
 
   it('returns the photo with its name and pixel size', () => {
     mockFolder(['great-tit.png'])
-    expect(getPageBird()).toEqual({ src: src('great-tit.png'), name: 'Great tit', width: 1800, height: 1440 })
+    expect(getPageBird()).toEqual({ id: 'great-tit', src: src('great-tit.png'), name: 'Great tit', width: 1800, height: 1440 })
+  })
+
+  it('gives the bird an id from its file name, for per-bird sizing in CSS', () => {
+    mockFolder(['Green_Bee-Eater.webp'])
+    expect(getPageBird()?.id).toBe('green-bee-eater')
   })
 
   it('skips files whose size cannot be read', () => {

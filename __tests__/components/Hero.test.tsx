@@ -10,7 +10,7 @@ vi.mock('next/image', () => ({
 }))
 
 vi.mock('@/lib/footer-birds', () => ({
-  getPageBird: vi.fn(() => ({ src: '/hero-footer-birds/robin.png', name: 'Robin', width: 1800, height: 1440 })),
+  getPageBird: vi.fn(() => ({ id: 'robin', src: '/hero-footer-birds/robin.png', name: 'Robin', width: 1800, height: 1440 })),
 }))
 
 describe('Hero — structure', () => {
@@ -87,6 +87,18 @@ describe('Hero — media', () => {
   it('loads the bird with priority (above the fold)', () => {
     render(<Hero />)
     expect(screen.getByAltText('Robin')).toHaveAttribute('data-priority', 'true')
+  })
+
+  it('tags the hero media with the bird id so CSS can size each bird', () => {
+    const { container } = render(<Hero />)
+    expect(container.querySelector('[data-testid="hero-media"]')).toHaveAttribute('data-bird', 'robin')
+  })
+
+  it('has no bird id when there is no bird', async () => {
+    const { getPageBird } = await import('@/lib/footer-birds')
+    vi.mocked(getPageBird).mockReturnValueOnce(null)
+    const { container } = render(<Hero />)
+    expect(container.querySelector('[data-testid="hero-media"]')).not.toHaveAttribute('data-bird')
   })
 
   it('uses the bird name as alt text', () => {
