@@ -11,6 +11,21 @@ vi.mock('fs', async (importOriginal) => {
 
 vi.mock('@/lib/imageSize', () => ({ readPngSize: vi.fn() }))
 
+// Outside a server render React's `cache` does not memoize; make it behave as it
+// does within one server request, so a request-memoized picker would be caught.
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>()
+  const serverCache = <A extends unknown[], R>(fn: (...args: A) => R) => {
+    let hit = false
+    let value: R
+    return (...args: A): R => {
+      if (!hit) { value = fn(...args); hit = true }
+      return value
+    }
+  }
+  return { ...actual, cache: serverCache }
+})
+
 const BIRDS_DIR = path.join(process.cwd(), 'public', 'hero-footer-birds')
 
 /** Pixel size every mocked file reports unless a test overrides it. */
@@ -79,6 +94,12 @@ describe('getPageBird', () => {
     mockFolder(['robin.png', 'broken.png'])
     vi.mocked(readPngSize).mockImplementation(file => String(file).endsWith('broken.png') ? null : SIZE)
     expect(allPicks()).toEqual(new Set([src('robin.png')]))
+  })
+
+  it('picks again on every call, so the hero and the footer get separate birds', () => {
+    mockFolder(['kingfisher.png', 'robin.png'])
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.99)
+    expect([getPageBird()?.src, getPageBird()?.src]).toEqual([src('kingfisher.png'), src('robin.png')])
   })
 
   it('returns null when the folder has no images', () => {

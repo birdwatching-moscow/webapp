@@ -33,7 +33,7 @@ describe('Footer — logo block', () => {
 })
 
 describe('Footer — bird photo', () => {
-  it('shows the page bird from getPageBird — the same bird as the hero — on every screen size', () => {
+  it('shows the bird from getPageBird on every screen size', () => {
     const { container } = render(<Footer />)
     expect(container.querySelector('footer picture')).toBeNull()
     expect(screen.getByAltText('Kingfisher')).toHaveAttribute('src', '/hero-footer-birds/kingfisher.png')
